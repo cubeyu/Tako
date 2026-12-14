@@ -14,7 +14,7 @@ on:
       - ".github/workflows/shell.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -64,14 +64,16 @@ jobs:
       - name: Put the shell beside it
         shell: pwsh
         run: |
-          $folder = "dist\Tako-Windows-x64\Tako"
+          $brain = "dist\Tako-Windows-x64\Tako"
+          $folder = "dist\Tako-win-x64\Tako-win"
           New-Item -ItemType Directory -Force -Path "$folder\brain" | Out-Null
-          Get-ChildItem -LiteralPath $folder -Exclude brain | ForEach-Object {
+          Get-ChildItem -LiteralPath $brain -Exclude brain | ForEach-Object {
             Move-Item -LiteralPath $_.FullName -Destination "$folder\brain\"
           }
           Copy-Item -LiteralPath "shell\src-tauri\target\release\tako-shell.exe" -Destination "$folder\tako-shell.exe"
           Get-ChildItem -LiteralPath $folder | Select-Object Name
-          Compress-Archive -Path $folder -DestinationPath "dist\Tako-Windows-Shell-x64.zip" -Force
+          Compress-Archive -Path $folder -DestinationPath "dist\Tako-win-x64.zip" -Force
+          "zip: $((Get-Item dist\Tako-win-x64.zip).Length) bytes"
 
       - name: Upload the shell
         uses: actions/upload-artifact@v4
@@ -83,6 +85,23 @@ jobs:
       - name: Upload the window
         uses: actions/upload-artifact@v4
         with:
-          name: tako-windows-shell-x64
-          path: dist/Tako-Windows-Shell-x64.zip
+          name: tako-win-x64
+          path: dist/Tako-win-x64.zip
           if-no-files-found: error
+
+      # A run on main is the thing people download, so it goes where they look.
+      - name: Put it where people download it
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $tag = "tako-win-preview"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --prerelease --title "Tako-win 预览" `
+              --notes "Windows 上一个窗口版的 Tako：同一个大脑，壳是 Rust。解压 Tako-win-x64.zip，双击 Tako-win\tako-shell.exe。还没有手，也没有小章鱼。"
+          }
+          gh release upload $tag "dist\Tako-win-x64.zip" --repo $env:GITHUB_REPOSITORY --clobber
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[] | "\(.name) \(.size)"'
