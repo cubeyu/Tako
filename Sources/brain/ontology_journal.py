@@ -9,7 +9,7 @@ from vendor.ontology_engine import ontology as engine
 
 def legacy_records(path):
     try:
-        lines = path.read_text().splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         return []
     rows = []

@@ -1,0 +1,2 @@
+# Windows 上没有时区库，ZoneInfo 只能从这份数据里找名字；不装的话 Tako 退回系统时区。
+tzdata>=2024.1

@@ -331,7 +331,7 @@ class Chats:
 
     def _index_again(self, path, stamp):
         if self.index is None or stamp != self.index_stamp:
-            names, index = json.loads(path.read_text())["names"], {}
+            names, index = json.loads(path.read_text(encoding="utf-8"))["names"], {}
             for username, name in names.items():
                 if isinstance(name, str) and (key := normalized(name)):
                     index.setdefault(key, []).append({"username": username, "name": name})
@@ -812,5 +812,5 @@ class Chats:
                 notes = learned_notes(await self._reader(LEARN_PROMPT, text, effort="low", kind="learn"), draft, sent)
                 if notes:
                     temporary = VOICE.with_suffix(".tmp")
-                    temporary.write_text(notes + "\n")
+                    temporary.write_text(notes + "\n", encoding="utf-8")
                     temporary.replace(VOICE)

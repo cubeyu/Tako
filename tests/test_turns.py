@@ -33,6 +33,24 @@ def steps(*items):
     return "@@" + json.dumps(list(items), ensure_ascii=False) + "@@"
 
 
+def shim(folder, name, script):
+    """A program on the PATH that is really this Python running `script`: a shell script on the Mac, a .cmd on Windows."""
+    if os.name == "nt":
+        path = folder / f"{name}.cmd"
+        path.write_text(f'@"{sys.executable}" -B "{script}" %*\n')
+        return path
+    path = folder / name
+    path.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{script}" "$@"\n')
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    return path
+
+
+def owner_only(test, path, note=""):
+    """A file only its owner may read: that is a Mac's idea of a file, and Windows has no such bits to look at."""
+    if os.name != "nt":
+        test.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600, note)
+
+
 class Tako:
     """A running server with a temporary home. `native` answers for the app side, by command name."""
 
@@ -42,13 +60,9 @@ class Tako:
         self.config = {"name": "Alex", "timezone": "Asia/Shanghai", "output_root": str(self.output), "per_conversation_threads": not SHARED, **(config or {})}
         (self.home / "config.json").write_text(json.dumps(self.config).replace("{home}", str(self.home)))
         (self.home / "bin").mkdir()
-        agent = self.home / "bin/agent"  # an office agent's command line, for a brain that isn't Codex
-        agent.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{ROOT / "tests/fake_acp.py"}" "$@"\n')
-        agent.chmod(agent.stat().st_mode | stat.S_IEXEC)
+        shim(self.home / "bin", "agent", ROOT / "tests/fake_acp.py")  # an office agent's command line, for a brain that isn't Codex
         self.log = self.home / "codex.log"
-        codex = self.home / "bin/codex"
-        codex.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{ROOT / "tests/fake_codex.py"}" "$@"\n')
-        codex.chmod(codex.stat().st_mode | stat.S_IEXEC)
+        shim(self.home / "bin", "codex", ROOT / "tests/fake_codex.py")
         self.native = {"resolve": lambda c: {"ok": True, "id": 1, "app": "Keynote", "bundle": "com.apple.iWork.Keynote", "title": "稿子", "stuck": True},
                        "beginSteps": lambda c: {"ok": True}, "endSteps": lambda c: {"ok": True}, "look": lambda c: {"ok": True, "title": "稿子", "elements": ""},
                        "step": lambda c: {"ok": True, "did": "点了"}, "windows": lambda c: {"ok": True, "windows": []}, "fill": lambda c: {"ok": True, "message": "已填入"}}
@@ -291,8 +305,9 @@ class WhereItWritesWithoutAsking(Base):
         self.tako.idle()
         turn = self.tako.owner_turns()[-1]
         self.assertIn(os.path.realpath(folder), turn["sandboxPolicy"]["writableRoots"])
-        self.assertIn(f"这个文件夹：{folder}", json.dumps(turn, ensure_ascii=False))
-        self.assertIn("选中的：a.pdf、b.pdf", json.dumps(turn, ensure_ascii=False))
+        said_turn = turn["input"][0]["text"]
+        self.assertIn(f"这个文件夹：{folder}", said_turn)
+        self.assertIn("选中的：a.pdf、b.pdf", said_turn)
 
     def test_lookup_guidance_reaches_the_finder_turn_without_granting_the_parent(self):
         area = self.tako.home / "catalog"
@@ -344,7 +359,7 @@ class WhereItWritesWithoutAsking(Base):
         self.tako.until(lambda s: self.tako.said(s), "an answer")
         self.tako.idle()
         roots = self.tako.owner_turns()[-1]["sandboxPolicy"]["writableRoots"]
-        self.assertIn("/work/", roots[0], "commands run in the scratch")
+        self.assertIn(f"{os.sep}work{os.sep}", roots[0], "commands run in the scratch")
         self.assertIn("产出文件", roots[1], "what it hands over goes to Tako's folder")
         self.assertEqual(roots[2:], [os.path.realpath(folder)])
         self.tako.call("/ask", {"text": "再看看这个", "files": [str(dragged)]})
@@ -502,7 +517,7 @@ class AnotherAgent(Base):
 
     def test_its_door_is_the_owners_alone(self):
         door = self.tako.home / "agent.json"
-        self.assertEqual(stat.S_IMODE(door.stat().st_mode), 0o600)
+        owner_only(self, door)
         self.assertEqual(self.tako.agent("/agent/ask", {"text": "你好"}, token="guess")["code"], 403)
         self.assertEqual(self.tako.agent("/agent/ask", {"text": "你好"}, token=self.tako.token)["code"], 403, "the panel's token is not an agent's")
 
@@ -1526,7 +1541,7 @@ class ARestart(Base):
         seen = self.tako.until(lambda s: "示例群的回复写好了" in self.tako.said(s), "the answer after the restart", 4)
         self.assertEqual([e["role"] for e in seen["events"]], ["owner", "tako"])
         kept = next((self.tako.output / "对话记录").glob("*.md"))
-        self.assertEqual(stat.S_IMODE(kept.stat().st_mode), 0o600)
+        owner_only(self, kept)
         self.assertIn("示例群的回复写好了", kept.read_text(), "in the record in Tako's folder")
 
     def test_the_model_is_told_what_was_said_here(self):
@@ -2089,9 +2104,7 @@ class Inside(unittest.IsolatedAsyncioTestCase):
         cls.home = pathlib.Path(tempfile.mkdtemp(prefix="tako-test-"))
         (cls.home / "bin").mkdir()
         (cls.home / "config.json").write_text(json.dumps({"name": "Alex", "output_root": str(cls.home / "works"), "per_conversation_threads": not SHARED}))
-        codex = cls.home / "bin/codex"
-        codex.write_text(f'#!/bin/sh\nexec "{sys.executable}" -B "{ROOT / "tests/fake_codex.py"}" "$@"\n')
-        codex.chmod(codex.stat().st_mode | stat.S_IEXEC)
+        shim(cls.home / "bin", "codex", ROOT / "tests/fake_codex.py")
         cls.log = cls.home / "codex.log"
         cls.saved = dict(os.environ)
         os.environ.update(TAKO_HOME=str(cls.home), PATH=f"{cls.home / 'bin'}{os.pathsep}{os.environ['PATH']}", FAKE_CODEX_LOG=str(cls.log), FAKE_CODEX_HOME=str(cls.home))
@@ -3265,7 +3278,7 @@ class Inside(unittest.IsolatedAsyncioTestCase):
         self.assertIn("结局：答完了", prompts[-1])
         self.assertNotIn("附件3 在这里", prompts[-1].split("聊天记录")[0], "the memory holds the owner's words, not the chat")
         kept = next((self.home / "works" / "对话记录").glob("*.md"))
-        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+        owner_only(self, kept)
         self.assertNotIn("附件3 在这里", kept.read_text())
         self.assertIn("把她发的表填好", kept.read_text())
         await self.tako.turn("好的")
@@ -4877,7 +4890,8 @@ class TheAnswerInTheBubble(Base):
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    if hasattr(signal, "SIGPIPE"):  # Windows has no SIGPIPE to hand on
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     print(f"threads: {'one shared' if SHARED else 'one per conversation'}", file=sys.stderr, flush=True)
     passed = unittest.main(exit=False).result.wasSuccessful()
     if "TAKO_TEST_THREADS" not in os.environ:  # then the same scenes with the switch off

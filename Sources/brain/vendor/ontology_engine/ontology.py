@@ -1,6 +1,5 @@
 """Replay an append-only ontology journal and look up its current state."""
 
-import fcntl
 import json
 import math
 import os
@@ -9,6 +8,16 @@ import unicodedata
 from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows: no flock. One Tako process writes this journal, and O_APPEND keeps each write whole.
+    fcntl = None
+
+
+def _lock(stream, exclusive):
+    if fcntl is not None:
+        fcntl.flock(stream, fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
 
 KINDS = ("subject", "project", "action")
 AUTHORITY = {"model": 0, "source": 1, "owner": 2}
@@ -333,7 +342,7 @@ def _read(stream):
 def load(path=DEFAULT_STORE, *, with_field_records=False):
     try:
         with Path(path).open("rb") as stream:
-            fcntl.flock(stream, fcntl.LOCK_SH)
+            _lock(stream, exclusive=False)
             return replay(_read(stream), with_field_records=with_field_records)
     except FileNotFoundError:
         return replay([], with_field_records=with_field_records)
@@ -343,8 +352,9 @@ def append(make_records, path=DEFAULT_STORE, *, with_field_records=False, batch=
     """Build and validate an append against the locked current journal."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with os.fdopen(os.open(path, os.O_NOFOLLOW | os.O_APPEND | os.O_CREAT | os.O_RDWR, 0o600), "a+b") as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
+    flags = os.O_APPEND | os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(path, flags, 0o600), "a+b") as stream:
+        _lock(stream, exclusive=True)
         stream.seek(0)
         previous = list(_read(stream))
         if batch is not None and any(row.get("scan_batch") == batch for row in previous):

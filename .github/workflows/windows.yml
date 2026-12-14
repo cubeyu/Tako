@@ -1,0 +1,74 @@
+name: Windows build
+
+# The Mac's app is built by hand (scripts/build.sh) on the Mac that signs it. The Windows preview is the other half: the same brain,
+# the panel in a browser, and no app beside it. Two architectures, one workflow: x64 and arm64.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/brain/**'
+      - 'windows/**'
+      - 'tests/test_windows.py'
+      - '.github/workflows/windows.yml'
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Windows ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+          # Windows on ARM runners are in public preview; a fork that can't use them still builds x64 and says so.
+          - runner: windows-11-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+
+      - name: What the preview promises
+        run: python -B tests/on_windows.py
+
+      - name: Pack it
+        run: ./windows/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tako-Windows-${{ matrix.arch }}
+          path: dist/Tako-Windows-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  publish:
+    name: Put the preview where people download it
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the rolling preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view windows-preview --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create windows-preview --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+                 --title "Tako for Windows（预览）" --notes "同一个大脑，面板在浏览器里，没有手。见 docs/WINDOWS.md。"
+          gh release upload windows-preview dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber

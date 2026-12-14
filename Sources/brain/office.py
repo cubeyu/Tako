@@ -11,7 +11,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
-import fcntl
 import json
 import mimetypes
 import os
@@ -159,7 +158,7 @@ def forget():
 
 def _wb_state():
     with contextlib.suppress(OSError, ValueError):
-        state = json.loads(WORKBUDDY_STATE.read_text())
+        state = json.loads(WORKBUDDY_STATE.read_text(encoding="utf-8"))
         if isinstance(state, dict):
             return state
     return {}
@@ -169,7 +168,7 @@ def _wb_keep(**changes):
     state = {**_wb_state(), **changes}
     WORKBUDDY_STATE.parent.mkdir(parents=True, exist_ok=True)
     temporary = WORKBUDDY_STATE.with_name(WORKBUDDY_STATE.name + ".tmp")
-    temporary.write_text(json.dumps({k: v for k, v in state.items() if v is not None}))
+    temporary.write_text(json.dumps({k: v for k, v in state.items() if v is not None}), encoding="utf-8")
     os.chmod(temporary, 0o600)
     os.replace(temporary, WORKBUDDY_STATE)
 
@@ -270,7 +269,7 @@ def problem(found):
             return WORKBUDDY_SIGN_IN
         refused_at = float(_wb_state().get("refused") or 0)
         with contextlib.suppress(OSError, ValueError, TypeError, KeyError, AttributeError):
-            auth = json.loads(login.read_text())["auth"]
+            auth = json.loads(login.read_text(encoding="utf-8"))["auth"]
             if float(auth.get("refreshExpiresAt") or auth.get("expiresAt") or 0) / 1000 < time.time():
                 return "WorkBuddy 的登录过期了：点“登录一次”，在浏览器里确认一次就好。"
             # Only what kind of thing the token is, never what it says: the desktop app can keep it in a form that only it can open
@@ -321,6 +320,7 @@ def _record_directory(root, *parts):
             parent = fd
         if sys.platform == "darwin":
             # APFS may open a differently spelled directory. Check the descriptor without scanning sibling projects.
+            import fcntl
             actual = fcntl.fcntl(parent, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0]
             if actual != os.fsencode(root.joinpath(*parts)):
                 raise PermissionError
@@ -354,6 +354,8 @@ def _remove_record(parent, name, entry):
 
 def clear_records(found):
     """Only this agent's project for the exact, existing working directory."""
+    if os.name == "nt":
+        return  # No office agent of the Mac's kind runs on Windows, and none of their records are here.
     if not found or found.get("id") not in AGENTS or SESSIONS != RUNTIME / "office-sessions":
         return
     # sessions_folder() would create a missing directory and resolve links. Neither can prove ownership.
@@ -388,17 +390,17 @@ QUOTA = ("quota", "credit", "insufficient", "balance", "rate limit", "too many r
 def _remember(pid, alive):
     pids = set()
     with contextlib.suppress(OSError, ValueError):
-        pids = set(json.loads(RUNNING.read_text()))
+        pids = set(json.loads(RUNNING.read_text(encoding="utf-8")))
     pids = pids | {pid} if alive else pids - {pid}
     with contextlib.suppress(OSError):
-        RUNNING.write_text(json.dumps(sorted(pids)))
+        RUNNING.write_text(json.dumps(sorted(pids)), encoding="utf-8")
 
 
 def end_agents():
     """Every agent a Tako on this Mac started and left behind (a crash, a kill), or the ones of this one as the app quits. Only an ACP agent with
     Tako's own flags: a number that has since gone to another process is left alone."""
     with contextlib.suppress(OSError, ValueError):
-        for pid in json.loads(RUNNING.read_text()):
+        for pid in json.loads(RUNNING.read_text(encoding="utf-8")):
             try:
                 command = subprocess.run(["ps", "-o", "command=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout
             except (OSError, subprocess.SubprocessError):

@@ -34,7 +34,7 @@ def _key(found):
         return str(found["key"]).strip()
     path, _, name = str(found.get("key_file") or "").partition("#")
     with contextlib.suppress(OSError):
-        for line in Path(path).expanduser().read_text().splitlines():
+        for line in Path(path).expanduser().read_text(encoding="utf-8").splitlines():
             left, sep, right = line.strip().removeprefix("export ").partition("=")
             if sep and left.strip() == name:
                 return right.strip().strip("'\"")

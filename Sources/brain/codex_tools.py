@@ -187,9 +187,9 @@ def _write(ops):
         if action == "Add":
             text = "\n".join(row[1:] if row.startswith("+") else row for row in body) + "\n"
         else:
-            text = _apply_hunks(Path(path).read_text(), body)
+            text = _apply_hunks(Path(path).read_text(encoding="utf-8"), body)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
+        target.write_text(text, encoding="utf-8")
         if move_to and move_to != path:
             Path(path).unlink()
         done.append(f"{'A' if action == 'Add' else 'M'} {target}")
@@ -204,7 +204,7 @@ async def apply_patch(runtime, thread, turn, args):
         # Checked before anything is written: a change that can't go in leaves every file as it was.
         for action, path, body, _ in ops:
             if action == "Update":
-                _apply_hunks(Path(path).read_text(), body)
+                _apply_hunks(Path(path).read_text(encoding="utf-8"), body)
             elif action == "Delete" and not Path(path).is_file():
                 raise PatchError(f"没有这个文件：{path}")
     except (PatchError, OSError, UnicodeDecodeError) as exc:

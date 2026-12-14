@@ -19,7 +19,7 @@ from pathlib import Path
 
 import office
 import provider
-from settings import RUNTIME
+from settings import RUNTIME, WINDOWS, command
 
 # Codex as npm publishes it, through a mirror that answers in mainland China. Only when OpenAI's installer couldn't get through.
 OWN_CODEX = RUNTIME / "codex"
@@ -496,18 +496,27 @@ def install_from_mirror(mirror):
 
 
 def _installed():
-    """Every Codex on this Mac, in the order it would be used: whatever the login shell knows, then the places installers and version managers put it."""
+    """Every Codex on this computer, in the order it would be used: whatever the login shell knows, then the places installers and version managers put it."""
     home = Path.home()
-    newest_first = lambda pattern: sorted(home.glob(pattern), key=lambda path: [int(n) for n in re.findall(r"\d+", str(path.relative_to(home)))], reverse=True)
-    places = [home / ".local/bin/codex", home / ".codex/bin/codex", Path("/opt/homebrew/bin/codex"), Path("/usr/local/bin/codex"), home / ".npm-global/bin/codex",
-              # A login shell doesn't read .zshrc, so a version manager's PATH never reaches the app.
-              *newest_first(".nvm/versions/node/*/bin/codex"), *newest_first(".local/share/fnm/node-versions/*/installation/bin/codex"),
-              *newest_first("Library/Application Support/fnm/node-versions/*/installation/bin/codex"), home / ".volta/bin/codex", home / ".asdf/shims/codex",
-              home / "Library/pnpm/codex", home / ".local/share/pnpm/codex", home / ".bun/bin/codex",
-              # The ChatGPT desktop app carries its own, and shares the login with it.
-              Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"), home / "Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
-              # The one Tako put in itself from the mirror, last: any the owner has of their own comes first.
-              OWN_CODEX / "codex"]
+    if WINDOWS:
+        # npm puts Codex behind a `.cmd` shim here, and its own prefix and the folders Node installs into are where it lands.
+        appdata, local = Path(os.environ.get("APPDATA") or home / "AppData/Roaming"), Path(os.environ.get("LOCALAPPDATA") or home / "AppData/Local")
+        names = ("codex.exe", "codex.cmd", "codex.bat")
+        folders = [appdata / "npm", local / "Programs" / "nodejs", home / ".local/bin", home / ".bun/bin"]
+        if nvm := os.environ.get("NVM_SYMLINK"):
+            folders.append(Path(nvm))
+        places = [folder / name for folder in folders for name in names] + [OWN_CODEX / name for name in names]
+    else:
+        newest_first = lambda pattern: sorted(home.glob(pattern), key=lambda path: [int(n) for n in re.findall(r"\d+", str(path.relative_to(home)))], reverse=True)
+        places = [home / ".local/bin/codex", home / ".codex/bin/codex", Path("/opt/homebrew/bin/codex"), Path("/usr/local/bin/codex"), home / ".npm-global/bin/codex",
+                  # A login shell doesn't read .zshrc, so a version manager's PATH never reaches the app.
+                  *newest_first(".nvm/versions/node/*/bin/codex"), *newest_first(".local/share/fnm/node-versions/*/installation/bin/codex"),
+                  *newest_first("Library/Application Support/fnm/node-versions/*/installation/bin/codex"), home / ".volta/bin/codex", home / ".asdf/shims/codex",
+                  home / "Library/pnpm/codex", home / ".local/share/pnpm/codex", home / ".bun/bin/codex",
+                  # The ChatGPT desktop app carries its own, and shares the login with it.
+                  Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"), home / "Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+                  # The one Tako put in itself from the mirror, last: any the owner has of their own comes first.
+                  OWN_CODEX / "codex"]
     found = [shutil.which("codex"), *(str(path) for path in places if os.access(path, os.X_OK))]
     return list(dict.fromkeys(path for path in found if path))
 
@@ -523,7 +532,7 @@ def _can_serve(path):
         return False
     if key not in _serves:
         try:
-            done = subprocess.run([path, "app-server", "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, env=_with_its_folder(path))
+            done = subprocess.run([*command(path), "app-server", "--help"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10, env=_with_its_folder(path))
             _serves[key] = "--listen" in done.stdout + done.stderr
         except subprocess.TimeoutExpired:
             return True

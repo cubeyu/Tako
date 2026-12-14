@@ -133,7 +133,7 @@ class Lectures:
         folder = await asyncio.to_thread(make_output_dir, lecture["chat"])
         path = folder / f"课堂笔记-{re.sub(r'[^\w\u4e00-\u9fff-]+', '-', lecture['title']).strip('-')[:24] or '这节课'}.md"
         notes = "\n".join(f"- {note}" for note in lecture["notes"])
-        path.write_text(f"# {lecture['title']}\n\n{clock(lecture['started'])} 开始，由 Tako 陪听。转写来自本机语音识别，可能有错字。\n\n## 笔记\n\n{notes}\n\n## 转写全文\n\n" + "\n".join(lecture["heard"]) + "\n")
+        path.write_text(f"# {lecture['title']}\n\n{clock(lecture['started'])} 开始，由 Tako 陪听。转写来自本机语音识别，可能有错字。\n\n## 笔记\n\n{notes}\n\n## 转写全文\n\n" + "\n".join(lecture["heard"]) + "\n", encoding="utf-8")
         if why:
             self.add("note", why, lecture["events"])
         return path

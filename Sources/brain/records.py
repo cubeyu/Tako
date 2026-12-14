@@ -75,7 +75,7 @@ def _append(day, text):
     path = _file(day)
     path.parent.mkdir(parents=True, exist_ok=True)
     new = not path.exists()
-    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a") as out:
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as out:
         if new:
             out.write(f"# {day} · Tako 对话记录\n\n")
         out.write(text)
@@ -91,7 +91,7 @@ def _parse(path):
             entries.append((meta, "\n".join(lines).strip("\n")))
 
     with contextlib.suppress(OSError):
-        for line in path.read_text().split("\n"):
+        for line in path.read_text(encoding="utf-8").split("\n"):
             if line.startswith(MARK) and line.rstrip().endswith("-->"):
                 close()
                 body = []
@@ -324,7 +324,7 @@ def save(conversations, *, strict=False):
 def _tell_app():
     with contextlib.suppress(OSError):
         spare = WORKING.with_name(WORKING.name + ".tmp")
-        spare.write_text(json.dumps(sorted(_working)))
+        spare.write_text(json.dumps(sorted(_working)), encoding="utf-8")
         os.replace(spare, WORKING)
 
 
@@ -384,7 +384,7 @@ def _link(path):
         relative = os.path.relpath(path, folder())
     except ValueError:
         relative = path
-    return f"[{Path(path).name}](<{relative}>)"
+    return f"[{Path(path).name}](<{Path(relative).as_posix()}>)"
 
 
 def jobs(back=None):
@@ -434,14 +434,14 @@ def move_in(runtime):
         return
     conversations = {}
     with contextlib.suppress(OSError, ValueError):
-        kept = json.loads(conversations_file.read_text())
+        kept = json.loads(conversations_file.read_text(encoding="utf-8"))
         for key, item in (kept or {}).items():
             if isinstance(item, dict):
                 conversations[key] = ({**(item.get("chat") or {}), "username": key}, [e for e in item.get("events") or [] if isinstance(e, dict)])
     save(conversations)
     keys = {str(chat.get("name") or ""): key for key, (chat, _) in conversations.items()}
     with contextlib.suppress(OSError, ValueError):
-        for item in json.loads(asked_file.read_text()) or []:
+        for item in json.loads(asked_file.read_text(encoding="utf-8")) or []:
             if not isinstance(item, dict) or not item.get("at"):
                 continue
             at = float(item["at"])

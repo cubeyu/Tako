@@ -9,7 +9,7 @@ import shlex
 import unicodedata
 from pathlib import Path
 
-from settings import OWN_HOSTS, OWNER
+from settings import OWN_HOSTS, OWNER, WINDOWS
 
 # Apps with a real scripting interface, by bundle id. Scripts run inside the app, nowhere else.
 SCRIPTABLE = {"com.microsoft.Powerpoint": "Microsoft PowerPoint", "com.microsoft.Excel": "Microsoft Excel",
@@ -146,23 +146,29 @@ def workbench_packet(args, said, today):
 
 
 PATH_START = re.compile(r"(?<![\w/.:~-])(?:~/|/)[^\n，。；：！？、“”‘’\"'（）()<>《》]+")
+# Windows knows paths by a drive or a share, not by a leading slash. Spaces stay allowed: a folder may have one.
+DRIVE_PATH = re.compile(r"(?<![\w/.:~-])(?:[A-Za-z]:[\\/]|\\\\)[^\n，。；：！？、“”‘’\"'（）()<>《》]+")
+PATHS = re.compile(f"(?:{PATH_START.pattern})|(?:{DRIVE_PATH.pattern})") if WINDOWS else PATH_START
 
 
 def pointable(path):
     """A place the owner can point at to have it worked on: anything but a whole home or disk."""
     home, real = str(Path.home()), os.path.realpath(path)
-    return real if os.path.exists(real) and real.count("/") > 1 and not (home == real or home.startswith(real + "/")) else None
+    # Deeper than a disk and its first folder (C:\Users, /Users), and not the home or a folder above it.
+    return real if os.path.exists(real) and len(Path(real).parts) > 2 and not (home == real or home.startswith(real + os.sep)) else None
 
 
 def named_paths(words):
     """The files and folders the owner names in their own words: what the model's shell may read for them. Only what exists, and never a whole home or disk."""
     named = set()
-    for match in PATH_START.finditer(words or ""):
+    for match in PATHS.finditer(words or ""):
         candidate = os.path.expanduser(match.group().strip())
         # "/a/发票 填进去": the words after a path belong to the sentence. Only the last part can be cut, so a typo never widens to the folder above it.
-        folder, _, name = candidate.rstrip("/").rpartition("/")
+        trimmed = candidate.rstrip("\\/")
+        cut = max(trimmed.rfind("/"), trimmed.rfind("\\"))
+        folder, name, sep = trimmed[:cut], trimmed[cut + 1:], trimmed[cut:cut + 1]
         for end in range(len(name), 0, -1):
-            path = f"{folder}/{name[:end].rstrip()}"
+            path = f"{folder}{sep}{name[:end].rstrip()}"
             if os.path.exists(path):
                 if real := pointable(path):
                     named.add(real)

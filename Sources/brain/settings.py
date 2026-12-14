@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import getpass
 import json
 import os
 import plistlib
-import pwd
 import re
 import time
 from pathlib import Path
@@ -15,8 +15,18 @@ from zoneinfo import ZoneInfo
 import wechat_reader as reader
 from memory_engine import MemoryEngine
 
+WINDOWS = os.name == "nt"  # The preview build: the brain and the panel, no octopus and no hands on windows.
 HERE = Path(__file__).resolve().parent
-RUNTIME = Path(os.environ.get("TAKO_HOME") or Path.home() / "Library" / "Application Support" / "Tako")
+
+
+def default_runtime():
+    """Where this computer keeps Tako's own runtime: the Mac's Application Support, or on Windows the local app data folder."""
+    if WINDOWS:
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Tako"
+    return Path.home() / "Library" / "Application Support" / "Tako"
+
+
+RUNTIME = Path(os.environ.get("TAKO_HOME") or default_runtime())
 INBOX = RUNTIME / "inbox"
 BACKUPS = RUNTIME / "backups"
 
@@ -24,7 +34,7 @@ BACKUPS = RUNTIME / "backups"
 def load_config():
     """Whatever is personal lives here, on this Mac, never in the code. No file, or a broken one, means the plain product."""
     with contextlib.suppress(OSError, ValueError):
-        found = json.loads((RUNTIME / "config.json").read_text())
+        found = json.loads((RUNTIME / "config.json").read_text(encoding="utf-8"))
         if isinstance(found, dict):
             return found
     return {}
@@ -38,30 +48,46 @@ def configured_path(value):
     return Path(value).expanduser() if isinstance(value, str) and value else None
 
 
+def command(executable):
+    """How to start a program on this computer: npm puts a `.cmd` shim in front of Codex on Windows, and only the shell runs one."""
+    text = str(executable)
+    if WINDOWS and Path(text).suffix.lower() in (".cmd", ".bat"):
+        return [os.environ.get("COMSPEC") or "cmd.exe", "/c", text]
+    return [text]
+
+
 def account_name():
-    """What to call the owner when nobody said: the first word of the Mac account's full name."""
-    with contextlib.suppress(KeyError, IndexError):
-        full = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
-        return full.split()[0] if full else "你的主人"
+    """What to call the owner when nobody said: the first word of the account's full name where the system keeps one, else their account name."""
+    if not WINDOWS:
+        import pwd
+        with contextlib.suppress(KeyError, IndexError):
+            full = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+            return full.split()[0] if full else "你的主人"
+        return "你的主人"
+    with contextlib.suppress(OSError, KeyError):
+        return getpass.getuser()
     return "你的主人"
 
 
 def system_zone():
-    """The Mac's local zone, independent of a previously configured process TZ."""
-    try:
-        with open("/etc/localtime", "rb") as source:
-            return ZoneInfo.from_file(source)
-    except (OSError, ValueError):
-        return dt.datetime.now().astimezone().tzinfo
+    """This computer's local zone, independent of a previously configured process TZ."""
+    if not WINDOWS:
+        try:
+            with open("/etc/localtime", "rb") as source:
+                return ZoneInfo.from_file(source)
+        except (OSError, ValueError):
+            pass
+    return dt.datetime.now().astimezone().tzinfo
 
-# Use the owner's configured zone everywhere, falling back to the Mac's zone.
+# Use the owner's configured zone everywhere, falling back to the computer's zone.
 ZONE_NAME = CONFIG.get("timezone") if isinstance(CONFIG.get("timezone"), str) else None
 try:
     ZONE = ZoneInfo(ZONE_NAME) if ZONE_NAME else system_zone()
 except (ValueError, KeyError):
     ZONE_NAME, ZONE = None, system_zone()
-os.environ["TZ"] = ZONE_NAME or ":/etc/localtime"
-time.tzset()
+if not WINDOWS:  # Windows has no tzset: its local time comes from the system setting anyway.
+    os.environ["TZ"] = ZONE_NAME or ":/etc/localtime"
+    time.tzset()
 OWNER = str(CONFIG.get("name") or account_name())
 MODEL = CONFIG.get("model") or None  # The owner's own jobs. None leaves it to the model the owner's Codex is set to.
 LIGHT_MODEL = CONFIG.get("light_model") or MODEL  # Throwaway threads: greetings, lecture notes, learning from edits, feedback.
@@ -132,7 +158,7 @@ def set_output_root(path):
     target = RUNTIME / "config.json"
     spare = target.with_name("config.json.tmp")
     RUNTIME.mkdir(parents=True, exist_ok=True)
-    spare.write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n")
+    spare.write_text(json.dumps(found, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     os.chmod(spare, 0o600)
     os.replace(spare, target)
     CONFIG["output_root"] = found["output_root"]
@@ -155,13 +181,13 @@ def local_now():
 def user_background():
     """What the owner wants Tako to know about them: a plain file of their own."""
     with contextlib.suppress(OSError):
-        return f"{OWNER} 的背景：\n" + BACKGROUND.read_text()[:6000]
+        return f"{OWNER} 的背景：\n" + BACKGROUND.read_text(encoding="utf-8")[:6000]
     return ""
 
 
 def voice_notes():
     with contextlib.suppress(OSError):
-        return VOICE.read_text().strip()
+        return VOICE.read_text(encoding="utf-8").strip()
     return ""
 
 
@@ -171,7 +197,7 @@ def voice_block(notes):
 
 def note_metric(**fields):
     with contextlib.suppress(OSError):
-        with METRICS.open("a") as out:
+        with METRICS.open("a", encoding="utf-8") as out:
             out.write(json.dumps({"t": int(time.time()), **fields}) + "\n")
 
 

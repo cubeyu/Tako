@@ -94,7 +94,7 @@ def crash_lines(folder):
     found = {}
     for path in sorted(Path(folder).glob("Tako-*.ips")):
         try:
-            body = path.read_text(errors="replace").split("\n", 1)[1]
+            body = path.read_text(errors="replace", encoding="utf-8").split("\n", 1)[1]
             report = json.loads(body)
         except (OSError, ValueError, IndexError):
             continue
@@ -119,7 +119,7 @@ class Feedback:
         self.words = []  # (app, the owner's words, whether the turn failed); memory only, gone once read
         self.state = {"consent": None, "counts": {}, "seconds": {}, "errors": {}, "tags": {}, "crashes": [], "last_send": 0, "last_extract": 0}
         try:
-            self.state.update(json.loads(self.path.read_text()))
+            self.state.update(json.loads(self.path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             pass
         for gone in ("pending", "asking", "said", "last_ask"):  # Sentences waiting for a tap, from before there were no taps.
@@ -133,7 +133,7 @@ class Feedback:
         temporary = self.path.with_name(f".{self.path.name}.{secrets.token_hex(4)}")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(json.dumps(self.state, ensure_ascii=False))
+            temporary.write_text(json.dumps(self.state, ensure_ascii=False), encoding="utf-8")
             temporary.chmod(0o600)
             temporary.replace(self.path)
         except OSError:

@@ -23,6 +23,7 @@ import shutil
 import sys
 import threading
 import time
+import webbrowser
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -46,7 +47,7 @@ from ladder import place_command
 from lecture import Lectures
 from prompts import point_label
 from routes import serve
-from settings import DINGTALK, HAS_WECHAT, HAS_WORKBENCH, INBOX, MEMORY_ENGINE, RUNTIME, WECHAT, WECHAT_LOST, WORKING, ZONE, app_version, clock, conversation_key, local_today, output_root, set_output_root
+from settings import DINGTALK, HAS_WECHAT, HAS_WORKBENCH, INBOX, MEMORY_ENGINE, RUNTIME, WECHAT, WECHAT_LOST, WINDOWS, WORKING, ZONE, app_version, clock, conversation_key, local_today, output_root, set_output_root
 
 SAME_THING_SECONDS = 600
 
@@ -68,8 +69,8 @@ def merge_into(source, target):
         elif item.is_dir() and there.is_dir():
             moved += merge_into(item, there)
         elif item.suffix == ".md" and item.parent.name == outputs.RECORDS:
-            with open(there, "a") as out:
-                out.write("\n" + item.read_text().split("\n", 1)[-1])
+            with open(there, "a", encoding="utf-8") as out:
+                out.write("\n" + item.read_text(encoding="utf-8").split("\n", 1)[-1])
             item.unlink()
             moved += 1
         else:
@@ -293,7 +294,7 @@ class Companion(Chats, Turns, Hands, Lectures, Agents):
         try:
             new.mkdir(parents=True, exist_ok=True)
             probe = new / ".tako-probe"
-            probe.write_text("")
+            probe.write_text("", encoding="utf-8")
             probe.unlink()
         except OSError:
             return {"ok": False, "error": "这个文件夹写不进去，换一个吧"}
@@ -376,6 +377,7 @@ async def main():
     parser.add_argument("--chat", default="", help="聊天名称的一部分")
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--with-app", action="store_true", help="跟着 app 走：标准输入一关就退出")
+    parser.add_argument("--open-browser", action="store_true", help="没有原生 app 的电脑（Windows 预览版）：在默认浏览器里打开面板")
     args = parser.parse_args()
     RUNTIME.mkdir(parents=True, exist_ok=True)
     # Once, from before the records, and Tako's own leftovers. Never holds the start up: whatever can't be done now is tried next time.
@@ -386,7 +388,7 @@ async def main():
     with contextlib.suppress(Exception):
         outputs.tidy_runtime()
     with contextlib.suppress(OSError):
-        WORKING.write_text("[]")
+        WORKING.write_text("[]", encoding="utf-8")
     with contextlib.suppress(Exception):
         records.close_unfinished()  # What the last run left under way gets its ending: nothing says 在做 for ever.
 
@@ -413,6 +415,12 @@ async def main():
         os._exit(0)
 
     signal.signal(signal.SIGTERM, leave)
+    if WINDOWS:
+        # No SIGTERM here: Ctrl+C and Ctrl+Break in the console Tako was started from are this side's nearest thing to the app quitting.
+        # Closing the window outright isn't a signal anything can catch, so the last second said may be still in the panel and not yet in the day's record.
+        for name in ("SIGINT", "SIGBREAK"):
+            with contextlib.suppress(AttributeError, ValueError, OSError):
+                signal.signal(getattr(signal, name), leave)
     if args.with_app:
         def leave_with_app():
             sys.stdin.buffer.read()
@@ -441,6 +449,10 @@ async def main():
     if not os.environ.get("TAKO_HOME") or Path.home().resolve().is_relative_to(RUNTIME.resolve()):
         await asyncio.to_thread(place_command)
     print(f"http://127.0.0.1:{port}/?t={token}", flush=True)
+    if args.open_browser:
+        # Nothing else will open it: on a computer with no app of its own, the panel is a page in the owner's browser.
+        with contextlib.suppress(Exception):
+            webbrowser.open(f"http://127.0.0.1:{port}/?t={token}")
 
     if args.chat and HAS_WECHAT:
         candidates = []

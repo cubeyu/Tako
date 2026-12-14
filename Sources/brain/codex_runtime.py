@@ -17,7 +17,7 @@ from collections import defaultdict, deque
 from typing import Awaitable, Callable
 
 import provider
-from settings import CONFIG, RUNTIME
+from settings import CONFIG, RUNTIME, command
 
 CODEX_STATE = RUNTIME / "codex-state"
 
@@ -35,7 +35,7 @@ def fresh_codex_state(executable: str):
     shutil.rmtree(CODEX_STATE, ignore_errors=True)
     CODEX_STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
     with tempfile.TemporaryDirectory() as empty, contextlib.suppress(OSError, subprocess.SubprocessError):
-        subprocess.run([executable, "app-server", "--listen", "stdio://"], input=b"", capture_output=True, timeout=30,
+        subprocess.run([*command(executable), "app-server", "--listen", "stdio://"], input=b"", capture_output=True, timeout=30,
                        env={**os.environ, "CODEX_HOME": empty, "CODEX_SQLITE_HOME": str(CODEX_STATE)})
     for log in CODEX_STATE.glob("logs_*.sqlite"):
         with contextlib.suppress(sqlite3.Error), contextlib.closing(sqlite3.connect(log)) as db, db:
@@ -68,7 +68,7 @@ class CodexRuntime:
         await asyncio.to_thread(fresh_codex_state, self.executable)
         own_key = provider.current()  # A key of the owner's own instead of a ChatGPT login: read again on every start, the panel may just have saved one.
         self.process = await asyncio.create_subprocess_exec(
-            self.executable, "app-server", "--listen", "stdio://", *provider.codex_args(own_key),
+            *command(self.executable), "app-server", "--listen", "stdio://", *provider.codex_args(own_key),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, limit=8 * 1024 * 1024,
             env={**os.environ, "CODEX_SQLITE_HOME": str(CODEX_STATE), **provider.codex_env(own_key)})

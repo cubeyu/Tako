@@ -27,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-from settings import HERE, RUNTIME
+from settings import HERE, RUNTIME, WINDOWS
 
 FIRST_CHAT = "双击我，说：见到某某，提醒我某事。"
 FIRST_TIME = "双击我，说：一分钟后提醒我喝水。"
@@ -54,6 +54,8 @@ def place_command(home=None, python=None):
     learns the rest from `tako --help`. Only when that folder is already there (someone with command-line tools); never over a `tako`
     that isn't Tako's own (known by its mark); refreshed when the app has moved. Nothing is asked: it reads nothing and sends nothing."""
     home = Path(home or Path.home())
+    if WINDOWS:
+        return False  # No `~/.local/bin` to leave a shell script in: on Windows the command is `python Sources\brain\tako_cli.py`.
     folder = home / ".local/bin"
     target = folder / "tako"
     script = f'#!/bin/sh\n{MARK}\nexec "{python or sys.executable}" "{HERE / "tako_cli.py"}" "$@"\n'
@@ -61,13 +63,13 @@ def place_command(home=None, python=None):
         if not folder.is_dir() or target.is_symlink():
             return False
         if target.exists():
-            old = target.read_text(errors="replace")
+            old = target.read_text(errors="replace", encoding="utf-8")
             if MARK not in old:
                 return False
             if old == script:
                 return True
         temporary = folder / ".tako.tmp"
-        temporary.write_text(script)
+        temporary.write_text(script, encoding="utf-8")
         temporary.chmod(0o755)
         temporary.replace(target)
         return True
@@ -79,7 +81,7 @@ class Ladder:
     def __init__(self, path=None):
         self.path = Path(path or RUNTIME / "ladder.json")
         try:
-            self.state = json.loads(self.path.read_text())
+            self.state = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.state = {}
         if not isinstance(self.state, dict):

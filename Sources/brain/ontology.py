@@ -421,7 +421,7 @@ class Memory:
     def access(self):
         # Separate from the older permission for local reminder matching.
         try:
-            return json.loads((self.root / "ladder.json").read_text()).get("memory_access") == "connected"
+            return json.loads((self.root / "ladder.json").read_text(encoding="utf-8")).get("memory_access") == "connected"
         except (OSError, ValueError):
             return False
 

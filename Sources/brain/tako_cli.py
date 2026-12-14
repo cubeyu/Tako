@@ -41,7 +41,7 @@ Tako 要开着；连不上就告诉主人，然后停下。收不回来的操作
 
 def door():
     try:
-        found = json.loads((HOME / "agent.json").read_text())
+        found = json.loads((HOME / "agent.json").read_text(encoding="utf-8"))
         return found["url"], found["token"]
     except (OSError, ValueError, KeyError):
         sys.exit("Tako 没在运行，或者还是不认 agent 的旧版本：先打开 Tako。")
@@ -51,7 +51,7 @@ def memory_status():
     """Check only the configured reading path. Never start Tako or print the configured address or contents."""
     from memory_engine import EngineError, MemoryEngine
     try:
-        config = json.loads((HOME / "config.json").read_text())
+        config = json.loads((HOME / "config.json").read_text(encoding="utf-8"))
         if not isinstance(config, dict):
             raise ValueError()
     except FileNotFoundError:

@@ -96,7 +96,7 @@ class Hub:
                            if info.get("receipt")})
         self.delivered = {}
         try:
-            self.outbox = [b for b in json.loads(self.path.read_text()) if isinstance(b, dict)] if self.destination else []
+            self.outbox = [b for b in json.loads(self.path.read_text(encoding="utf-8")) if isinstance(b, dict)] if self.destination else []
         except (OSError, TypeError, ValueError):
             self.outbox = []
         for packet in self.outbox:
@@ -251,7 +251,7 @@ class Hub:
     def _append_elsewhere(self, path, body):
         """The other queue may have pending edits. Never replace it if it cannot be read."""
         try:
-            waiting = json.loads(path.read_text())
+            waiting = json.loads(path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             waiting = []
         except (OSError, ValueError):

@@ -131,6 +131,10 @@ class Hands:
 
     async def native(self, command, timeout=30, **args):
         """Ask the app side to do something only it has the permissions for."""
+        if os.environ.get("TAKO_NO_HANDS"):
+            # The preview build on Windows: there is no app beside it, so nothing here can touch a window. Said at once, not after a wait.
+            return {"ok": False, "noHands": True,
+                    "error": "这个版本没有手：在这台电脑上只能看和改文件、跑命令、把成品交给你，不能操作别的窗口。"}
         request = secrets.token_hex(4)
         future = self.loop.create_future()
         self.waiting[request] = future

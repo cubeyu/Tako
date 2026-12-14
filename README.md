@@ -168,6 +168,17 @@ curl -fsSL https://8.140.200.18/tako-update/install.sh | bash
 
 装好以后的更新也先走这个国内地址，不用能打开 GitHub。用 ChatGPT 登录的还要能打开 ChatGPT，靠代理上网时先打开全局或 TUN 模式。下载约 20 MB，通常一到几分钟。
 
+### Windows 上也有一个（预览）
+
+同一个大脑，面板是浏览器里的一个页面；没有小章鱼，也没有手。能对话、接你已有的模型、看和改文件、跑命令，不能替你操作别的窗口。
+
+```powershell
+git clone https://github.com/cubeyu/Tako.git; cd Tako; .\windows\tako.ps1
+```
+
+不想装 Python：到 [windows-preview 发布页](https://github.com/cubeyu/Tako/releases/tag/windows-preview) 下 `Tako-Windows-x64.zip` 或 `Tako-Windows-arm64.zip`，解压双击 `Tako.exe`。
+能做什么、不能做什么、状态放在哪、怎么自己装 Codex，都在 [docs/WINDOWS.md](docs/WINDOWS.md)。
+
 第一次打开，Tako 一次只给你一件事，前一件没做完，后一件不出来：
 
 1. **接上一个模型。** 这台 Mac 上的 Codex 已经登录过，或者 WorkBuddy、Qoder、千问办公已经登录着，Tako 直接用上，只告诉你用的是哪一家，什么都不用点。都没有时面板才会自己打开，点一下其中一行就行：

@@ -47,7 +47,7 @@ WAL_HEADER, FRAME_HEADER = 32, 24
 
 
 def account():
-    state = json.loads((WXEXPORT / "work/account-state.json").read_text())
+    state = json.loads((WXEXPORT / "work/account-state.json").read_text(encoding="utf-8"))
     return Path(state["account_dir"]), state["wxid"]
 
 
@@ -94,7 +94,7 @@ def _overlay_wal(plain, wal, key, reserve, salt):
 
 def open_shard(use_wal=True, shard=SHARD):
     root, _ = account()
-    info = json.loads((WXEXPORT / "keys.json").read_text())[shard]
+    info = json.loads((WXEXPORT / "keys.json").read_text(encoding="utf-8"))[shard]
     key, reserve = bytes.fromhex(info["enc_key"]), info.get("reserve", 80)
     path = root / "db_storage" / shard
     data = path.read_bytes()
@@ -128,7 +128,7 @@ def sessions():
 
 
 def find_chats(query):
-    names = json.loads((WXEXPORT / "work/namemap.json").read_text())["names"]
+    names = json.loads((WXEXPORT / "work/namemap.json").read_text(encoding="utf-8"))["names"]
     hits = [{"username": u, "name": n} for u, n in names.items() if isinstance(n, str) and query in n]
     # The exact name first, then names that start with it: callers keep only the top few, and "家" alone hits hundreds.
     return sorted(hits, key=lambda chat: (chat["name"].strip() != query, not chat["name"].strip().startswith(query)))
@@ -147,7 +147,7 @@ def contact_signature():
 def group_members():
     """Every group's members by the names the owner sees them under: {group: [names]}, the owner left out."""
     _, me = account()
-    names = json.loads((WXEXPORT / "work/namemap.json").read_text())["names"]
+    names = json.loads((WXEXPORT / "work/namemap.json").read_text(encoding="utf-8"))["names"]
     con, _ = open_shard(shard=CONTACT)
     try:
         members = {}
@@ -162,7 +162,7 @@ def unnamed_groups():
     """Groups nobody named, which WeChat titles with their other members' names: (username, members counted, those other members' names).
     The name list holds only the group's own id for them, so this is the one way to know which group such a title is."""
     _, me = account()
-    names = json.loads((WXEXPORT / "work/namemap.json").read_text())["names"]
+    names = json.loads((WXEXPORT / "work/namemap.json").read_text(encoding="utf-8"))["names"]
     con, _ = open_shard(shard=CONTACT)
     try:
         members = {}
@@ -198,7 +198,7 @@ def received_file(content, when, folder):
 def read_messages(con, username, after_id=0, limit=200):
     """Newest messages after a local_id, oldest first, with sender resolved."""
     root, me = account()
-    names = json.loads((WXEXPORT / "work/namemap.json").read_text())["names"]
+    names = json.loads((WXEXPORT / "work/namemap.json").read_text(encoding="utf-8"))["names"]
     senders = dict(con.execute("SELECT rowid, user_name FROM Name2Id"))
     try:
         rows = con.execute(

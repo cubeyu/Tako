@@ -22,7 +22,7 @@ KINDS = ("codex", "provider", "acp")
 
 def _read(path):
     with contextlib.suppress(OSError, ValueError):
-        found = json.loads(path.read_text())
+        found = json.loads(path.read_text(encoding="utf-8"))
         return found if isinstance(found, dict) else None
     return None
 

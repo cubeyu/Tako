@@ -1457,6 +1457,12 @@ window.openFresh = async () => {
   window.setOpen(true);
 };
 tick();
+// A plain browser is the Windows preview's panel: no app beside it to say which window it is stuck to, so it opens on the
+// desktop conversation and shows itself. Every message to the app above is optional for the same reason.
+if (!native) {
+  window.setOpen(true);
+  api('/desktop', {}).catch(() => {});
+}
 checkSetup();
 checkStatistics();
 
