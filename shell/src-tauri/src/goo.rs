@@ -1,0 +1,322 @@
+//! The goo: the body itself, in a window of its own.
+//!
+//! On the Mac it is a CALayer drawing (`Sources/native/Goo.swift`, `GooDrawing.swift`, `GooPhysics.swift`) inside a
+//! borderless panel that clings to another window. On Windows it is a small transparent always-on-top window holding
+//! `assets/goo.html`, and this module decides where that window is: on its own, or holding the right edge of the window
+//! it was dropped on.
+//!
+//! Two plain threads do the watching:
+//!
+//! - a ~30 ms button thread watches the left mouse button. A press that starts on the goo, then a release, is a drop:
+//!   the window under the pointer becomes what the body holds, otherwise it falls back to the desktop.
+//! - a 200 ms follow thread, while stuck, reads the held window's frame and parks the goo on its right edge, vertically
+//!   centered; if the held window is gone, minimized, hidden, cloaked or zero-size, the body peels off to the desktop.
+//!
+//! Before `connected` lands the brain's address, sticking and peeling only change the local state; nothing is posted.
+
+use std::ffi::c_void;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
+use windows::core::{PWSTR, Result as WinResult};
+use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
+use windows::Win32::Graphics::Dwm::{
+    DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
+};
+use windows::Win32::System::Threading::{
+    GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    QueryFullProcessImageNameW,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetAncestor, GetCursorPos, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    IsIconic, IsWindow, IsWindowVisible, GA_ROOT, SPI_GETWORKAREA, SystemParametersInfoW,
+    WindowFromPoint,
+};
+
+/// The brain answers here, with this token. `None` before `connected`: the body changes local state only.
+static BRAIN: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+/// The goo window's own HWND, so a hit on it (or on a panel child) can be skipped.
+static SELF_HWND: Mutex<Option<isize>> = Mutex::new(None);
+
+/// How long the two watch threads wait between ticks.
+const MOUSE_TICK: Duration = Duration::from_millis(30);
+const FOLLOW_TICK: Duration = Duration::from_millis(200);
+const EDGE: i32 = 12;
+const GOO_SIZE: i32 = 180;
+
+/// Takes over the `goo` window from `tauri.conf.json` once the app is up.
+pub fn start(app: AppHandle) {
+    let Some(window) = app.get_webview_window("goo") else {
+        return;
+    };
+
+    if let Ok(hwnd) = window.hwnd() {
+        if let Ok(mut slot) = SELF_HWND.lock() {
+            *slot = Some(hwnd.0 as isize);
+        }
+    }
+
+    park_in_workarea(&window);
+    let _ = window.show();
+
+    // Button thread: press → release on the goo decides where it lands.
+    let mouse_app = app.clone();
+    std::thread::spawn(move || mouse_loop(mouse_app));
+
+    // Follow thread: while stuck, keep the goo on the held window's right edge.
+    let follow_app = app.clone();
+    std::thread::spawn(move || follow_loop(follow_app));
+}
+
+/// The brain answers at this base with this token: what the body tells it about where it is stuck (`/stuck`, `/desktop`).
+pub fn connected(base: String, token: String) {
+    if let Ok(mut slot) = BRAIN.lock() {
+        *slot = Some((base, token));
+    }
+}
+
+/// Put the goo in the lower part of the primary monitor's work area, 12 px off the right edge.
+fn park_in_workarea(window: &WebviewWindow) {
+    let mut rect = RECT::default();
+    let area = unsafe {
+        SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(&mut rect as *mut RECT as *mut c_void),
+            Default::default(),
+        )
+    };
+    let (left, top, right, bottom) = match area {
+        Ok(_) => (rect.left, rect.top, rect.right, rect.bottom),
+        Err(_) => (0, 0, 1920, 1080),
+    };
+    let x = (right - EDGE - GOO_SIZE).clamp(left, right - GOO_SIZE);
+    let y = (bottom - EDGE - GOO_SIZE - 30).clamp(top, bottom - GOO_SIZE);
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Press → release detection. Only a press that began on the goo counts as a drag; a press elsewhere is left alone.
+fn mouse_loop(app: AppHandle) {
+    let mut was_down = false;
+    let mut pressed_on_self = false;
+
+    loop {
+        let down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16) & 0x8000 != 0;
+
+        if down && !was_down {
+            pressed_on_self = hit_is_self();
+        } else if !down && was_down && pressed_on_self {
+            resolve_landing(&app);
+        }
+
+        was_down = down;
+        std::thread::sleep(MOUSE_TICK);
+    }
+}
+
+/// On release, take the window under the pointer as the new hold; anything else drops the body to the desktop.
+fn resolve_landing(app: &AppHandle) {
+    let mut point = POINT::default();
+    if unsafe { GetCursorPos(&mut point) }.is_err() {
+        return;
+    }
+    // WindowFromPoint can hand back a child control; ascend to the top-level window the body will hold.
+    let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
+    if eligible(hit) {
+        stick(app, hit);
+    } else {
+        peel(app);
+    }
+}
+
+/// Is this press landing on our own goo window?
+fn hit_is_self() -> bool {
+    let mut point = POINT::default();
+    if unsafe { GetCursorPos(&mut point) }.is_err() {
+        return false;
+    }
+    let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
+    hwnd_is_self(hit)
+}
+
+fn hwnd_is_self(hwnd: HWND) -> bool {
+    let Ok(slot) = SELF_HWND.lock() else {
+        return false;
+    };
+    let Some(self_hwnd) = *slot else {
+        return false;
+    };
+    hwnd.0 as isize == self_hwnd
+}
+
+/// A window the body may hold: alive, visible, not minimized, not cloaked, non-empty, and not one of our own windows.
+fn eligible(hwnd: HWND) -> bool {
+    if hwnd.is_invalid() || hwnd_is_self(hwnd) {
+        return false;
+    }
+    if !unsafe { IsWindow(hwnd) }.as_bool() {
+        return false;
+    }
+    if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+        return false;
+    }
+    if unsafe { IsIconic(hwnd) }.as_bool() {
+        return false;
+    }
+    if cloaked(hwnd) {
+        return false;
+    }
+
+    let Ok(rect) = frame_rect(hwnd) else {
+        return false;
+    };
+    if rect.right - rect.left <= 0 || rect.bottom - rect.top <= 0 {
+        return false;
+    }
+
+    // WindowFromPoint can hand back the goo itself or a panel child; both run in our own process.
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    pid != unsafe { GetCurrentProcessId() }
+}
+
+/// A DWM-cloaked window is hidden behind another surface (a start-menu, a store overlay); it is not a real hold.
+fn cloaked(hwnd: HWND) -> bool {
+    let mut value: i32 = 0;
+    let result = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut value as *mut i32 as *mut c_void,
+            std::mem::size_of::<i32>() as u32,
+        )
+    };
+    result.is_ok() && value != 0
+}
+
+/// The window's frame: DWM extended frame bounds first, `GetWindowRect` as the fallback.
+fn frame_rect(hwnd: HWND) -> WinResult<RECT> {
+    let mut rect = RECT::default();
+    let result = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            &mut rect as *mut RECT as *mut c_void,
+            std::mem::size_of::<RECT>() as u32,
+        )
+    };
+    if result.is_ok() {
+        return Ok(rect);
+    }
+    unsafe { GetWindowRect(hwnd, &mut rect) }.map(|_| rect)
+}
+
+/// Stick to the held window: record it locally, tell the brain, and let the page play the landing bounce.
+fn stick(app: &AppHandle, hwnd: HWND) {
+    let (app_name, bundle, title) = window_info(hwnd);
+    let id = (hwnd.0 as isize).to_string();
+
+    crate::bridge::stuck_to(Some(hwnd.0 as isize));
+    post(
+        "/stuck",
+        &serde_json::json!({
+            "app": app_name,
+            "bundle": bundle,
+            "title": title,
+            "id": id,
+        })
+        .to_string(),
+    );
+    notify_landed(app, true);
+}
+
+/// Peel off: free the local hold, tell the brain the body is on the desktop, play the landing bounce.
+fn peel(app: &AppHandle) {
+    crate::bridge::stuck_to(None);
+    post("/desktop", "{}");
+    notify_landed(app, false);
+}
+
+/// `app` = executable name without `.exe`; `bundle` = full executable path, lowercased; `title` = window title.
+fn window_info(hwnd: HWND) -> (String, String, String) {
+    let mut title_buf = [0u16; 512];
+    let title_len = unsafe { GetWindowTextW(hwnd, &mut title_buf) };
+    let title = String::from_utf16_lossy(&title_buf[..title_len.max(0) as usize]);
+
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+
+    let mut bundle = String::new();
+    let mut app_name = String::new();
+
+    if let Ok(handle) = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) } {
+        let mut path_buf = [0u16; 1024];
+        let mut size = path_buf.len() as u32;
+        let got = unsafe {
+            QueryFullProcessImageNameW(
+                handle,
+                PROCESS_NAME_WIN32,
+                PWSTR(path_buf.as_mut_ptr()),
+                &mut size,
+            )
+        };
+        if got.is_ok() {
+            let path = String::from_utf16_lossy(&path_buf[..size as usize]);
+            bundle = path.to_lowercase();
+            let file = bundle.rsplit(['\\', '/']).next().unwrap_or_default();
+            app_name = match file.strip_suffix(".exe") {
+                Some(stem) => stem.to_string(),
+                None => file.to_string(),
+            };
+        }
+        let _ = unsafe { CloseHandle(handle) };
+    }
+
+    (app_name, bundle, title)
+}
+
+/// While stuck, keep the goo on the held window's right edge, vertically centered; fall off if the hold dies.
+fn follow_loop(app: AppHandle) {
+    loop {
+        if let Some(stuck) = crate::bridge::stuck_window() {
+            let hwnd = HWND(stuck as *mut c_void);
+            if !eligible(hwnd) {
+                peel(&app);
+            } else if let Ok(rect) = frame_rect(hwnd) {
+                let x = rect.right;
+                let y = ((rect.top + rect.bottom) / 2) - GOO_SIZE / 2;
+                if let Some(window) = app.get_webview_window("goo") {
+                    let _ = window.set_position(PhysicalPosition::new(x, y));
+                }
+            } else {
+                peel(&app);
+            }
+        }
+        std::thread::sleep(FOLLOW_TICK);
+    }
+}
+
+/// POST to the brain. Before `connected` there is nowhere to post: the body keeps its local state and moves on.
+fn post(route: &str, body: &str) {
+    let Ok(slot) = BRAIN.lock() else {
+        return;
+    };
+    let Some((base, token)) = slot.as_ref() else {
+        return;
+    };
+    let url = format!("{}{}?t={}", base, route, token);
+    let _ = ureq::post(&url)
+        .set("Content-Type", "application/json")
+        .send_string(body);
+}
+
+/// Tell the page how the landing went: `window.tako.landed(true)` held a window, `false` came down on the desktop.
+fn notify_landed(app: &AppHandle, stuck: bool) {
+    if let Some(window) = app.get_webview_window("goo") {
+        let flag = if stuck { "true" } else { "false" };
+        let _ = window.eval(format!("window.tako && window.tako.landed({flag})"));
+    }
+}
