@@ -5,3 +5,4 @@ __pycache__/
 dist/
 .local/
 build/
+shell/src-tauri/target/

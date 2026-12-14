@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tako",
+  "version": "0.3.20",
+  "identifier": "top.techisle.tako",
+  "build": {
+    "frontendDist": "assets"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "panel",
+        "title": "Tako",
+        "url": "index.html",
+        "width": 420,
+        "height": 700,
+        "minWidth": 320,
+        "minHeight": 460,
+        "resizable": true,
+        "alwaysOnTop": true,
+        "decorations": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false
+  }
+}

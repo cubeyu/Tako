@@ -1,0 +1,39 @@
+name: Windows shell
+
+# The shell is Rust, so it can't be built where the brain runs: it gets built here,
+# on the same Windows runners the preview uses.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "shell/**"]
+    paths:
+      - "shell/**"
+      - ".github/workflows/shell.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compile the shell
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell/src-tauri
+
+      - name: Build
+        run: cargo build --release --manifest-path shell/src-tauri/Cargo.toml
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: tako-shell-x64
+          path: shell/src-tauri/target/release/tako-shell.exe
+          if-no-files-found: error

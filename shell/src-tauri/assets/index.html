@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tako</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+    font: 14px/1.7 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #4a4a4a; background: #f6f4ef;
+  }
+  main { max-width: 280px; text-align: center; }
+  .dot {
+    width: 10px; height: 10px; margin: 0 auto 18px; border-radius: 50%;
+    background: #6aa88a; animation: breathe 1.6s ease-in-out infinite;
+  }
+  @keyframes breathe { 50% { opacity: .35; transform: scale(.8); } }
+  #slow { display: none; margin-top: 18px; color: #8a8a8a; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="dot"></div>
+  <p>正在启动 Tako…</p>
+  <p id="slow">还没等到它。这扇窗要和 <code>brain\Tako.exe</code> 放在一起——<br>同一个文件夹里，<code>brain</code> 挨着 <code>tako-shell.exe</code>。</p>
+</main>
+<script>
+  setTimeout(function () { document.getElementById('slow').style.display = 'block'; }, 9000);
+</script>
+</body>
+</html>
