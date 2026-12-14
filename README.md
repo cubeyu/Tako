@@ -170,7 +170,9 @@ curl -fsSL https://8.140.200.18/tako-update/install.sh | bash
 
 ### Windows 上也有一个（预览）
 
-同一个大脑，面板是浏览器里的一个页面；没有小章鱼，也没有手。能对话、接你已有的模型、看和改文件、跑命令，不能替你操作别的窗口。
+同一个大脑。面板原来只是浏览器里的一个页面，现在也有了它自己的窗：`shell/` 里是一个 Rust + Tauri 的小壳，只做三件事——起大脑、等它说在哪儿听、把窗指过去；窗关掉，大脑跟着关。**还是没有手，也没有小章鱼**：能对话、接你已有的模型、看和改文件、跑命令，不能替你操作别的窗口。
+
+壳在 GitHub 的 Windows 机器上编译（仓库里不放 exe），怎么自己拼起来见 [shell/README.md](shell/README.md)。
 
 ```powershell
 git clone https://github.com/cubeyu/Tako.git; cd Tako; .\windows\tako.ps1
@@ -208,6 +210,7 @@ Tako 每 6 小时向 GitHub 问一次有没有新版本，只取一个版本文�
 ## 现在还做不到
 
 - 只支持 Apple 芯片的 Mac。在 macOS 15 上实测过，macOS 14 能安装但没有实测。
+- **Windows 上还没有手**：不能点别的窗口、不能往里填字，也没有贴边、跟随和托盘；那个窗现在只是有标题栏的普通窗口。手上要做的那些事（枚举窗口、读控件树、往目标窗口发事件）在 Windows 上是另一套 API，正在按 macOS 的规矩一条条补。
 - **它不算快。** 动图都加速过。一次实测里，填好一封邮件约 20 秒，翻页圈出一行字约 50 秒。
 - **微信：** 能看当前对话、把草稿填进输入框，不发送。Tako 不解密微信聊天库，所以默认读不到屏幕之外的消息，也不会在来新消息时主动开口。
 - **有些步骤后台做不了。** 拖动、双击、往微信里填字要真的鼠标键盘：它不抢，先把其余做完、说清差什么，你之后用到那个窗口时它会接上。微信和 WPS 的滚动在后台不动。
@@ -217,7 +220,7 @@ Tako 每 6 小时向 GitHub 问一次有没有新版本，只取一个版本文�
 
 ## 给想动手的人
 
-Tako 是 Swift + Python 写的原生 app，模型通过本机的 `codex app-server` 连接，用办公智能体登录时换成它们自带的命令行智能体（ACP 协议）。[架构说明](docs/ARCHITECTURE.md)是一张代码地图。
+Tako 是 Swift + Python 写的原生 app，模型通过本机的 `codex app-server` 连接，用办公智能体登录时换成它们自带的命令行智能体（ACP 协议）。[架构说明](docs/ARCHITECTURE.md)是一张代码地图。Windows 上的壳是 Rust（`shell/`），大脑还是同一份 Python，一行没改。
 
 ```bash
 git clone https://github.com/JoeSangAI/Tako.git
