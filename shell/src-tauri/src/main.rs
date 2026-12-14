@@ -1,9 +1,9 @@
 //! Tako on Windows, in a window of its own.
 //!
 //! The brain is the same Python the Mac app runs: this shell starts
-//! `brain\Tako.exe` beside itself, waits for the line that says where the panel
-//! listens, and points its window at it. It owns nothing else — no prompt, no
-//! records, no state. Closing the shell closes the brain with it.
+//! `brain\\Tako.exe` beside itself, waits for the line that says where the panel
+//! listens, and points its window at it. The panel hides instead of quitting;
+//! only the tray "退出" stops the brain and ends the process.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -11,9 +11,41 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
-use tauri::{Manager, RunEvent, Url};
+use tauri::menu::MenuBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::webview::PageLoadEvent;
+use tauri::{AppHandle, Manager, RunEvent, Url};
+
+mod bridge;
+mod goo;
+mod hands;
 
 static BRAIN: Mutex<Option<Child>> = Mutex::new(None);
+
+/// The shim the Mac page expects: `window.webkit.messageHandlers.goo`.
+///
+/// `side.html` posts `{ moveStart: true }` on a header press; that message is
+/// handed to the `drag_start` app command, which lets the system move the window
+/// with the pointer. The other messages (open / wanted / dragging / region /
+/// pop / act / goo / service) are ignored for now — the bridge can wire them
+/// later without touching this page.
+const PANEL_SHIM: &str = r#"
+(function () {
+  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.goo) { return; }
+  function postMessage(msg) {
+    try {
+      if (msg && msg.moveStart) {
+        if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
+          window.__TAURI_INTERNALS__.invoke("drag_start");
+        }
+      }
+    } catch (e) { /* no bridge yet */ }
+  }
+  window.webkit = window.webkit || {};
+  window.webkit.messageHandlers = window.webkit.messageHandlers || {};
+  window.webkit.messageHandlers.goo = { postMessage: postMessage };
+})();
+"#;
 
 /// The brain says where it listens; nothing else in its output is a URL.
 fn url_in(line: &str) -> Option<&str> {
@@ -21,6 +53,13 @@ fn url_in(line: &str) -> Option<&str> {
     let rest = &line[at..];
     let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
     Some(&rest[..end])
+}
+
+/// `http://127.0.0.1:<port>/?t=<token>` splits into the two things every window route wants.
+fn split_url(url: &Url) -> Option<(String, String)> {
+    let base = format!("{}://{}:{}", url.scheme(), url.host_str()?, url.port_or_known_default()?);
+    let token = url.query_pairs().find(|(key, _)| key == "t")?.1.to_string();
+    Some((base, token))
 }
 
 fn stop_brain() {
@@ -32,35 +71,159 @@ fn stop_brain() {
     }
 }
 
+/// Bring the panel forward and put it in the floating, open shape the Mac page
+/// starts from. Called from the tray click, the tray menu, and the bridge's
+/// `open_panel` command.
+fn show_panel(app: &AppHandle) {
+    if let Some(panel) = app.get_webview_window("panel") {
+        let _ = panel.unminimize();
+        let _ = panel.show();
+        let _ = panel.set_focus();
+        let _ = panel.eval("setFloating(true); setOpen(true);");
+    }
+}
+
+/// Mark a window `WS_EX_NOACTIVATE`: clicking it does not activate it or yank
+/// focus away from whatever the person is using. The webview still hands focus
+/// to the page when tapped, so the panel's input should keep typing; if a real
+/// run shows the panel field can't take keystrokes, drop this style from the
+/// panel and keep it only on the goo.
+#[cfg(target_os = "windows")]
+fn no_activate(window: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND as Hwnd58;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, GWL_EXSTYLE, SetWindowLongPtrW, WS_EX_NOACTIVATE,
+    };
+
+    if let Ok(hwnd) = window.hwnd() {
+        // `window.hwnd()` hands back the windows 0.62 HWND Tauri builds with;
+        // both newtypes are a transparent wrapper over `*mut c_void`, so bridge
+        // the raw pointer into the 0.58 wrapper this shell links against.
+        let hwnd = Hwnd58(hwnd.0);
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+            let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex | WS_EX_NOACTIVATE.0) as isize);
+        }
+    }
+}
+
 fn main() {
     tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel])
+        .on_page_load(|webview, payload| {
+            if webview.label() != "panel" {
+                return;
+            }
+            match payload.event() {
+                // ContentLoading: the document is parsed, its own scripts have not
+                // run yet, so install the `messageHandlers.goo` shim first.
+                PageLoadEvent::Started => {
+                    let _ = webview.eval(PANEL_SHIM);
+                }
+                // NavigationCompleted: the page is up, drop it into the floating panel.
+                PageLoadEvent::Finished => {
+                    let _ = webview.eval("setFloating(true); setOpen(true);");
+                }
+            }
+        })
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show-panel" => show_panel(app),
+            "quit" => {
+                stop_brain();
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_window_event(|window, event| {
+            // The panel close button hides the window instead of quitting: the brain
+            // keeps running, the tray brings it back. The goo window keeps its own
+            // behavior and is left alone here.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "panel" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .setup(|app| {
-            let window = app.get_webview_window("panel");
+            let handle = app.handle().clone();
+            goo::start(handle.clone());
+
+            // Neither the panel nor the goo grabs focus when tapped.
+            #[cfg(target_os = "windows")]
+            {
+                if let Some(panel) = app.get_webview_window("panel") {
+                    no_activate(&panel);
+                }
+                if let Some(goo) = app.get_webview_window("goo") {
+                    no_activate(&goo);
+                }
+            }
+
+            // Tray: one icon, "显示面板" / "退出". The left click shows the panel;
+            // the right click opens this menu.
+            let menu = MenuBuilder::new(app)
+                .text("show-panel", "显示面板")
+                .text("quit", "退出")
+                .build()?;
+
+            let mut tray = TrayIconBuilder::with_id("tako-tray")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .tooltip("Tako-win");
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    show_panel(tray.app_handle());
+                }
+            })
+            .build(app)?;
+
             let brain = std::env::current_exe()
                 .ok()
                 .and_then(|exe| exe.parent().map(|dir| dir.join("brain").join("Tako.exe")));
-
             let brain = match brain {
                 Some(path) if path.is_file() => path,
                 _ => return Ok(()), // the page says what is missing
             };
 
-            let mut child = Command::new(&brain)
-                .args(["--port", "0", "--no-browser"])
+            let mut cmd = Command::new(&brain);
+            cmd.args(["--port", "0", "--no-browser"])
+                // Empty string, not "1": falsy on the Python side, so the hands come
+                // alive. "1" would short-circuit to noHands.
+                .env("TAKO_NO_HANDS", "")
                 .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .spawn()?;
+                .stderr(Stdio::null());
 
+            #[cfg(target_os = "windows")]
+            {
+                use std::os::windows::process::CommandExt;
+                // No console black box for the brain child process.
+                cmd.creation_flags(windows::Win32::System::Threading::CREATE_NO_WINDOW.0);
+            }
+
+            let mut child = cmd.spawn()?;
             let stdout = child.stdout.take();
             if let Ok(mut slot) = BRAIN.lock() {
                 *slot = Some(child);
             }
 
-            if let (Some(stdout), Some(window)) = (stdout, window) {
+            if let (Some(stdout), Some(window)) = (stdout, app.get_webview_window("panel")) {
                 std::thread::spawn(move || {
                     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                         if let Some(url) = url_in(&line).and_then(|url| Url::parse(url).ok()) {
-                            let _ = window.navigate(url);
+                            let _ = window.navigate(url.clone());
+                            if let Some((base, token)) = split_url(&url) {
+                                goo::connected(base.clone(), token.clone());
+                                hands::serve(handle, base, token);
+                            }
                             break;
                         }
                     }
