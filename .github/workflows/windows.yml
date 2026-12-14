@@ -10,7 +10,7 @@ on:
     paths:
       - 'Sources/brain/**'
       - 'windows/**'
-      - 'tests/test_windows.py'
+      - 'tests/**'
       - '.github/workflows/windows.yml'
   release:
     types: [published]

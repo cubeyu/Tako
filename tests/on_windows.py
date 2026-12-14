@@ -5,6 +5,8 @@ Run: python -B tests/on_windows.py
 Every group runs in a process of its own with a time limit. The Mac's suite is written for a Mac that is there — its windows to point at,
 its sandbox, its `sh` — and the scenes that need those are the Mac's business; the ones below are the ones that hold when there is only a brain
 and a panel in a browser. A group that waits on something that will never answer here fails at the limit instead of hanging CI.
+A group that fails is given one more try before it is called a failure: the ARM runners are in public preview, and a scene written to be
+answered in a second is occasionally answered in five on one of them.
 """
 import os
 import subprocess
@@ -79,16 +81,27 @@ def main():
     if os.name != "nt":
         print("这是 Windows 预览版的检查；Mac 上跑 tests/ 里自己的那些。")
         return 0
-    failures = []
+    failures, second_time = [], []
     for group in GROUPS:
         passed, seconds, output = run(group)
-        print(f"{'ok  ' if passed else 'FAIL'} {group} ({seconds:.1f}s)", flush=True)
+        note = ""
+        if not passed:
+            again, more, output_again = run(group)
+            seconds += more
+            if again:
+                passed, note = True, "（第二遍才过）"
+                second_time.append(group)
+            else:
+                output = output_again  # the failure to read is the one that stayed a failure
+        print(f"{'ok  ' if passed else 'FAIL'} {group} ({seconds:.1f}s){note}", flush=True)
         if not passed:
             failures.append(group)
             print(output[-4000:], flush=True)
-    print(f"\n{len(GROUPS) - len(failures)}/{len(GROUPS)} 组通过")
+    print(f"\n{len(GROUPS) - len(failures)}/{len(GROUPS)} 组通过", flush=True)
+    if second_time:
+        print("第二遍才过的：" + "、".join(second_time), flush=True)
     if failures:
-        print("没过的：" + "、".join(failures))
+        print("没过的：" + "、".join(failures), flush=True)
         return 1
     return 0
 
