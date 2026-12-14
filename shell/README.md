@@ -23,6 +23,11 @@ cargo build --release --manifest-path shell/src-tauri/Cargo.toml
 
 The binary lands in `shell/src-tauri/target/release/tako-shell.exe`.
 
+`tauri-build` wants `icons/icon.ico` beside `tauri.conf.json`. The repo keeps its
+artwork as PNG, so `shell.yml` writes one 256 frame from `docs/assets/icon.png`
+before it compiles; locally, make it the same way (any tool that turns a PNG into
+an ICO does).
+
 ## Assemble a folder to try
 
 ```
