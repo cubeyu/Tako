@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tako",
+  "productName": "Tako-win",
   "version": "0.3.20",
   "identifier": "top.techisle.tako",
   "build": {
@@ -10,7 +10,7 @@
     "windows": [
       {
         "label": "panel",
-        "title": "Tako",
+        "title": "Tako-win",
         "url": "index.html",
         "width": 420,
         "height": 700,
@@ -18,7 +18,24 @@
         "minHeight": 460,
         "resizable": true,
         "alwaysOnTop": true,
-        "decorations": true
+        "decorations": false,
+        "transparent": true,
+        "shadow": false
+      },
+      {
+        "label": "goo",
+        "title": "Tako-win",
+        "url": "goo.html",
+        "width": 180,
+        "height": 180,
+        "resizable": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false,
+        "visible": false
       }
     ],
     "security": {
