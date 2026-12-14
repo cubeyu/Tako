@@ -1,7 +1,8 @@
 name: Windows shell
 
 # The shell is Rust, so it can't be built where the brain runs: it gets built here,
-# on the same Windows runners the preview uses.
+# on the same Windows runners the preview uses. What comes out is one folder people
+# can unzip and double-click: the shell's window, and the brain beside it.
 
 on:
   workflow_dispatch:
@@ -9,6 +10,7 @@ on:
     branches: [main, "shell/**"]
     paths:
       - "shell/**"
+      - "windows/**"
       - ".github/workflows/shell.yml"
 
 permissions:
@@ -18,7 +20,7 @@ jobs:
   build:
     name: Compile the shell
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +29,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: shell/src-tauri
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       # tauri-build wants an .ico beside the config, and the repo keeps its
       # artwork as PNG. One 256 frame of docs/assets/icon.png is all it needs,
@@ -49,9 +55,34 @@ jobs:
       - name: Build
         run: cargo build --release --manifest-path shell/src-tauri/Cargo.toml
 
-      - name: Upload
+      - name: Freeze the brain
+        shell: pwsh
+        run: ./windows/build.ps1
+
+      # The brain keeps its own files under brain\: the shell looks for them there
+      # and starts them as a child, so the two can be unpacked anywhere.
+      - name: Put the shell beside it
+        shell: pwsh
+        run: |
+          $folder = "dist\Tako-Windows-x64\Tako"
+          New-Item -ItemType Directory -Force -Path "$folder\brain" | Out-Null
+          Get-ChildItem -LiteralPath $folder -Exclude brain | ForEach-Object {
+            Move-Item -LiteralPath $_.FullName -Destination "$folder\brain\"
+          }
+          Copy-Item -LiteralPath "shell\src-tauri\target\release\tako-shell.exe" -Destination "$folder\tako-shell.exe"
+          Get-ChildItem -LiteralPath $folder | Select-Object Name
+          Compress-Archive -Path $folder -DestinationPath "dist\Tako-Windows-Shell-x64.zip" -Force
+
+      - name: Upload the shell
         uses: actions/upload-artifact@v4
         with:
           name: tako-shell-x64
           path: shell/src-tauri/target/release/tako-shell.exe
+          if-no-files-found: error
+
+      - name: Upload the window
+        uses: actions/upload-artifact@v4
+        with:
+          name: tako-windows-shell-x64
+          path: dist/Tako-Windows-Shell-x64.zip
           if-no-files-found: error
