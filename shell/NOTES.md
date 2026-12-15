@@ -133,6 +133,11 @@ macOS 那一侧的原则是"在主人背后干活"：用辅助功能读、用发
 - **`WindowFromPoint` 的坑**（goo 落点判定用的）：它给的是最深的子控件，要先 `GetAncestor(GA_ROOT)` 升到顶层窗；
   可能命中自己（goo 窗或面板子控件），要按 PID 排除并另存自身 HWND；必须跳过不可见、`IsIconic` 最小化、
   `DWMWA_CLOAKED`（14）、零尺寸的窗；矩形优先 `DWMWA_EXTENDED_FRAME_BOUNDS`（9），失败退 `GetWindowRect`。
+
+- **落点要沿 Z 序往下走**（2026-12-15 真机抓到的缺陷）：章鱼窗是置顶且贴着指针，松手那一刻 `WindowFromPoint`
+  答的永远是它自己；只问一次再"排除自己"，等于把主人瞄准的那个窗口一起扔了，于是每次都 `peel()`。
+  `window_under()` 从答案开始按 `GetWindow(GW_HWNDNEXT)` 往下走，跳过自己、跳过 `Progman`/`WorkerW`/`Shell_TrayWnd`，
+  要求边框矩形真包含落点。抱住时 `seat()` 立刻摆位并夹进工作区。
 - **进程可执行文件**：`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW(PROCESS_NAME_WIN32)`；
   `bundle` = 全路径小写，`app` = 文件名去 `.exe`，`id` = HWND 十进制字符串；句柄用完 `CloseHandle`。
 - 大脑的环境变量 `TAKO_NO_HANDS` 要给**空串**（`""`）。给 `"1"` 会在 `hands.py` 里短路成 `noHands`，等于手没了。
