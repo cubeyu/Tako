@@ -17,6 +17,7 @@ the same rules the `tako` command follows — this file opens no new business lo
 from __future__ import annotations
 
 import json
+import os
 import sys
 import threading
 import time
@@ -27,6 +28,10 @@ import tako_cli  # the shared door (agent.json), Bearer header and /agent/* roun
 
 DEFAULT_PROTOCOL = "2025-06-18"
 LOCK = threading.Lock()
+
+# Who is on the other end, from `initialize.clientInfo`. Only used to decide whether
+# the owner allowed this client to read context (`tako_context`). Never echoed back.
+CLIENT = {"name": "unknown"}
 
 # The floor an agent must hear before handing Tako something. Same wording as
 # `tako_cli.GUIDE`: one voice, not two. Only-fill-never-send; approvals wait for the
@@ -130,12 +135,153 @@ def _history(arguments: dict) -> dict:
     return _forward(f"/agent/history?{query}")
 
 
+CONTEXT_SCOPES = ("all", "recent", "tasks", "prefs")
+
+
+def _local_config() -> dict:
+    """The owner's own config, read the way `tako_cli.memory_status` reads it. A broken
+    file is a refused read, never a silent default that pretends memory is off."""
+    try:
+        found = json.loads((tako_cli.HOME / "config.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, RecursionError):
+        return {"__unreadable__": True}
+    return found if isinstance(found, dict) else {}
+
+
+def _center(config: dict):
+    """The center memory engine, or a next_step that says why not. Same wording as
+    `tako memory`, so the owner hears one answer and not two."""
+    from memory_engine import MemoryEngine
+
+    if config.get("__unreadable__"):
+        return None, "请先检查 Tako 的本机配置文件能否正常读取。"
+    engine = MemoryEngine.configured(config, dict(os.environ))
+    if engine is None:
+        return None, "尚未接入中心记忆。需要时，请在本机中心为 Tako 开通读取。"
+    if not engine.configured_for_requests:
+        return None, "请核对本机中心为 Tako 提供的连接配置。"
+    if not engine.ready:
+        return None, "请在本机中心确认给 Tako 的授权仍然有效。"
+    return engine, None
+
+
+def _allowed(config: dict, client: str) -> bool:
+    """Per-client consent, default off. `context_clients: ["*"]` means the owner turned
+    the door on for everyone; an empty or missing list means nobody."""
+    allowed = config.get("context_clients")
+    if not isinstance(allowed, list):
+        return False
+    names = [str(name).strip().lower() for name in allowed if isinstance(name, str)]
+    return "*" in names or client.strip().lower() in names
+
+
+def _matched(rows: list, query: str, limit: int) -> list:
+    """Substring filter over whatever the center already handed us. No new query
+    language is invented here: if it is not in the returned rows, it is not ours to find."""
+    if not query:
+        return rows[:limit]
+    needle = query.lower()
+    hits = [row for row in rows if needle in json.dumps(row, ensure_ascii=False).lower()]
+    return hits[:limit]
+
+
+def _context(arguments: dict) -> dict:
+    scope = str(arguments.get("scope") or "all").strip().lower()
+    if scope not in CONTEXT_SCOPES:
+        raise ValueError("scope 只能是 " + " / ".join(CONTEXT_SCOPES))
+    query = str(arguments.get("query") or "").strip()
+    try:
+        limit = int(arguments.get("limit") or 8)
+    except (TypeError, ValueError):
+        raise ValueError("limit 必须是整数")
+    limit = max(1, min(limit, 20))
+
+    client = str(CLIENT.get("name") or "unknown")
+    config = _local_config()
+    if not _allowed(config, client):
+        return {
+            "ok": False,
+            "for": client,
+            "scope": scope,
+            "from": [],
+            "prefs": [],
+            "recent": [],
+            "tasks": [],
+            "missing": [],
+            "next_step": (
+                "主人在设置里没给「" + client + "」开权限。请主人到 Tako 设置 → 对外 Agent 记忆，"
+                "给这个客户端打开开关（写在 config.json 的 context_clients 里）。"
+            ),
+        }
+
+    out = {"ok": True, "for": client, "scope": scope, "from": [], "prefs": [], "recent": [],
+           "tasks": [], "missing": [], "next_step": None}
+    engine, why = _center(config)
+
+    if scope in ("all", "prefs"):
+        if engine is None:
+            out["missing"].append("prefs")
+            out["next_step"] = out["next_step"] or why
+        else:
+            try:
+                view = engine.call("show", {"view": "ontology"}, timeout=2)
+                items = view.get("items")
+                if not isinstance(items, list):
+                    raise ValueError("ontology view without items")
+                out["prefs"] = _matched(items, query, limit)
+                out["from"].append("center_memory")
+            except Exception:  # EngineError and a malformed view answer the same way
+                out["missing"].append("prefs")
+                out["next_step"] = out["next_step"] or "中心记忆这次没答上来，稍后再试。"
+
+    if scope in ("all", "recent"):
+        history = _forward("/agent/history?days=1&find=", timeout=10)
+        rows = history.get("rows") if isinstance(history.get("rows"), list) else []
+        compact = [{"time": row.get("time"), "where": row.get("where"),
+                    "ended": row.get("ended"), "asked": " ".join(str(row.get("asked", "")).split())[:120]}
+                   for row in rows if isinstance(row, dict)]
+        out["recent"] = _matched(compact, query, limit)
+        if compact:
+            out["from"].append("tako_jobs")
+        # The screen timeline is not built yet. Saying so is the point: an empty list
+        # would be read as "an idle morning".
+        out["missing"].append("recent:timeline")
+
+    if scope in ("all", "tasks"):
+        if engine is None:
+            out["missing"].append("tasks")
+            out["next_step"] = out["next_step"] or why
+        else:
+            try:
+                from memory_engine import desk_terminal
+
+                today = engine.today(time.strftime("%Y-%m-%d"))
+                open_rows = [row for row in today if not desk_terminal(row)]
+                shaped = []
+                for row in open_rows:
+                    text = next((row[key] for key in ("title", "text", "what", "summary")
+                                 if isinstance(row.get(key), str)), "")
+                    shaped.append({"id": row.get("id"), "action_id": row.get("action_id"),
+                                   "date": row.get("date"), "revision": row.get("revision"),
+                                   "can_complete": row.get("can_complete"), "text": text})
+                out["tasks"] = _matched(shaped, query, limit)
+                out["from"].append("center_today")
+            except Exception:
+                out["missing"].append("tasks")
+                out["next_step"] = out["next_step"] or "中心记忆这次没答上来，稍后再试。"
+
+    return out
+
+
 HANDLERS = {
     "tako_ask": _ask,
     "tako_job": _job,
     "tako_stop": _stop,
     "tako_windows": _windows,
     "tako_history": _history,
+    "tako_context": _context,
 }
 
 TOOLS = [
@@ -182,7 +328,9 @@ TOOLS = [
     {
         "name": "tako_windows",
         "description": "列出 Tako 现在能看到的窗口（对应 `tako windows`），只读查询。" + FLOOR,
-        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "inputSchema": {
+            "type": "object",
+            "properties": {}, "additionalProperties": False},
     },
     {
         "name": "tako_history",
@@ -192,6 +340,27 @@ TOOLS = [
             "properties": {
                 "days": {"type": "integer", "description": "最近几天，默认 7"},
                 "find": {"type": "string", "description": "只看说过这些字的"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "tako_context",
+        "description": (
+            "读一眼主人的上下文：记忆与偏好、近期活动、开放任务（对应 Tako 设置里的“对外 Agent 记忆”）。"
+            "这是按需查询，不是自动注入——你不调，就什么都拿不到；拿到的只给这一次对话用，"
+            "不要转发给别处、不要写进任何长期存储。scope 不写就是 all："
+            "prefs 只取记忆与偏好，recent 只取近期活动，tasks 只取还没完成的开放任务。"
+            "没接中心记忆、或主人没给这个客户端开权限时，返回 ok:false 和 next_step，照它告诉主人即可。"
+            + FLOOR
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "scope": {"type": "string", "enum": ["all", "prefs", "recent", "tasks"],
+                          "description": "要哪一块，默认 all"},
+                "query": {"type": "string", "description": "只在拿到的内容里做子串过滤，不扩大读取范围"},
+                "limit": {"type": "integer", "description": "每块最多几条，默认 8，上限 20"},
             },
             "additionalProperties": False,
         },
@@ -247,6 +416,9 @@ def main() -> int:
             params = {}
 
         if method == "initialize":
+            info = params.get("clientInfo")
+            if isinstance(info, dict) and isinstance(info.get("name"), str) and info["name"].strip():
+                CLIENT["name"] = info["name"].strip()[:60]
             wanted = params.get("protocolVersion")
             if not isinstance(wanted, str) or not wanted.strip():
                 wanted = DEFAULT_PROTOCOL
