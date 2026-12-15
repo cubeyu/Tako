@@ -22,7 +22,8 @@ sys.path.insert(0, str(BRAIN))
 import tako_cli  # noqa: E402  —  the shared door this server forwards through
 
 FAKE_TOKEN = "test-token"
-EXPECTED_TOOLS = {"tako_ask", "tako_job", "tako_stop", "tako_windows", "tako_history"}
+EXPECTED_TOOLS = {"tako_ask", "tako_job", "tako_stop", "tako_windows", "tako_history",
+                  "tako_context"}
 
 
 class FakeAgentDoor(BaseHTTPRequestHandler):
@@ -131,13 +132,16 @@ class McpServerTest(unittest.TestCase):
         self.thread.join(timeout=5)
         shutil.rmtree(self.home, ignore_errors=True)
 
-    def _run(self):
-        payload = "\n".join(json.dumps(f, ensure_ascii=False) for f in frames()) + "\n"
+    def _run_frames(self, given):
+        payload = "\n".join(json.dumps(f, ensure_ascii=False) for f in given) + "\n"
         proc = subprocess.run(
             [sys.executable, "-B", str(BRAIN / "tako_cli.py"), "mcp"],
             input=payload.encode("utf-8"), capture_output=True, cwd=self.home,
             env=self.env, timeout=15)
         return proc
+
+    def _run(self):
+        return self._run_frames(frames())
 
     def _frames_by_id(self, stdout: bytes):
         replies = {}
@@ -163,7 +167,7 @@ class McpServerTest(unittest.TestCase):
         # tools/list: exactly the five outward tools, names in the agreed set.
         listed = {tool["name"] for tool in replies[2]["result"]["tools"]}
         self.assertEqual(listed, EXPECTED_TOOLS)
-        self.assertEqual(len(replies[2]["result"]["tools"]), 5)
+        self.assertEqual(len(replies[2]["result"]["tools"]), 6)
         for tool in replies[2]["result"]["tools"]:
             self.assertIn("inputSchema", tool)
             self.assertTrue(tool["description"])
@@ -220,6 +224,49 @@ class McpServerTest(unittest.TestCase):
 
         # stdout carries no human text: every non-empty line parsed as a frame above.
         self.assertEqual(proc.stdout.decode("utf-8").strip(), "\n".join(lines))
+
+
+    def test_context_is_pull_default_off_and_never_writes(self):
+        # The one outward tool that hands the owner's context to another agent. Three
+        # things must hold: nothing arrives without being asked, the door is closed
+        # until the owner names the client, and asking never touches anything but reads.
+        ask = [{"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-03-26",
+                           "clientInfo": {"name": "Cursor", "version": "0"}}},
+               {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": "tako_context", "arguments": {"scope": "all"}}}]
+
+        # 1) No config.json: the client is not on any list, so the answer is a refusal
+        #    with a next_step the client can repeat to the owner verbatim.
+        proc = self._run_frames(ask)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr.decode("utf-8"))
+        replies, _ = self._frames_by_id(proc.stdout)
+        closed = replies[2]["result"]
+        self.assertTrue(closed.get("isError"))
+        body = json.loads(closed["content"][0]["text"])
+        self.assertFalse(body["ok"])
+        self.assertEqual(body["for"], "Cursor")
+        self.assertIn("没给", body["next_step"])
+
+        # 2) The owner names the client: reads go through, and the missing screen
+        #    timeline is reported as missing rather than as an empty day.
+        pathlib.Path(self.home, "config.json").write_text(json.dumps(
+            {"context_clients": ["Cursor"]}), encoding="utf-8")
+        os.chmod(pathlib.Path(self.home, "config.json"), 0o600)
+        FakeAgentDoor.recorded.clear()
+        proc = self._run_frames(ask)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr.decode("utf-8"))
+        replies, _ = self._frames_by_id(proc.stdout)
+        opened = replies[2]["result"]
+        self.assertNotIn("isError", opened)
+        body = json.loads(opened["content"][0]["text"])
+        self.assertTrue(body["ok"])
+        self.assertIn("recent:timeline", body["missing"])
+        self.assertIn("尚未接入中心记忆", body["next_step"] or "")
+
+        # 3) Asking is a read: history may be fetched, nothing is posted, no job is made.
+        self.assertTrue(all(r["method"] == "GET" for r in FakeAgentDoor.recorded))
+        self.assertTrue(any(r["path"].startswith("/agent/history") for r in FakeAgentDoor.recorded))
 
     def test_dead_door_is_a_tool_error_not_a_crash(self):
         # Point the door at a closed port: the call must come back as isError, exit 0.
