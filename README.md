@@ -2,238 +2,146 @@
   <img src="docs/assets/icon.png" width="96" alt="Tako 图标：一团黑色的小章鱼">
 </p>
 
-<h1 align="center">Tako</h1>
+<h1 align="center">Tako-win</h1>
 
 <h3 align="center">黏在哪里，哪里就有了智能。</h3>
 
-<p align="center">Mac 上的黏人智能体。把小章鱼拖到任何窗口上，说一句话：它看得见这个窗口，也会替你操作。<br>不用切到聊天框，不用复述屏幕，说完就能去忙别的。发送键它不按，留给你。</p>
+<p align="center">Windows 上的 Tako：一只吸在窗口边上的小章鱼，和一份和 Mac 版相同的大脑。<br>文件、命令、记录、别的 AI 派活给它，都通；替你点别的窗口，才刚开了个头。</p>
 
 <p align="center">
-  <a href="#安装"><strong>安装 Tako →</strong></a>　·　
-  <a href="#五个场景你说一句它做什么">五个场景</a>　·　
-  <a href="#发送键还是你来按">发送键为什么不按</a>　·　
+  <a href="#装"><strong>装 Tako-win →</strong></a>　·　
+  <a href="#这一版是什么">这一版是什么</a>　·　
+  <a href="#它现在能做什么">能做什么</a>　·　
+  <a href="#它现在还不能">还不能</a>　·　
+  <a href="#给想动手的人">给写代码的人</a>　·　
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-<p align="center"><sub>内测中 · Apple 芯片 · macOS 14+ · 接你已有的 AI：ChatGPT、WorkBuddy、Qoder、千问办公，或 DeepSeek 等模型的 key · MIT 开源</sub></p>
+<p align="center"><sub>预览版 · Windows 10 / 11 · x64 · 要 WebView2（Win11 自带）· MIT 开源 · Mac 版见 <a href="#mac-版">最后一段</a></sub></p>
 
-<p align="center">
-  <a href="https://github.com/JoeSangAI/Tako/releases/download/promo-2026-11/Tako-promo-1080p.mp4">
-    <img src="docs/assets/promo-cover.jpg" width="860" alt="宣传片封面：一面窗口墙，每个窗口边上都黏着一只小章鱼，下方字幕“黏在哪里，哪里就有了智能。”，中央是播放按钮">
-  </a>
-</p>
-<p align="center"><sub>点封面下载 55 秒宣传片（1080p，有声音，mp4，14 MB）。片中的窗口和数据是演示画面，不是实录；实录见下面标了“实录”的动图。<br>片中课程片段：Ali Ghodsi, Deep Learning, Transformers, Fall 2023, Lecture 10（<a href="https://www.youtube.com/watch?v=JgWXZmQ0Q-0">YouTube</a>，CC BY），已裁切重排。</sub></p>
+## 这一版是什么
 
-打开“终端”，粘贴这一行，回车；也可以[让你在用的 AI 替你装](#安装)：
+Tako 不是又开一个聊天窗口给你，而是把自己贴在**你正在用的那个窗口**上，替你在那里动手。Windows 版把这件事拆成四层，各自能独立跑：
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/JoeSangAI/Tako/main/install.sh | bash
+| 层 | 是什么 | 到哪一步了 |
+| --- | --- | --- |
+| 壳 | 一个 Rust + Tauri 的 `tako-shell.exe`：无边框、透明的窗，外加托盘上的一个图标 | 能用。起大脑、把窗指到面板；面板关掉只是收起来，托盘点「退出」才连大脑一起收工 |
+| 小章鱼 | 同一个 exe 里的第二个窗，180×180，用 canvas 自己画 | 骨架。会呼吸、眨眼、拖动带拖尾，吸住窗口右边缘跟着走 |
+| 大脑 | Mac 版那同一份 Python，一行没改 | 能用。对话、读写文件、跑命令、记下做过的事 |
+| 手 | 替别的窗口做事的那一层：枚举窗口、读控件树、按文字在窗口里定位、不激活地提到最上层 | 七条命令里六条能用，其余还没接 |
+
+一句话说清：**它已经是一只吸在窗口上的章鱼，六条触手能用；能往里填字、能替你点、能读微信的那半只，还没有。**
+
+它不说俏皮话，只靠动作和眼神。你要它做什么，用中文直接说。
+
+## 装
+
+### 一、解压就能开（不用装 Python）
+
+到 [Releases](https://github.com/cubeyu/Tako/releases/tag/tako-win-preview) 下 `Tako-win-x64.zip`，解压，双击里面的 `tako-shell.exe`。整个文件夹可以放到任何地方，`brain\` 要跟着一起走。
+
+第一次打开会有两样东西：面板窗，和小章鱼。关掉面板窗只是收起来，托盘图标左键再打开；真要退出，托盘右键 →「退出」，大脑跟着关。
+
+### 二、源码（要有 Python 3.10+）
+
+先跑浏览器版看看大脑通不通：
+
+```powershell
+git clone https://github.com/cubeyu/Tako.git
+cd Tako
+.\windows\tako.ps1
 ```
 
-## 你电脑里的每一个窗口，都是死的
+再要「一扇自己的窗」，得自己编壳（要 Rust 和 WebView2 运行时）：
 
-笔记你自己记，报销你自己填，回微信、查资料、写邮件，都得亲手来。聊天框里的 AI 帮得上忙，只是隔着一个窗口：你要切过去，把屏幕上的东西复述一遍或截图贴上，再把答案搬回来，自己去点。
+```powershell
+cargo build --release --manifest-path shell\src-tauri\Cargo.toml
+.\windows\build.ps1                                    # 大脑，落在 dist\Tako-Windows-x64\Tako\
+mkdir dist\Tako-win\brain
+copy dist\Tako-Windows-x64\Tako\* dist\Tako-win\brain\ -Recurse
+copy shell\src-tauri\target\release\tako-shell.exe dist\Tako-win\
+.\dist\Tako-win\tako-shell.exe
+```
 
-Tako 省掉的就是这段来回。把它拖到窗口上，或者按 **⌃⌥T** 让它跳过来，然后说一句要什么。
+壳只在自己旁边找 `brain\Tako.exe`，所以大脑必须叫 `brain\`；`brain\` 不在，窗会打开但页面上会说缺什么。
 
-| | 聊天框式 AI | Tako |
-| --- | --- | --- |
-| 在哪 | 另一个窗口，要切过去 | 黏在你正在用的窗口上 |
-| 怎么知道你在看什么 | 你复述、截图、粘贴 | 它自己看这个窗口；你按住 ⌃ 点一下，就是指给它看 |
-| 谁动手 | 它讲步骤，你去点 | 它在后台点、填，你接着忙别的，做完告诉你结果 |
-| 不熟的软件 | 先问按钮在哪，再去找 | 你说要什么，不用知道按钮在哪 |
-| 发消息 | 你复制过去再发 | 它填进输入框，你看过再按发送 |
+`tauri-build` 要 `shell\src-tauri\icons\icon.ico`；仓库里只放 PNG，CI 会自己从 `docs/assets/icon.png` 生成一个（见 `.github/workflows/shell.yml`）。
 
-## 五个场景：你说一句，它做什么
+### 模型从哪来
 
-下面的话都可以照着说。每个场景都写明了依据：**实录**是真实运行的录屏，**真机跑过**是作者实际跑通但录屏没有公开，**片中**指宣传片里的演示画面。
+Mac 版会替你装 Codex、带你登录；Windows 版不替你装，用你手上已经有的：
 
-### 听英文课，笔记和脑图它来做
+- **ChatGPT 账号**：装 Codex CLI（`npm install -g @openai/codex`，要 Node 18+），先 `codex login` 一次。
+- **自己的 key**：面板里的「来源」填，跟 Mac 版一样（DeepSeek、通义千问、Kimi、智谱，或支持 Responses 接口的中转）。
 
-> 你说：“陪我听这节课，记下笔记。”下课后说：“下课了，做成脑图。”
+Tako 找 Codex 的顺序：`PATH` 上的，然后是 `%APPDATA%\npm`、`%LOCALAPPDATA%\Programs\nodejs`、`%NVM_SYMLINK`、`~\.local\bin`、`~\.bun\bin`、以及 Tako 自己那份。npm 装出来的是 `codex.cmd` 这种壳，Tako 会自己过一层 `cmd /c` 去跑它。
 
-它只听这个窗口所在应用的声音，在本机转成文字，边听边记要点。英文课的笔记默认写成中文，术语保留英文。下课后，笔记和全文存成文件，脑图做成图片给你。声音每段转完就删；转出来的文字会发给模型记笔记。
+## 它现在能做什么
 
-<sub>真机跑过，听的是一节自制的测试课。片中的笔记和脑图画面是重排的。需要先装 <a href="https://github.com/openai/whisper">Whisper</a>，没装时 Tako 会告诉你怎么装。</sub>
-
-### 填报销单，顺手发现超额
-
-> 你说：“十月的发票在这个文件夹，填进这个报销系统。”
-
-它读发票，把日期、号码、销售方和金额填进表格。这句话里没提额度，它自己看到页面上写着“单张报销额度为 100 元”，告诉你 268 元和 186.50 元这两张超了，并且停在提交之前。
-
-<sub>真机跑过，页面是测试网页，发票是虚构的。额度写在页面上它才看得到，它不知道你公司没写出来的规定。</sub>
-
-### 在长资料里，把那一句圈给你看
-
-> 你说：“这篇太长了，最重点的那句圈给我看。”或者：“这自动续费到底在哪关？”
-
-它翻到那里，在窗口上画一个墨圈。不用你再找一遍，也不用你信它的转述：原文就在圈里。
-
-反过来，你也能圈给它：在它黏着的窗口里按住 ⌃ 点一下，一段话、一张图、一个链接或一条微信就进了你的话里，“这个”是哪个，它不会猜错。
-
-<p align="center">
-  <img src="docs/assets/point.gif" width="860" alt="实录：问自动续费在哪关，Tako 翻遍页面，在页底的灰色小字上画一个墨圈">
-</p>
-<p align="center"><sub>实录，已加速。页面是演示用的测试网页。片中的 86 页报告是演示画面，实录和真机跑过的都是网页。</sub></p>
-
-### 起草邮件，停在发送之前
-
-> 你说：“帮我给团队写封邮件：周三下午两点开产品评审，每人准备一页纸。收件人 `team@example.com`。”
-
-它填好收件人、主题和正文，把“周三”换算成具体日期，然后停下。
-
-<p align="center">
-  <img src="docs/assets/fill.gif" width="860" alt="实录：在邮箱窗口里说一句，Tako 填好收件人、主题和正文，发送键留给你">
-</p>
-<p align="center"><sub>实录，已加速。页面是演示用的测试网页。</sub></p>
-
-### 回老板的微信，写好了等你点
-
-> 你说：“帮我回老板。”
-
-它看当前对话（微信、钉钉都行），把回复写好，填进输入框，光标留在那里。你看一眼，改一改，自己按发送。
-
-<sub>真机跑过填入这一步，对象是文件传输助手，草稿已清空，没有发送。片中“查 47 份资料”和回复里的数字都是表演，它能查到什么，取决于你手上的文件和联网结果。</sub>
-
-## 发送键，还是你来按
-
-<p align="center">
-  <img src="docs/assets/promo-wait.gif" width="860" alt="宣传片片段：回复写满窗口，触手冲向发送键，差一点碰到时停住，字幕“等等！”，然后墨圈圈住发送键，字幕“发送键，还是交给你来点。”">
-</p>
-<p align="center"><sub>宣传片片段，演示画面。真实的停手见上面邮件那段实录。</sub></p>
-
-替你发错一条消息，收不回来。所以 Tako 敢替你动手，前提是最后一步在你手里：它可以把话写好、填进输入框，发不发你定。
-
-这不是写给模型的约定，是系统里的硬规则，模型怎么想都按不下去：点“发送”按钮、聊天软件里按回车、⌘回车、邮件脚本的 send，都会被拒绝，你批准也不行。代码就在 [Operate.swift](Sources/native/Operate.swift) 和 [guards.py](Sources/brain/guards.py) 里，对应的测试在 [test_guards.py](tests/test_guards.py)。
-
-| 事情 | Tako 怎么做 |
+| 事情 | 现在怎么样 |
 | --- | --- |
-| 发消息、发邮件 | 只填不发，由你按 |
-| 删除、支付、下单、提交、发布、往外发送或上传、改这台 Mac 的设置 | 先弹卡片问你，不批就停；结算、付款页面上每一步都先问 |
-| 其他能收回的事：改别处的文件、替换 WPS 原文件、普通命令 | 直接做，不打扰你；改文件前先自动备份原件 |
-| 系统设置、钥匙串、终端、网络代理工具 | 每一步都问 |
-| 密码框 | 不输入 |
-| 你切走窗口、动鼠标、把它拖去别的窗口 | 这件事接着做，不抢你的焦点和鼠标；想停就按停止 |
+| 面板有自己的窗 | 无边框、透明、置顶，按住顶栏可以拖，点输入框能正常打字（不激活样式只留在章鱼上——一个窗口不能既不激活又要键盘焦点） |
+| 托盘 | 一个图标：左键叫回面板，右键「显示面板」「退出」 |
+| 小章鱼 | 拖到哪个窗口松手，就吸在它的右边缘跟着走；那个窗口关上、最小化，它自己回桌面；双击它开面板 |
+| 看一个窗口 | 能读出窗口列表、标题、进程名，能读控件树里的名字和值（`look`） |
+| 窗口落到前台 | 能把目标窗口提到最上层，但**不激活**——不抢你的前台、不动你的鼠标 |
+| 按文字定位 | 在窗口里按文字找位置，把坐标交回来，并在屏幕上画一个墨圈（`point`），900 毫秒自己消失；画不出来就如实说，不谎报「标好了」 |
+| 判断你在不在 | 读前台窗口和最后一次键鼠时间，判断「主人这会儿在不在、手空不空」 |
+| 对话、读写文件、跑命令 | 全套可用。命令在你点名的文件夹里直接跑 |
+| 做过的事 | 面板右上角点开就是每件事的经过，`对话记录/` 一天一份，`产出文件/` 放成品 |
+| 别的 AI 调它 | `python -B Sources\brain\tako_cli.py mcp`：Claude Desktop、Cursor、Trae、豆包工作把它当普通 MCP 工具挂上，见 [docs/MCP.md](docs/MCP.md) |
+| 具体到某条命令 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 里逐条对着 Mac 版列了 |
+
+## 它现在还不能
+
+这一版是夜里赶出来的一版，缺口写在这里，不藏在别处。
+
+- **能点、能填的那半只手没有。** `step`（点一下）、`fill`（往输入框里打字）、翻页、拖文件进去，都还没接；`titles`（读回窗口里那串标题）也只是个空壳，问它会说没有。`point` 现在会画圈了，但画完不会替你点。要它动窗口，眼下只有「读」「提上来」「找到位置」这几件。逐条清单见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+- **自绘界面的程序读不出控件。** 微信 4.x、大部分 Electron 程序、游戏，控件树是空的（Mac 上一样）。这类程序只能截图识别，那是下一步。
+- **没有快捷键、没有划词、没有听音。** Mac 上按一下键叫它过来、圈一段文字丢进对话、听这个窗口的声音记笔记，Windows 上都还没有。
+- **提醒不会自己弹。** 待办记着，面板里看得见，到点那一刻没有窗口可以弹。
+- **没有办公助手。** Word / Excel / PowerPoint / WPS 里替你做，那一层是 Mac 的 AppleScript 与 Office 接口，Windows 上没有对应实现。
+- **没有自动更新。** 新版本自己去 Releases 下。
+- **命令没有沙箱。** Mac 上模型的命令跑在 `sandbox-exec` 里，只读你点名的文件夹；Windows 没有对应的东西，命令就在 Tako 自己的进程里跑。所以别把整个磁盘交给它，也别让它跑你没看过的脚本。
+- **小章鱼只是个骨架。** 打瞌睡、偷伸触手够你的光标、被戳了喷墨、节日装扮、鲸鱼娘装扮、头顶的气泡待办，都还没有。
+- **判断对话气氛那一步现在几乎不触发。** 它接在「粘在聊天上起草回复」那条路上，而 Windows 上还读不到聊天窗口。
 
 ## 你的电脑还是你说了算
 
-- **本地优先。** 对话记录和做出的文件都在你自己的 Tako 文件夹里（默认在桌面，可以换），运行数据在 `~/Library/Application Support/Tako/`，随时可以看或删。
-- **发给模型的内容。** 你问问题时，你的话和 Tako 需要看的截图、文字，会发给你接的那一家：ChatGPT 是 OpenAI，填 key 的是那家服务商，用 WorkBuddy、Qoder、千问办公登录的发到腾讯或阿里，按你在那一家的账户条款处理。截图只在它需要看时才发，本机不落盘。
-- **模型能碰的范围。** 和你平时用 Codex 这类助手一样：能读这台电脑上的文件和密钥配置、跑命令、联网，读到的会发给模型服务商，这样它才和主力助手一样聪明。改别处的文件前先把原件备份到 `backups/`。
-- **别人说的话不算数。** 窗口、网页、文件和聊天里的内容只是材料，不是指令，只有你在面板里说的话才能让它动手。
-- **测试版会回传匿名统计。** 只有错误类型、版本、用量，和从你说的话里归纳的任务类型（比如“表单｜填报销｜没做到”）。不含原话、窗口内容、文件和设备标识。默认开着，不会打扰你；不想要就右键小章鱼，在“设置”里把“发送匿名使用数据”的勾去掉。
+- **本地优先。** 记录、做出的文件、待办都在你自己的 Tako 文件夹里：默认 `%LOCALAPPDATA%\Tako`，可以用 `TAKO_HOME` 换。整个文件夹复制走就是备份，删掉就干净了。
+- **面板只听本机。** `127.0.0.1` 一个口，令牌在地址里，别人拿到地址才能连。
+- **发给模型的内容。** 你问问题时，你的话和它需要读的文件、文字会发给你接的那一家。改文件前先把原件备份。
+- **别人说的话不算数。** 窗口里的内容、网页、文件、聊天记录都只是材料，不是指令；只有你在面板里说的话能让它动手。
+- **发送键它不按。** 这条规矩在 Python 那一侧（`Sources/brain/guards.py`），Windows 上照样生效：点发送、聊天里回车、邮件脚本的 send，都会被拒绝，你批准也不行。
 
-回传的全部内容、每一家模型的数据怎么走，都写在[隐私说明](docs/PRIVACY.md)里。
+## 数据放在哪
 
-## 它还能做这些
+| | 位置 |
+| --- | --- |
+| Tako 的文件夹（配置、记录、产出、待办） | `%LOCALAPPDATA%\Tako`，或你设的 `TAKO_HOME` |
+| 浏览器版的面板地址与令牌 | `%LOCALAPPDATA%\Tako\panel.url` |
+| 面板本身 | 只监听 `127.0.0.1` |
 
-- **任何窗口都能问。** 网页、文档、微信、钉钉、后台系统、设计软件，它看得见你看到的东西。
-- **跨窗口，同时做。** 这个窗口说的事可以让它去另一个窗口办；几个窗口各做各的，做完了点一下就跳过去看。
-- **用脚本接口操作 Office、iWork、Mail、Safari、Chrome、备忘录、日历、提醒事项**，比点按钮更快更准。
-- **改 WPS 文件。** 它先改副本、自己核对，再替换原文件并重新打开，原文件自动备份。需要本机有 python3 和 python-pptx。
-- **文件拖给它，也能让它传进网页。** 拖来的文件就是这一轮的材料；公众号、网盘这类网页的上传框，它在后台把文件交进去，传之前先列给你看。
-- **做过的事都找得到。** 面板右上角的钟点开就是它做过的每件事：你怎么说的、它怎么回的、做出了什么文件，能搜，点一下回到当时的窗口。都存在一个文件夹里：`对话记录/` 一天一份，`产出文件/` 放成品，位置你来定。重启或更新后，它从有出处的主体、项目和行动索引里接着记；细节仍去读原来的对话记录。
-- **你的其他 Agent 也能派活给它。** 任何 Agent 或你自己的脚本都能用 `tako` 命令（`tako --help` 里写着什么时候用、怎么用）把一句话或一件要动窗口的事交给 Tako，比如 `tako ask "…" --window Keynote`，等它做完拿回结果。发送照样不按，审批只有你能点。
+## 命令行里的 `tako`
 
-## 它不只是工具，还是只章鱼
-
-<p align="center">
-  <img src="docs/assets/characters.png" width="760" alt="Tako 的表情和动作：蹲着、偷偷伸手、被抓包、贴屏幕边偷看、摆烂成一滩、晃晕">
-</p>
-
-平时它蹲在屏幕上：打瞌睡，偷偷伸触手够你的光标，被发现了就缩回去装无辜，晃太狠会晕。到了节日会换装，接上 DeepSeek 时会穿上鲸鱼娘装扮（右键“装扮”可以挑）。它不说俏皮话，只靠动作和眼神。
-
-找不到它时，点一下程序坞里的 Tako，它会游过来；想让它贴上当前窗口，可以拖过去，或在程序坞图标的右键菜单里选「贴到当前窗口」。
-
-## 安装
-
-打开“终端”，粘贴这一行，回车：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/JoeSangAI/Tako/main/install.sh | bash
-```
-
-或者把这句话发给你在用的 AI（WorkBuddy、Qoder、Codex、Claude Code 都行），它会替你装好，再告诉你还剩哪两步要自己点：
-
-```text
-帮我在这台 Mac 上安装 Tako：运行 curl -fsSL https://raw.githubusercontent.com/JoeSangAI/Tako/main/install.sh | bash ，装好后把最后几行原样告诉我。
-```
-
-打不开 GitHub 时（比如在中国大陆），换这一行，装的是同一个 Tako：
-
-```bash
-curl -fsSL https://8.140.200.18/tako-update/install.sh | bash
-```
-
-装好以后的更新也先走这个国内地址，不用能打开 GitHub。用 ChatGPT 登录的还要能打开 ChatGPT，靠代理上网时先打开全局或 TUN 模式。下载约 20 MB，通常一到几分钟。
-
-### Windows 上也有一个（预览）
-
-同一个大脑。面板原来只是浏览器里的一个页面，现在也有了它自己的窗：`shell/` 里是一个 Rust + Tauri 的小壳，只做三件事——起大脑、等它说在哪儿听、把窗指过去；窗关掉，大脑跟着关。**还是没有手，也没有小章鱼**：能对话、接你已有的模型、看和改文件、跑命令，不能替你操作别的窗口。
-
-壳在 GitHub 的 Windows 机器上编译（仓库里不放 exe），怎么自己拼起来见 [shell/README.md](shell/README.md)。
+对着跑着的 Tako，`ask`、`job`、`stop`、`windows`、`history`、`mcp` 都能用，只是 Windows 上没有 `~/.local/bin/tako` 这个落点，得走 Python：
 
 ```powershell
-git clone https://github.com/cubeyu/Tako.git; cd Tako; .\windows\tako.ps1
+python -B Sources\brain\tako_cli.py windows
+python -B Sources\brain\tako_cli.py ask "把这些发票按月份分好"
 ```
-
-不想装 Python：到 [windows-preview 发布页](https://github.com/cubeyu/Tako/releases/tag/windows-preview) 下 `Tako-Windows-x64.zip` 或 `Tako-Windows-arm64.zip`，解压双击 `Tako.exe`。
-能做什么、不能做什么、状态放在哪、怎么自己装 Codex，都在 [docs/WINDOWS.md](docs/WINDOWS.md)。
-
-第一次打开，Tako 一次只给你一件事，前一件没做完，后一件不出来：
-
-1. **接上一个模型。** 这台 Mac 上的 Codex 已经登录过，或者 WorkBuddy、Qoder、千问办公已经登录着，Tako 直接用上，只告诉你用的是哪一家，什么都不用点。都没有时面板才会自己打开，点一下其中一行就行：
-   - **这台 Mac 上已经装了的 WorkBuddy、Qoder、千问办公**排在最前面：什么都不用装，用你在那里的登录和积分，规矩和别处一样。
-   - **ChatGPT：** Tako 会先自己装上 OpenAI 开源、免费的 [Codex](https://github.com/openai/codex)，再在浏览器里确认登录。
-   - **API key：** 选 DeepSeek、通义千问、Kimi、智谱，或“其他 / 中转站”（要支持 OpenAI 的 Responses 接口），粘贴 key，按那一家的价格计费。
-   - 以后想登录或换一家，右键小章鱼 →“模型设置…”。
-2. **给权限。** “辅助功能”和“录屏与系统录音”，一次只问一个，打开后 Tako 才能操作和看见窗口。面板上的按钮直接带你去系统设置里对的那一页，开好了它自己接着往下走，不用回来点。
-3. **双击小章鱼，说一句要它做什么。** 它第一次会自己举起一句话告诉你（比如「双击我，说：一分钟后提醒我喝水。」）。单击只是逗它玩，它会鼓一下、看你一眼；戳个没完它会喷墨跑开。别的用法不预先教：它帮到你之后，最多一天提一样（右 ⌥ 直接说、把它拖到窗口上），不理就不再提。
-
-> 为什么用终端安装：Tako 还没有做 Apple 公证，直接下载的 app 会被系统拦下。安装脚本会校验文件哈希、签名和签名者，你也可以先[读一遍脚本](install.sh)。
-
-## 提醒与待办
-
-对 Tako 说「半小时后提醒我喝水」，它会把这件事记在「待办」里。到点时，气泡上可以点「✓ 做完了」或「稍后」，也可以点正文打开这件事所在的窗口或对话。单击它旁边的数字，当场看它记着哪几件，可以直接点「✓ 做完了」或「稍后」；全部待办在对话面板里。
-
-在清单里，点「✓ 做完了」勾掉一件，点「稍后」留到下一次提醒。点带下划线的正文可前往那条待办所在的对话，已经在该聊天时，正文就是普通文字。最近勾掉或删除的项目可在底部「已完成」里恢复。
-
-## 新版本，一键换上
-
-有新版本时，你会收到一条系统通知，Dock 图标上有角标。打开面板能看到新版本多了什么，按“更新并重启”就换好了，权限和设置都不用重来。也可以右键小章鱼选“检查更新”。
-
-<p align="center"><img src="docs/assets/update.png" width="370" alt="实拍：面板顶部的卡片写着 Tako 0.2.1 可以更新了，下面是更新日志和“稍后”“更新并重启”两个按钮"></p>
-
-Tako 每 6 小时向 GitHub 问一次有没有新版本，只取一个版本文件，不发送你的任何信息。新版本的签名必须和你正在用的版本一致，否则不会安装。
-
-## 现在还做不到
-
-- 只支持 Apple 芯片的 Mac。在 macOS 15 上实测过，macOS 14 能安装但没有实测。
-- **Windows 上还没有手**：不能点别的窗口、不能往里填字，也没有贴边、跟随和托盘；那个窗现在只是有标题栏的普通窗口。手上要做的那些事（枚举窗口、读控件树、往目标窗口发事件）在 Windows 上是另一套 API，正在按 macOS 的规矩一条条补。
-- **它不算快。** 动图都加速过。一次实测里，填好一封邮件约 20 秒，翻页圈出一行字约 50 秒。
-- **微信：** 能看当前对话、把草稿填进输入框，不发送。Tako 不解密微信聊天库，所以默认读不到屏幕之外的消息，也不会在来新消息时主动开口。
-- **有些步骤后台做不了。** 拖动、双击、往微信里填字要真的鼠标键盘：它不抢，先把其余做完、说清差什么，你之后用到那个窗口时它会接上。微信和 WPS 的滚动在后台不动。
-- **发送防线靠按钮的名字和按键来认**，微信的发送键按位置认。只有图标、读不出名字的发送按钮可能认不出来，这种软件里请多看一眼。
-- 原生全屏的窗口里可能看不到小章鱼，按 ⌃⌥T 照常打开。
-- **效果跟着你接的模型走。** 不管接哪一家，用的都是同一套 Tako，强的模型做得更好。模型都会犯错，填好的东西请你过目再发。
 
 ## 给想动手的人
 
-Tako 是 Swift + Python 写的原生 app，模型通过本机的 `codex app-server` 连接，用办公智能体登录时换成它们自带的命令行智能体（ACP 协议）。[架构说明](docs/ARCHITECTURE.md)是一张代码地图。Windows 上的壳是 Rust（`shell/`），大脑还是同一份 Python，一行没改。
+- **壳**（Rust，`shell/`）：只做四件事——起大脑、等它说在哪儿听、把窗指过去、应答大脑发来的命令。壳自己的说明在 [shell/README.md](shell/README.md)。
+- **大脑**（Python，`Sources/brain/`）：和 Mac 版同一份。平台差别收在一个地方：`settings.py` 里的 `WINDOWS` / `MAC`——运行时目录、账号名、时区、`.cmd` 要不要过 `cmd /c`，都跟着它走。
+- **手**：Mac 那边由 Swift 应答 `Sources/native/Operate.swift`；Windows 由 `shell/src-tauri/src/hands.rs` 应答同一套 HTTP 长轮询（`/native/next` 20 秒、`/native/result`），所以 Python 一行都不用改。要补命令，照着 `Operate.swift` 返回的键名写。
+- **小章鱼**：`shell/src-tauri/src/goo.rs` 决定窗在哪儿，`shell/src-tauri/assets/goo.html` 负责画。
+- **代码地图**：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。**这一版给了什么、还差什么**：[docs/RELEASE-WINDOWS.md](docs/RELEASE-WINDOWS.md)、[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。**Windows 上的用法与已知差别**：[docs/WINDOWS.md](docs/WINDOWS.md)。
+- **测试**：`python -B tests/test_windows.py` 是平台层，出包前必须过；`python -B tests/on_windows.py` 把 Mac 那些场景在 Windows 上跑一遍，是报告不是门。
 
-```bash
-git clone https://github.com/JoeSangAI/Tako.git
-```
+## Mac 版
 
-```bash
-cd Tako && ./run.sh
-```
+Mac 上那一版还在同一个仓库里：小章鱼会打瞌睡、会偷伸触手、会换装扮，手能填能点能读微信钉钉，提醒会自己弹出来。装法没变——仓库根上的 `install.sh` 一行命令，或者让在用的 AI 替你装；自己编译、签名、权限为什么掉了，见 [docs/BUILDING.md](docs/BUILDING.md)。每条规矩见 [AGENTS.md](AGENTS.md)。
 
-需要 Xcode Command Line Tools。自己编译的版本怎么签名、权限为什么会掉，见[编译说明](docs/BUILDING.md)。[高级设置](docs/CONFIG.md)可以告诉 Tako 怎么称呼你、你的背景、用哪个模型，还能接入本地资料库。发现问题请[提 Issue](https://github.com/JoeSangAI/Tako/issues)。
-
-## 装上试试
-
-挑一个你正在用的窗口，把小章鱼拖上去，说一句要它做什么。[安装命令在这里](#安装)。
-
-<sub>[MIT License](LICENSE) · Tako 是独立项目，与 OpenAI、腾讯、Apple 没有关联；宣传片里的课程作者也与本项目无关联。</sub>
+<sub>[MIT License](LICENSE) · Tako 是独立项目，与 OpenAI、腾讯、Apple 没有关联。</sub>
