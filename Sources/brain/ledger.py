@@ -33,8 +33,8 @@ import settings
 STATUSES = ("open", "done", "dropped")
 CREATED_BY = ("owner", "tako")
 # Who a task is held for. An empty waiting_on, or the words for the owner themselves, mean
-there is no outside party on the line: it is the owner's turn. Anything else names a person,
-a reply, a file or an approval the task waits on.
+# there is no outside party on the line: it is the owner's turn. Anything else names a person,
+# a reply, a file or an approval the task waits on.
 OWNER_ADDRESSES = ("", "owner", "主人", "我")
 # The fields a caller may set on a task. `id`, `created` and `updated` are kept internal.
 EDITABLE = ("what", "who_requested", "waiting_on", "due_at", "status", "evidence", "created_by")
@@ -283,7 +283,7 @@ def waiting_for_owner() -> list[dict]:
 
 
 def waiting_on_others() -> list[dict]:
-    """The other bucket: open tasks not held for the owner - waiting on a person, a reply, a file,
+    """The other bucket: open tasks not held for the owner — waiting on a person, a reply, a file,
     an approval, or Tako's own follow-up. The two buckets split the open set with no overlap and
     nothing left out.
     """
