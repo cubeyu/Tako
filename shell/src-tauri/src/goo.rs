@@ -84,13 +84,24 @@ pub fn connected(base: String, token: String) {
     }
 }
 
+/// The goo's own size in physical pixels. `GOO_SIZE` is the logical size the config asks for; on a 150% screen the
+/// window is 270 physical pixels wide, and seating it with the logical number throws the body half its extra height
+/// low. Ask the window instead, and keep `GOO_SIZE` only as the answer when it won't say.
+fn size_of(window: &WebviewWindow) -> (i32, i32) {
+    match window.outer_size() {
+        Ok(size) if size.width > 0 && size.height > 0 => (size.width as i32, size.height as i32),
+        _ => (GOO_SIZE, GOO_SIZE),
+    }
+}
+
 /// Put the goo in the lower part of the primary monitor's work area, 12 px off the right edge.
 fn park_in_workarea(window: &WebviewWindow) {
     let (left, top, right, bottom) = work_area();
-    let x = (right - EDGE - GOO_SIZE).clamp(left, right - GOO_SIZE);
-    let y = (bottom - EDGE - GOO_SIZE - 30).clamp(top, bottom - GOO_SIZE);
+    let (width, height) = size_of(window);
+    let x = (right - EDGE - width).clamp(left, (right - width).max(left));
+    let y = (bottom - EDGE - height - 30).clamp(top, (bottom - height).max(top));
     let _ = window.set_position(PhysicalPosition::new(x, y));
-    debug(format_args!("park {x},{y} workarea={left},{top},{right},{bottom}"));
+    debug(format_args!("park {x},{y} size={width}x{height} workarea={left},{top},{right},{bottom}"));
 }
 
 /// The primary monitor's work area in physical pixels; the whole screen if Windows won't say.
@@ -114,10 +125,11 @@ fn work_area() -> (i32, i32, i32, i32) {
 /// right edge is the screen's, and the body would be half outside it.
 fn seat(window: &WebviewWindow, rect: RECT) {
     let (left, top, right, bottom) = work_area();
-    let x = rect.right.clamp(left, (right - GOO_SIZE).max(left));
-    let y = (((rect.top + rect.bottom) / 2) - GOO_SIZE / 2).clamp(top, (bottom - GOO_SIZE).max(top));
+    let (width, height) = size_of(window);
+    let x = rect.right.clamp(left, (right - width).max(left));
+    let y = (((rect.top + rect.bottom) / 2) - height / 2).clamp(top, (bottom - height).max(top));
     let _ = window.set_position(PhysicalPosition::new(x, y));
-    debug(format_args!("seat {x},{y} beside {:?}", rect));
+    debug(format_args!("seat {x},{y} size={width}x{height} beside {:?}", rect));
 }
 
 /// Press → release detection. Only a press that began on the goo counts as a drag; a press elsewhere is left alone.

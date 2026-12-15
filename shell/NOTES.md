@@ -138,6 +138,9 @@ macOS 那一侧的原则是"在主人背后干活"：用辅助功能读、用发
   答的永远是它自己；只问一次再"排除自己"，等于把主人瞄准的那个窗口一起扔了，于是每次都 `peel()`。
   `window_under()` 从答案开始按 `GetWindow(GW_HWNDNEXT)` 往下走，跳过自己、跳过 `Progman`/`WorkerW`/`Shell_TrayWnd`，
   要求边框矩形真包含落点。抱住时 `seat()` 立刻摆位并夹进工作区。
+- **摆位用物理像素，但尺寸要问窗口**：`frame_rect` 给的是物理像素，`set_position(PhysicalPosition)` 也按物理像素；
+  可章鱼窗的 180 是**逻辑**尺寸，150% 的屏上它有 270 物理像素高。按 180 算居中会低 45 物理像素，所以 `seat()`/`park`
+  都用 `size_of()` 现问 `outer_size()`，`GOO_SIZE` 只在问不到时兜底。
 - **进程可执行文件**：`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `QueryFullProcessImageNameW(PROCESS_NAME_WIN32)`；
   `bundle` = 全路径小写，`app` = 文件名去 `.exe`，`id` = HWND 十进制字符串；句柄用完 `CloseHandle`。
 - 大脑的环境变量 `TAKO_NO_HANDS` 要给**空串**（`""`）。给 `"1"` 会在 `hands.py` 里短路成 `noHands`，等于手没了。
