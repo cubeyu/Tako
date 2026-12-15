@@ -20,6 +20,8 @@
 
 **读数口径必须带上的一句话**：这些数字含 **探针自身的开销**（静态 CRT、QuickJS-NG、LunaSVG、以及探针的双窗口），是"core-ui 空窗基线"，不是 Tako 成品的最终内存/启动指标。对照库 README 宣称的 `<200 ms` 与 `<30 MB`：**冷启动没达标（292 ms），内存没达标（工作集 49.6 MB）**，两项都按实测写，不替库找补。
 
+**方向性结论：core-ui 这条支线不引入。** 理由按实测写实：① 150% DPI 下透明底未生效——`layered_canvas=1` + `ui_window_set_layered_transparent(1)` 在 build 345 上窗口仍为不透明主题色，没有桌面透出（§1.3，V10）；② `system_frame=0` 语义与文档不符，仍出标题栏与标题（V11）；③ 下游静态链接要自己补 `imm32`（§1.2，缺了就是 4 个 LNK2019）；④ 性能未达 README 宣称口径：冷启动 **292.3 ms**（宣称 <200 ms）、工作集 **49.6 MB**（宣称 <30 MB）。按"可选支线不打补丁救"的约定，不改库、不换 build 参数抢救，结论锁定为不引入。
+
 ### 1.1 为什么这次能编译（工具链到位的实证）
 
 - **Windows SDK**：`winget install --id Microsoft.WindowsSDK.10.0.26100 --exact --silent`，exit=0。实证 `C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0\um\windows.h` ✓、`...\ucrt\stdio.h` ✓、`Lib\10.0.26100.0\um\x64` 下 116 个 lib、`KitsRoot10 = C:\Program Files (x86)\Windows Kits\10\`。
@@ -113,8 +115,8 @@
 | V7 | 应用清单 Per-Monitor V2 声明是否要补 | 库内已设上下文；并存兼容性待实测 |
 | V8 | 静态归档文件名 / 输出目录 | **已实测**：`<build>/core-ui.lib`（另有 `_deps/quickjs-build/qjs.lib`、`third_party/lunasvg/lunasvg.lib`、`third_party/lunasvg/plutovg/plutovg.lib`） |
 | V9 | 中文输入法组字/候选/上屏体验 | **未测**（§1.4） |
-| V10 | `layered_canvas=1` + `ui_window_set_layered_transparent(1)` 在 build 345 上为何未出透明效果 | **新发现**：实测窗口仍不透明（§1.3）；待用库自带 demo 复核是用法差异还是回归 |
-| V11 | `system_frame=0` 时窗口仍显示标题栏 | **新发现**：实测 `cfg.system_frame = 0`，窗口仍有标题栏与标题（页面里也没写 `<TitleBar>` 时同样出现），需确认该字段语义（是"禁止系统边框"还是"使用自绘边框"） |
+| V10 | `layered_canvas=1` + `ui_window_set_layered_transparent(1)` 在 build 345 上为何未出透明效果 | **待复核（结论：不引入）**：实测窗口仍不透明（§1.3）；按支线不救约定，不再用库自带 demo 复核用法差异还是回归 |
+| V11 | `system_frame=0` 时窗口仍显示标题栏 | **待复核（结论：不引入）**：实测 `cfg.system_frame = 0`，窗口仍有标题栏与标题（页面未写 `<TitleBar>` 时同样出现），字段语义与文档不符 |
 
 ---
 
@@ -132,8 +134,8 @@
 | 路径 | 说明 |
 |------|------|
 | `C:\Users\cubeyu\DoubaoWork\tako-win\core-ui\` | ghboke/core-ui 检出（VERSION 1.9.0.345）+ `build-static\core-ui.lib` |
-| `C:\Users\cubeyu\DoubaoWork\tako-win\probe\probe.cpp` | 探针（`--out` / `--seconds` / `--ime-auto` / `--no-ime` / `--no-empty` / `--dpi144`） |
-| `C:\Users\cubeyu\DoubaoWork\tako-win\probe\CMakeLists.txt` | 下游静态链接的最小工程（含 `/utf-8`、`imm32`、`CORE_UI_BUILD_DIR` 依赖库） |
+| `C:\Users\cubeyu\DoubaoWork\probe\probe.cpp` | 探针（`--out` / `--seconds` / `--ime-auto` / `--no-ime` / `--no-empty` / `--dpi144`） |
+| `C:\Users\cubeyu\DoubaoWork\probe\CMakeLists.txt` | 下游静态链接的最小工程（含 `/utf-8`、`imm32`、`CORE_UI_BUILD_DIR` 依赖库） |
 | `...\probe\build\coreui-probe.exe` | 2,791,424 B，静态 CRT |
 | `...\probe\build\run1..3.json` | 三次空窗冷启动/内存原始读数 |
 | `...\probe\edge-zoom.png` | 150% 下实心卡片圆角/描边 3× 放大（现象记录，不是透明边缘结论） |
