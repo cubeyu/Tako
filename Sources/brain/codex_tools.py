@@ -14,6 +14,8 @@ import time
 import uuid
 from pathlib import Path
 
+from settings import WINDOWS
+
 OUTPUT_LIMIT = 16000
 
 SHELL = {"name": "shell", "description": "在这台 Mac 上运行一条 shell 命令（zsh），返回退出码和输出。默认在沙箱里：哪里都能读，只能写本轮作品目录、草稿目录和主人指给你的地方。"
@@ -52,7 +54,7 @@ def inside(path, roots):
 def profile(roots):
     """The sandbox: everything as usual, except that writing goes only to these places (and the devices a shell writes to)."""
     quoted = " ".join(f'(subpath "{root}")' for root in roots)
-    return ("(version 1)\n(allow default)\n"
+    return "(version 1)\n(allow default)\n"
             f'(deny file-write* (require-not (require-any {quoted} (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (subpath "/dev/fd"))))\n')
 
 
@@ -60,22 +62,32 @@ def _clip(text):
     return text if len(text) <= OUTPUT_LIMIT else text[:OUTPUT_LIMIT // 2] + f"\n…（中间省略 {len(text) - OUTPUT_LIMIT} 字）…\n" + text[-OUTPUT_LIMIT // 2:]
 
 
+def _shell_argv(command):
+    """How a command starts: zsh on the Mac, the system shell on Windows. The sandbox-exec wrapper exists only on macOS."""
+    if WINDOWS:
+        return [os.environ.get("COMSPEC") or "cmd.exe", "/c", command]
+    return ["/bin/zsh", "-lc", command]
+
+
 async def _run(command, cwd, timeout, sandbox_roots):
-    argv = ["/bin/zsh", "-lc", command]
-    if sandbox_roots is not None:
+    argv = _shell_argv(command)
+    if sandbox_roots is not None and not WINDOWS:
         argv = ["/usr/bin/sandbox-exec", "-p", profile(sandbox_roots), *argv]
     began = time.time()
-    process = await asyncio.create_subprocess_exec(*argv, cwd=cwd, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
-                                                   stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+    try:
+        process = await asyncio.create_subprocess_exec(*argv, cwd=cwd, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
+                                                       stderr=asyncio.subprocess.STDOUT, start_new_session=True)
+    except OSError as exc:
+        return None, f"起不来这条命令：{type(exc).__name__}（{exc}）", 0.0
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout)
         code = process.returncode
     except asyncio.TimeoutError:
-        with contextlib.suppress(ProcessLookupError):
+        with contextlib.suppress(ProcessLookupError, AttributeError):
             os.killpg(process.pid, 9)
         output, code = (await process.communicate())[0], None
     except asyncio.CancelledError:
-        with contextlib.suppress(ProcessLookupError):
+        with contextlib.suppress(ProcessLookupError, AttributeError):
             os.killpg(process.pid, 9)
         raise
     return code, output.decode(errors="replace"), time.time() - began
