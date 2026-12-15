@@ -1,0 +1,42 @@
+name: _tako-join-guards
+
+# TEMPORARY join workflow: applies the staged assertion patch, asserts the resulting blob, then
+# lands it and drops the parts. The connector deletes this workflow once it has been seen to work.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/_tako-join-guards.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  join:
+    name: Land the README assertion fix
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply and assert
+        run: |
+          set -euo pipefail
+          git apply --recount --whitespace=nowarn .tako-parts/batch3-guards.patch
+          got="$(git hash-object tests/test_guards.py)"
+          echo "tests/test_guards.py $got"
+          test "$got" = "11e27933ba0f40ed5d1527064ac6beda5fb8c951"
+          grep -F -c 'self.assertIn("双击小章鱼", chinese)' tests/test_guards.py
+          grep -F -c 'self.assertIn("double-click the octopus", english)' tests/test_guards.py
+          python3 -c "import ast;ast.parse(open('tests/test_guards.py',encoding='utf-8').read())"
+
+      - name: Land it and drop the parts
+        run: |
+          set -euo pipefail
+          git config user.name "tako-bot"
+          git config user.email "tako-bot@users.noreply.github.com"
+          git add tests/test_guards.py
+          git rm -r -f .tako-parts
+          git commit -m "fix: how to open the panel is checked in each README's own language"
+          git push
