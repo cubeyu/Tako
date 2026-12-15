@@ -1,0 +1,1357 @@
+{
+  "started_at": "2026-12-15 03:19:14",
+  "environment": {
+    "chromium": "/usr/local/bin/chromium",
+    "network": "offline (file:// only)"
+  },
+  "pages": {},
+  "checks": [
+    {
+      "page": "goo.html",
+      "id": "no-external-request",
+      "status": "pass",
+      "detail": "external requests: none",
+      "evidence": [],
+      "metric": {
+        "requests": []
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "no-request-failed",
+      "status": "pass",
+      "detail": "failed requests: none",
+      "evidence": [],
+      "metric": {
+        "failed": []
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "console-clean",
+      "status": "pass",
+      "detail": "console entries: none",
+      "evidence": [],
+      "metric": {
+        "errors": [
+          {
+            "type": "warning",
+            "text": "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+          }
+        ]
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "mousedown-drag-start",
+      "status": "pass",
+      "detail": "calls after mousedown: ['drag_start']",
+      "evidence": [
+        "goo-mousedown.png"
+      ],
+      "metric": {
+        "calls": [
+          "drag_start"
+        ]
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "single-press-no-panel",
+      "status": "pass",
+      "detail": "a single mousedown must not invoke open_panel",
+      "evidence": [],
+      "metric": {
+        "calls": [
+          "drag_start"
+        ]
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "dblclick-open-panel",
+      "status": "pass",
+      "detail": "calls after dblclick: ['drag_start', 'drag_start', 'drag_start', 'open_panel']",
+      "evidence": [
+        "goo-dblclick.png"
+      ],
+      "metric": {
+        "calls": [
+          "drag_start",
+          "drag_start",
+          "drag_start",
+          "open_panel"
+        ]
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-idle",
+      "status": "pass",
+      "detail": "state 'idle' reachable via window.tako.set; pixels differing from idle: 149",
+      "evidence": [
+        "goo-idle.png"
+      ],
+      "metric": {
+        "diff_px": 149
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-glance",
+      "status": "pass",
+      "detail": "state 'glance' reachable via window.tako.set; pixels differing from idle: 121",
+      "evidence": [
+        "goo-glance.png"
+      ],
+      "metric": {
+        "diff_px": 121
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-nibble",
+      "status": "pass",
+      "detail": "state 'nibble' reachable via window.tako.set; pixels differing from idle: 542",
+      "evidence": [
+        "goo-nibble.png"
+      ],
+      "metric": {
+        "diff_px": 542
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-grabbed",
+      "status": "pass",
+      "detail": "state 'grabbed' reachable via window.tako.set; pixels differing from idle: 1514",
+      "evidence": [
+        "goo-grabbed.png"
+      ],
+      "metric": {
+        "diff_px": 1514
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-landing",
+      "status": "pass",
+      "detail": "state 'landing' reachable via window.tako.set; pixels differing from idle: 506",
+      "evidence": [
+        "goo-landing.png"
+      ],
+      "metric": {
+        "diff_px": 506
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-thinking",
+      "status": "pass",
+      "detail": "state 'thinking' reachable via window.tako.set; pixels differing from idle: 594",
+      "evidence": [
+        "goo-thinking.png"
+      ],
+      "metric": {
+        "diff_px": 594
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-speaking",
+      "status": "pass",
+      "detail": "state 'speaking' reachable via window.tako.set; pixels differing from idle: 416",
+      "evidence": [
+        "goo-speaking.png"
+      ],
+      "metric": {
+        "diff_px": 416
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-working",
+      "status": "pass",
+      "detail": "state 'working' reachable via window.tako.set; pixels differing from idle: 773",
+      "evidence": [
+        "goo-working.png"
+      ],
+      "metric": {
+        "diff_px": 773
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-happy",
+      "status": "pass",
+      "detail": "state 'happy' reachable via window.tako.set; pixels differing from idle: 2495",
+      "evidence": [
+        "goo-happy.png"
+      ],
+      "metric": {
+        "diff_px": 2495
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-oops",
+      "status": "pass",
+      "detail": "state 'oops' reachable via window.tako.set; pixels differing from idle: 501",
+      "evidence": [
+        "goo-oops.png"
+      ],
+      "metric": {
+        "diff_px": 501
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-sleeping",
+      "status": "pass",
+      "detail": "state 'sleeping' reachable via window.tako.set; pixels differing from idle: 1645",
+      "evidence": [
+        "goo-sleeping.png"
+      ],
+      "metric": {
+        "diff_px": 1645
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-dizzy",
+      "status": "pass",
+      "detail": "state 'dizzy' reachable via window.tako.set; pixels differing from idle: 1414",
+      "evidence": [
+        "goo-dizzy.png"
+      ],
+      "metric": {
+        "diff_px": 1414
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-puddle",
+      "status": "pass",
+      "detail": "state 'puddle' reachable via window.tako.set; pixels differing from idle: 3360",
+      "evidence": [
+        "goo-puddle.png"
+      ],
+      "metric": {
+        "diff_px": 3360
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-guilty",
+      "status": "pass",
+      "detail": "state 'guilty' reachable via window.tako.set; pixels differing from idle: 1312",
+      "evidence": [
+        "goo-guilty.png"
+      ],
+      "metric": {
+        "diff_px": 1312
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-api",
+      "status": "pass",
+      "detail": "window.tako.state() -> guilty",
+      "evidence": [],
+      "metric": {
+        "state": "guilty"
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "leg-geometry-idle",
+      "status": "info",
+      "detail": "measured leg reach beyond head circle; compare Mac ratios in QA.md",
+      "evidence": [
+        "goo-idle.png"
+      ],
+      "metric": {
+        "outside_ink_px": 1168,
+        "max_reach_px": 69.3,
+        "exposed_length_ratio_R": 0.58,
+        "sectors": [
+          {
+            "angle": 52,
+            "reach_px": 66.7,
+            "exposed_ratio": 0.52
+          },
+          {
+            "angle": 76,
+            "reach_px": 64.4,
+            "exposed_ratio": 0.46
+          },
+          {
+            "angle": 100,
+            "reach_px": 60.2,
+            "exposed_ratio": 0.37
+          },
+          {
+            "angle": 124,
+            "reach_px": 69.3,
+            "exposed_ratio": 0.58
+          },
+          {
+            "angle": 148,
+            "reach_px": 50.9,
+            "exposed_ratio": 0.16
+          }
+        ]
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "leg-group-audit",
+      "status": "pass",
+      "detail": "BRIEF §3 新口径：静息 4 条短腿 + 蹼，侧须仅 working 出现。源码腿组数=4，锥度 0.30/0.16/0.10R=有，蹼=有；静息侧须带=0px，working 侧须带=260px；腿外露比≈0.58R（径向），竖向外露=0.32R（脚在 cy+1.24R，应露约 0.24R）。",
+      "evidence": [
+        "goo-idle.png",
+        "goo-working.png"
+      ],
+      "metric": {
+        "leg_count_source": 4,
+        "taper_ok": true,
+        "web_present": true,
+        "idle_strand_band_px": 0,
+        "working_strand_band_px": 260,
+        "leg_exposed_ratio_R": 0.58,
+        "vertical_exposed_ratio_R": 0.32,
+        "sectors": [
+          {
+            "angle": 52,
+            "reach_px": 66.7,
+            "exposed_ratio": 0.52
+          },
+          {
+            "angle": 76,
+            "reach_px": 64.4,
+            "exposed_ratio": 0.46
+          },
+          {
+            "angle": 100,
+            "reach_px": 60.2,
+            "exposed_ratio": 0.37
+          },
+          {
+            "angle": 124,
+            "reach_px": 69.3,
+            "exposed_ratio": 0.58
+          },
+          {
+            "angle": 148,
+            "reach_px": 50.9,
+            "exposed_ratio": 0.16
+          }
+        ],
+        "row_runs": {
+          "y115": [
+            [
+              57,
+              122
+            ]
+          ],
+          "y124": [
+            [
+              53,
+              124
+            ]
+          ],
+          "y143": [
+            [
+              50,
+              58
+            ],
+            [
+              64,
+              71
+            ],
+            [
+              75,
+              83
+            ],
+            [
+              100,
+              125
+            ]
+          ]
+        },
+        "brief": "4 legs, web 0.5R×0.32R at (cx, cy+0.88R), strand only working"
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "puddle-splat",
+      "status": "info",
+      "detail": "puddle 外接框 106×76 (h/w=0.72); idle 86×102 (h/w=1.19); ink px outside head: 855",
+      "evidence": [
+        "goo-puddle.png"
+      ],
+      "metric": {
+        "puddle_bbox": {
+          "x0": 37,
+          "x1": 142,
+          "y0": 64,
+          "y1": 139,
+          "w": 106,
+          "h": 76
+        },
+        "idle_bbox": {
+          "x0": 47,
+          "x1": 132,
+          "y0": 45,
+          "y1": 146,
+          "w": 86,
+          "h": 102
+        },
+        "puddle_outside_ink": 855
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "web-gap-pockets",
+      "status": "info",
+      "detail": "蹼/桥接副作用检查：腿根带内露出背景的贯通缺口数（齿状边/漏背景回看截图）",
+      "evidence": [
+        "goo-idle.png"
+      ],
+      "metric": {
+        "transparent_gap_cols": 2,
+        "band": "y108-138,x40-140"
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "landed-true-bounce",
+      "status": "pass",
+      "detail": "landed(true): frame-diff peak 9202, settled tail 1821",
+      "evidence": [
+        "goo-landed-true.png"
+      ],
+      "metric": {
+        "peak_energy": 9202,
+        "tail_energy": 1821
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "landed-false-bounce",
+      "status": "pass",
+      "detail": "landed(false): frame-diff peak 7906, settled tail 1909",
+      "evidence": [
+        "goo-landed-false.png"
+      ],
+      "metric": {
+        "peak_energy": 7906,
+        "tail_energy": 1909.4
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "landed-no-accumulation",
+      "status": "pass",
+      "detail": "5 rapid landed(true): peak 4627 vs single 9202/7906, settled tail 1761（peak 对采样起帧敏感；源码为赋值复位速度，非累加）",
+      "evidence": [],
+      "metric": {
+        "stacked_peak": 4627,
+        "single_peak": 9202,
+        "single_false": 7906,
+        "stacked_tail": 1761.4
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "transparent-corners",
+      "status": "pass",
+      "detail": "corner alphas: {'tl': 0, 'tr': 0, 'bl': 0, 'br': 0}",
+      "evidence": [
+        "goo-idle.png"
+      ],
+      "metric": {
+        "corner_alpha": {
+          "tl": 0,
+          "tr": 0,
+          "bl": 0,
+          "br": 0
+        }
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "dpr-2-backing",
+      "status": "pass",
+      "detail": "canvas backing 360×360 (expect 360×360)",
+      "evidence": [
+        "goo-dpr2.png"
+      ],
+      "metric": {
+        "dims": {
+          "w": 360,
+          "h": 360
+        },
+        "dpr": 2
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "dpr-3-backing",
+      "status": "pass",
+      "detail": "canvas backing 540×540 (expect 540×540)",
+      "evidence": [
+        "goo-dpr3.png"
+      ],
+      "metric": {
+        "dims": {
+          "w": 540,
+          "h": 540
+        },
+        "dpr": 3
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "canvas-clear-ghost-limb",
+      "status": "pass",
+      "detail": "帧循环 clearRect=源码已有。臂带墨色 px: idle=0, working=261, idle+0.2s=231, idle+2.0s=0; 多状态往返后 idle=0, 静置1.2s=0, 残留上限=0px（应≈0）",
+      "evidence": [
+        "goo-arm-stuck.png",
+        "goo-working.png"
+      ],
+      "metric": {
+        "idle": 0,
+        "working": 261,
+        "after_200ms": 231,
+        "after_2000ms": 0,
+        "roundtrip_idle": 0,
+        "roundtrip_settled": 0,
+        "clear_rect_source": true
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "reduced-motion-static",
+      "status": "pass",
+      "detail": "two frames 400ms apart under prefers-reduced-motion: reduce, differing px=0",
+      "evidence": [
+        "goo-reduced.png"
+      ],
+      "metric": {
+        "diff_px": 0
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "reduced-no-floating-z",
+      "status": "pass",
+      "detail": "ink pixels above head band (y<60) under reduced motion: 0",
+      "evidence": [],
+      "metric": {
+        "above_head_ink_px": 0
+      }
+    },
+    {
+      "page": "goo-states.html",
+      "id": "no-external-request",
+      "status": "pass",
+      "detail": "external: none",
+      "evidence": [],
+      "metric": {
+        "requests": []
+      }
+    },
+    {
+      "page": "goo-states.html",
+      "id": "console-clean",
+      "status": "pass",
+      "detail": "console: none",
+      "evidence": [],
+      "metric": {
+        "errors": []
+      }
+    },
+    {
+      "page": "goo-states.html",
+      "id": "all-14-states",
+      "status": "pass",
+      "detail": "cards=14, missing=[]",
+      "evidence": [],
+      "metric": {
+        "ids": [
+          "idle",
+          "glance",
+          "nibble",
+          "grabbed",
+          "landing",
+          "thinking",
+          "speaking",
+          "working",
+          "happy",
+          "oops",
+          "sleeping",
+          "dizzy",
+          "puddle",
+          "guilty"
+        ],
+        "cards": 14
+      }
+    },
+    {
+      "page": "goo-states.html",
+      "id": "canvases-painted",
+      "status": "pass",
+      "detail": "blank cards: none",
+      "evidence": [],
+      "metric": {
+        "blanks": []
+      }
+    },
+    {
+      "page": "goo-states.html",
+      "id": "small-tiles-fit",
+      "status": "pass",
+      "detail": "96/40 小档溢出容器: none；小档墨色样本 [{'state': 'idle', 'size': 96, 'ink_px': 1865}, {'state': 'idle', 'size': 40, 'ink_px': 331}, {'state': 'glance', 'size': 96, 'ink_px': 1867}, {'state': 'glance', 'size': 40, 'ink_px': 332}, {'state': 'nibble', 'size': 96, 'ink_px': 1761}, {'state': 'nibble', 'size': 40, 'ink_px': 311}, {'state': 'grabbed', 'size': 96, 'ink_px': 2187}, {'state': 'grabbed', 'size': 40, 'ink_px': 391}]",
+      "evidence": [],
+      "metric": {
+        "clipped": [],
+        "small": [
+          {
+            "state": "idle",
+            "size": 96,
+            "ink_px": 1865
+          },
+          {
+            "state": "idle",
+            "size": 40,
+            "ink_px": 331
+          },
+          {
+            "state": "glance",
+            "size": 96,
+            "ink_px": 1867
+          },
+          {
+            "state": "glance",
+            "size": 40,
+            "ink_px": 332
+          },
+          {
+            "state": "nibble",
+            "size": 96,
+            "ink_px": 1761
+          },
+          {
+            "state": "nibble",
+            "size": 40,
+            "ink_px": 311
+          },
+          {
+            "state": "grabbed",
+            "size": 96,
+            "ink_px": 2187
+          },
+          {
+            "state": "grabbed",
+            "size": 40,
+            "ink_px": 391
+          },
+          {
+            "state": "landing",
+            "size": 96,
+            "ink_px": 1865
+          },
+          {
+            "state": "landing",
+            "size": 40,
+            "ink_px": 331
+          },
+          {
+            "state": "thinking",
+            "size": 96,
+            "ink_px": 1829
+          },
+          {
+            "state": "thinking",
+            "size": 40,
+            "ink_px": 321
+          },
+          {
+            "state": "speaking",
+            "size": 96,
+            "ink_px": 1782
+          },
+          {
+            "state": "speaking",
+            "size": 40,
+            "ink_px": 313
+          },
+          {
+            "state": "working",
+            "size": 96,
+            "ink_px": 1940
+          },
+          {
+            "state": "working",
+            "size": 40,
+            "ink_px": 344
+          },
+          {
+            "state": "happy",
+            "size": 96,
+            "ink_px": 2253
+          },
+          {
+            "state": "happy",
+            "size": 40,
+            "ink_px": 401
+          },
+          {
+            "state": "oops",
+            "size": 96,
+            "ink_px": 1742
+          },
+          {
+            "state": "oops",
+            "size": 40,
+            "ink_px": 309
+          },
+          {
+            "state": "sleeping",
+            "size": 96,
+            "ink_px": 2163
+          },
+          {
+            "state": "sleeping",
+            "size": 40,
+            "ink_px": 381
+          },
+          {
+            "state": "dizzy",
+            "size": 96,
+            "ink_px": 1935
+          },
+          {
+            "state": "dizzy",
+            "size": 40,
+            "ink_px": 333
+          },
+          {
+            "state": "puddle",
+            "size": 96,
+            "ink_px": 1289
+          },
+          {
+            "state": "puddle",
+            "size": 40,
+            "ink_px": 234
+          },
+          {
+            "state": "guilty",
+            "size": 96,
+            "ink_px": 1851
+          },
+          {
+            "state": "guilty",
+            "size": 40,
+            "ink_px": 328
+          }
+        ]
+      }
+    },
+    {
+      "page": "goo-states.html",
+      "id": "screenshots",
+      "status": "pass",
+      "detail": "light / ink board captured",
+      "evidence": [
+        "states-light.png",
+        "states-ink.png"
+      ],
+      "metric": null
+    },
+    {
+      "page": "panel-card.html",
+      "id": "no-external-request",
+      "status": "pass",
+      "detail": "external: none",
+      "evidence": [],
+      "metric": {
+        "requests": []
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "console-clean",
+      "status": "pass",
+      "detail": "console: none",
+      "evidence": [],
+      "metric": {
+        "errors": []
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "eight-cards",
+      "status": "pass",
+      "detail": "demo blocks: 8",
+      "evidence": [],
+      "metric": {
+        "count": 8
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "copy-no-hands",
+      "status": "pass",
+      "detail": "copy present: 这个版本没有手…",
+      "evidence": [],
+      "metric": {
+        "present": true
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "copy-needsfront",
+      "status": "pass",
+      "detail": "copy present: 这一步要占用鼠标…",
+      "evidence": [],
+      "metric": {
+        "present": true
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "copy-error",
+      "status": "pass",
+      "detail": "copy present: 发送、提交这一类操作我替你按不了…",
+      "evidence": [],
+      "metric": {
+        "present": true
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "light-no-horizontal-scroll",
+      "status": "pass",
+      "detail": "panels with scrollWidth>clientWidth: none",
+      "evidence": [],
+      "metric": {
+        "overflow": [],
+        "widths": [
+          358,
+          358,
+          358,
+          358,
+          358,
+          358,
+          358,
+          358
+        ]
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "light-keyboard-native",
+      "status": "pass",
+      "detail": "focused tags: ['BUTTON', 'TEXTAREA']; non-native: []",
+      "evidence": [],
+      "metric": {
+        "sequence": [
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "TEXTAREA",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON"
+        ]
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "light-focus-visible-outline",
+      "status": "pass",
+      "detail": "focused elements without visible outline: 0",
+      "evidence": [
+        "panel-light-focus.png"
+      ],
+      "metric": {
+        "missing_outline": []
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "light-contrast",
+      "status": "pass",
+      "detail": "err/paper=5.62:1; muted-2 #6b6b6e=5.13:1; muted #77777a=4.31:1（装饰用）",
+      "evidence": [],
+      "metric": {
+        "err_on_paper": 5.62,
+        "muted_token": "#77777a",
+        "muted_on_card": 4.31,
+        "muted2_token": "#6b6b6e",
+        "muted2_on_card": 5.13
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "light-accent-only-error",
+      "status": "pass",
+      "detail": "accent outside .err: none",
+      "evidence": [],
+      "metric": {
+        "leak": []
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "dark-no-horizontal-scroll",
+      "status": "pass",
+      "detail": "panels with scrollWidth>clientWidth: none",
+      "evidence": [],
+      "metric": {
+        "overflow": [],
+        "widths": [
+          358,
+          358,
+          358,
+          358,
+          358,
+          358,
+          358,
+          358
+        ]
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "dark-keyboard-native",
+      "status": "pass",
+      "detail": "focused tags: ['BUTTON', 'TEXTAREA']; non-native: []",
+      "evidence": [],
+      "metric": {
+        "sequence": [
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "TEXTAREA",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON",
+          "BUTTON"
+        ]
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "dark-focus-visible-outline",
+      "status": "pass",
+      "detail": "focused elements without visible outline: 0",
+      "evidence": [
+        "panel-dark-focus.png"
+      ],
+      "metric": {
+        "missing_outline": []
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "dark-contrast",
+      "status": "pass",
+      "detail": "err/paper=5.29:1; muted-2 #a3a3a6=6.91:1; muted #a3a3a6=6.91:1（装饰用）",
+      "evidence": [],
+      "metric": {
+        "err_on_paper": 5.29,
+        "muted_token": "#a3a3a6",
+        "muted_on_card": 6.91,
+        "muted2_token": "#a3a3a6",
+        "muted2_on_card": 6.91
+      }
+    },
+    {
+      "page": "panel-card.html",
+      "id": "dark-accent-only-error",
+      "status": "pass",
+      "detail": "accent outside .err: none",
+      "evidence": [],
+      "metric": {
+        "leak": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "no-external-request",
+      "status": "pass",
+      "detail": "external: none",
+      "evidence": [],
+      "metric": {
+        "requests": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "console-clean",
+      "status": "pass",
+      "detail": "console: none",
+      "evidence": [],
+      "metric": {
+        "errors": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "bar-visible-800",
+      "status": "pass",
+      "detail": "#bar rect: {'x': 0, 'y': 754, 'width': 1030, 'height': 46}",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "bar": {
+          "x": 0,
+          "y": 754,
+          "width": 1030,
+          "height": 46
+        }
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "rail-no-truncation",
+      "status": "pass",
+      "detail": "rail geom {'sw': 249, 'cw': 249, 'sh': 800, 'ch': 800}（overflow-y:auto，纵向可滚动=否）; desc overflow rows []; iface overflow rows []",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "rail": {
+          "sw": 249,
+          "cw": 249,
+          "sh": 800,
+          "ch": 800
+        },
+        "desc_rows": [],
+        "iface_rows": [],
+        "vertical_scrollable": false
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "screenshot-1000",
+      "status": "pass",
+      "detail": "1280×1000 capture",
+      "evidence": [
+        "proto-1280x1000.png"
+      ],
+      "metric": null
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "goo-straddles-edge",
+      "status": "pass",
+      "detail": "goo center x=440.0, win right=440.0; overlap=90.0px, outside=90.0px",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "goo": {
+          "x": 350,
+          "r": 530,
+          "cx": 440
+        },
+        "win": {
+          "x": 60,
+          "r": 440
+        },
+        "overlap": 90,
+        "outside": 90
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "mock-leg-count-sync",
+      "status": "pass",
+      "detail": "原型内嵌章鱼腿组数=4（§3 新口径 4 腿；原型为独立占位稿，未随产品 goo.html 同步）",
+      "evidence": [],
+      "metric": {
+        "leg_count_source": 4,
+        "brief": 4
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "rail-first-screen-rows",
+      "status": "info",
+      "detail": "note rows visible in 800px first screen: 8/8",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "visible_rows": 8,
+        "total_rows": 8,
+        "rail_scroll_h": 800
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "panel-open-dblclick",
+      "status": "pass",
+      "detail": "panel visible=True, geom={'w': 359, 'sw': 359, 'left': 440, 'display': 'flex'}",
+      "evidence": [
+        "proto-panel-open.png"
+      ],
+      "metric": {
+        "w": 359,
+        "sw": 359,
+        "left": 440,
+        "display": "flex"
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "thinking-within-1.5s",
+      "status": "pass",
+      "detail": "thinking placeholder visible after 0.10s",
+      "evidence": [
+        "proto-thinking.png"
+      ],
+      "metric": {
+        "dt_s": 0.1
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "thinking-placeholder-ink-blot",
+      "status": "pass",
+      "detail": "旧 .blob-row/throb 残留: 0/False；墨团数=3，尺寸互异=True，动画=['bleed', 'bleed', 'bleed']，时长=['1.6s', '1.6s', '1.6s']，含 translate=False，reduced-motion 规则=True",
+      "evidence": [
+        "proto-thinking.png"
+      ],
+      "metric": {
+        "blobRow": 0,
+        "blotCount": 3,
+        "sizes": [
+          {
+            "w": "46px",
+            "h": "22px",
+            "name": "bleed",
+            "dur": "1.6s",
+            "delay": "0s"
+          },
+          {
+            "w": "52px",
+            "h": "30px",
+            "name": "bleed",
+            "dur": "1.6s",
+            "delay": "0.25s"
+          },
+          {
+            "w": "38px",
+            "h": "18px",
+            "name": "bleed",
+            "dur": "1.6s",
+            "delay": "0.5s"
+          }
+        ],
+        "throbResidual": false,
+        "bleedPresent": true,
+        "bleedHasTranslate": false,
+        "reduceRule": true,
+        "distinct_dims": [
+          [
+            "38px",
+            "18px"
+          ],
+          [
+            "52px",
+            "30px"
+          ],
+          [
+            "46px",
+            "22px"
+          ]
+        ]
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "result-after-thinking",
+      "status": "pass",
+      "detail": "result bar visible: True (+1.35s after thinking); text: 已记下：把这几条待办整理成清单，文件名一并带上。",
+      "evidence": [
+        "proto-result-happy.png"
+      ],
+      "metric": {
+        "dt_s": 1.35
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "reject-oops",
+      "status": "pass",
+      "detail": "oops line visible: True",
+      "evidence": [
+        "proto-oops.png"
+      ],
+      "metric": null
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "oops-mouth-not-accent",
+      "status": "pass",
+      "detail": "oops 皱眉笔触代码段含 accent/ACCENT: False；面板错误文字色=rgb(181, 58, 44)（错误文案允许 accent）",
+      "evidence": [
+        "proto-oops.png"
+      ],
+      "metric": {
+        "oops_mouth_segment": "f === \"oops\") {\n      // 皱眉：脸只有墨与白，红色记号只留在面板那行字上\n      ctx.beginPath();\n      ctx.moveTo(ox - r * 0.10, oy + r * 0.36);\n      ctx.quadraticCurveTo(ox, oy + r * 0.26, ox + r * 0.10, oy + r * 0.36);\n   ",
+        "oops_line_color": "rgb(181, 58, 44)"
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "panel-close-grip",
+      "status": "pass",
+      "detail": "panel hidden after grip click: True",
+      "evidence": [],
+      "metric": {
+        "closed": true
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "dark-skin-no-leak",
+      "status": "pass",
+      "detail": "computed backgrounds: {'html': 'rgb(19, 19, 21)', 'body': 'rgb(19, 19, 21)', 'stage': 'rgb(19, 19, 21)', 'panel': 'rgb(28, 28, 30)', 'rail': 'rgb(28, 28, 30)'}; light leaks: []",
+      "evidence": [
+        "proto-dark.png"
+      ],
+      "metric": {
+        "bg": {
+          "html": "rgb(19, 19, 21)",
+          "body": "rgb(19, 19, 21)",
+          "stage": "rgb(19, 19, 21)",
+          "panel": "rgb(28, 28, 30)",
+          "rail": "rgb(28, 28, 30)"
+        },
+        "leaks": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "quiet-mode-mask",
+      "status": "pass",
+      "detail": "quiet state: {'body': 'on', 'promiseBody': 'none', 'mask': 'block'}",
+      "evidence": [
+        "proto-quiet.png"
+      ],
+      "metric": {
+        "body": "on",
+        "promiseBody": "none",
+        "mask": "block"
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "drag-grabbed-class",
+      "status": "pass",
+      "detail": "during drag: {'grabbed': True, 'x': 410, 'y': 282}",
+      "evidence": [
+        "proto-dragging.png"
+      ],
+      "metric": {
+        "grabbed": true,
+        "x": 410,
+        "y": 282
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "drag-no-mid-restick",
+      "status": "pass",
+      "detail": "before={'x': 350, 'y': 212, 'tick': '贴在 聊天 · 工作群'}, mid={'grabbed': True, 'x': 410, 'y': 282}, after={'x': 410, 'y': 282, 'tick': '在桌面'}",
+      "evidence": [],
+      "metric": {
+        "before": {
+          "x": 350,
+          "y": 212,
+          "tick": "贴在 聊天 · 工作群"
+        },
+        "mid": {
+          "grabbed": true,
+          "x": 410,
+          "y": 282
+        },
+        "after": {
+          "x": 410,
+          "y": 282,
+          "tick": "在桌面"
+        }
+      }
+    }
+  ],
+  "audited_files": {
+    "goo.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/src-tauri/assets/goo.html",
+      "mtime": "2026-12-15 03:11:04",
+      "md5": "76e6bb1953d2",
+      "bytes": 29530
+    },
+    "goo-states.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/design/goo/goo-states.html",
+      "mtime": "2026-12-15 03:11:16",
+      "md5": "f6b6f1d652bf",
+      "bytes": 25491
+    },
+    "panel-card.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/design/panel/panel-card.html",
+      "mtime": "2026-12-15 02:41:37",
+      "md5": "b676765ab5e1",
+      "bytes": 24056
+    },
+    "prototype/index.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/design/prototype/index.html",
+      "mtime": "2026-12-15 03:16:31",
+      "md5": "7cef3e706bed",
+      "bytes": 36275
+    }
+  },
+  "finished_at": "2026-12-15 03:20:00"
+}
