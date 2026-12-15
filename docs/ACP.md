@@ -79,8 +79,67 @@ Windows（没有 `tako` 这个脚本，直接用 Python 带脚本路径；把路
 | `steps` 里新增的第 i 条 | `tool_call`：`toolCallId = "<sessionId>:step-<i>"`、`title = 那行字`、`kind = "other"`、`status = "completed"` |
 | `cards` 里没问过的那条 | `session/request_permission`（服务端→客户端的请求）：`toolCall = {toolCallId:"<sessionId>:card-<i>", title: 卡片文字, kind:"other", status:"pending"}`；`options = [{optionId:"panel", name:"去 Tako 面板里点", kind:"allow_once"}, {optionId:"stop", name:"这件事停下", kind:"reject_once"}]` |
 | `trouble` / `note` / `error`（每条只说一次） | `tool_call`：`toolCallId = "<sessionId>:note"`、`title = 那句话`、`kind = "other"`、`status = "failed"`（`note` 用 `"completed"`） |
+| `hands` 里的一条手动作记录 | 见下一节「手操作的事件」：新动作一条 `tool_call`，落到终态再一条 `tool_call_update` |
 | `answer` | `agent_message_chunk`，一次发完（`content: {"type":"text","text": answer}`） |
 | 终态 | `state == "done"` → `stopReason "end_turn"`；`"stopped"` → `"cancelled"`；`"failed"` → `"refusal"`（失败原因已经作为 note 发过） |
+
+## 手操作的事件（`tool_call` / `tool_call_update`）
+
+「说」这一层是回答和步骤；「手」这一层是 Tako 在哪个窗口上做了什么。`/agent/job` 回来的状态里如果带 `hands` 数组，壳把每条记录翻成 ACP 事件。一条记录：
+
+```json
+{
+  "id": "point-1",
+  "action": "point",
+  "window": "Keynote",
+  "status": "in_progress",
+  "note": "标「提交」",
+  "reason": ""
+}
+```
+
+- `action`：`resolve`（找窗口）、`look`（看窗口）、`point`（在窗口上画圈）、`bring_forward`（把窗口提到最上层）、`wait_front`（等窗口到前台）、`operate`（操作窗口）、`fill`（在窗口里填字）；认不出的动作按 `operate` 处理。
+- `window`：目标窗口的应用名或标题，给人看；没写就叫「那个窗口」。
+- `status`：`pending` → `in_progress` → `completed` / `failed`；不在这四个值里按 `pending` 收。
+- `reason`：失败时的可读原因；`note`：补充细节（比如圈标的是哪段字）。
+
+**状态流转怎么报出去：**
+
+- 新动作第一次出现 → 一条 `tool_call`，`toolCallId = "<sessionId>:hand-<id>"`，标题是「动作：窗口（细节）」，状态跟着记录走。
+- 同一条记录从 `in_progress`（或 `pending`）落到终态 → 一条 `tool_call_update`，同一个 `toolCallId`，`status` 落 `completed` 或 `failed`。
+- 记录第一次出现就已经是终态：`tool_call` 和 `tool_call_update` 成对发，编辑器界面上这一行直接收尾。
+- 失败的 `failed` 帧带 `message`（可读原因），并在 `_meta.failureKind` 给一个固定分类：`not_found`（找不到窗口 / 窗口里没这段字）、`refused`（被底线拒绝，比如密码或支付框）、`timeout`（等回应 / 等前台超时）、`gone`（窗口没了）、`other`（其余）。分类只用来做展示，原因本身原样带给人看。
+
+**一对真实帧样例**（先开工，再收尾）：
+
+```json
+{"jsonrpc": "2.0", "method": "session/update", "params": {
+  "sessionId": "a1b2c3d4",
+  "update": {"sessionUpdate": "tool_call", "toolCallId": "a1b2c3d4:hand-point-1",
+             "title": "在窗口上画圈：Keynote（标「提交」）", "kind": "other", "status": "in_progress"}
+}}
+```
+
+```json
+{"jsonrpc": "2.0", "method": "session/update", "params": {
+  "sessionId": "a1b2c3d4",
+  "update": {"sessionUpdate": "tool_call_update", "toolCallId": "a1b2c3d4:hand-point-1",
+             "status": "completed"}
+}}
+```
+
+失败的收尾帧：
+
+```json
+{"jsonrpc": "2.0", "method": "session/update", "params": {
+  "sessionId": "a1b2c3d4",
+  "update": {"sessionUpdate": "tool_call_update", "toolCallId": "a1b2c3d4:hand-point-1",
+             "status": "failed", "message": "这段字不在这个窗口里，没有标",
+             "_meta": {"failureKind": "not_found"}}
+}}
+```
+
+**边界：这些事件只报告手在做什么。** 能不能做、批不批准，仍然只在 Tako 面板里由主人点；ACP 这条通道不裁决任何动作，也不调审批接口。`hands` 记录形状不对（不是数组、条目不是对象）时跳过，不让一轮挂死。
 
 ## cwd、文件和 mcpServers
 
@@ -152,8 +211,8 @@ printf '{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/tmp"}}\
 
 ## 还没做（边界）
 
-这份文档只写第一步（薄壳）已经有的能力：
+这份文档写第一步（薄壳）和第二步（手操作进度）已经有的能力：
 
-- 更细的手操作进度接进 `session/update`，是后面第二步的事。
+- 手操作进度（找窗口、画圈、提层、等前台，以及失败原因）已经按上一节的 `tool_call` / `tool_call_update` 序列报给编辑器；`hands` 记录由 Tako 大脑那侧在干活时填进 `/agent/job` 状态。
 - 把内部办公智能体写死的 ACP 适配器泛化成可配置任意 ACP agent，是第三步的事；目前都还没做。
 - 现阶段 `mcpCapabilities` 全关，图片、音频递不进 Tako，只能递文件路径。
