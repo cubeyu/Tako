@@ -11,6 +11,7 @@ on:
     paths:
       - "shell/**"
       - "windows/**"
+      - "Sources/brain/**"
       - ".github/workflows/shell.yml"
 
 permissions:
