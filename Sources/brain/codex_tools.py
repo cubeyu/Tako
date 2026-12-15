@@ -54,7 +54,7 @@ def inside(path, roots):
 def profile(roots):
     """The sandbox: everything as usual, except that writing goes only to these places (and the devices a shell writes to)."""
     quoted = " ".join(f'(subpath "{root}")' for root in roots)
-    return "(version 1)\n(allow default)\n"
+    return ("(version 1)\n(allow default)\n"
             f'(deny file-write* (require-not (require-any {quoted} (literal "/dev/null") (literal "/dev/zero") (regex #"^/dev/tty") (subpath "/dev/fd"))))\n')
 
 
