@@ -19,11 +19,17 @@
 //! - Only if `PostMessage` fails (returns 0, or the window does nothing) fall
 //!   back to `SendInput`; before that fallback the answer must carry the
 //!   "needs real pointer/keyboard" marker back to the panel (`needsFront`, the
-//!   key `hands.py`'s `_unless_needs_front` reads). See `needs_front(..)`.
+//!   key `hands.py`'s `_unless_needs_front` reads). See `needs_front(..)`, kept
+//!   here reserved for that future step/fill fallback — it is not called yet.
 //! - Where the two paths work: classic Win32 controls (Notepad, Explorer, most
 //!   WinForms/WPF) take background `PostMessage`; WeChat, Electron, Chromium
 //!   self-drawn surfaces and games do not — there PostMessage is a no-op and
 //!   only a screenshot plus real input can act.
+//! - `point` already draws the ring: a small click-through layered overlay
+//!   window around the found element, raised without activation and destroyed
+//!   after 900 ms. It marks the spot on screen; it does not click or type.
+//!   `fill`/`step` and the other real click/keyboard input paths are still not
+//!   ported.
 
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
@@ -32,10 +38,18 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-use windows::core::{BSTR, PWSTR, VARIANT};
-use windows::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM, RECT};
+use windows::core::{BSTR, PCWSTR, PWSTR, VARIANT};
+use windows::Win32::Foundation::{
+    BOOL, CloseHandle, COLORREF, HWND, HINSTANCE, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
+};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
+use windows::Win32::Graphics::Gdi::{
+    AC_SRC_ALPHA, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC,
+    CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, HBRUSH,
+    ReleaseDC, SelectObject,
+};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     QueryFullProcessImageNameW,
@@ -50,9 +64,12 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOP,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_RESTORE, WS_EX_TOOLWINDOW,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, EnumWindows, GetForegroundWindow, GetWindowLongPtrW,
+    GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, HCURSOR, HICON, HMENU,
+    IsIconic, IsWindowVisible, RegisterClassW, SetWindowPos, ShowWindow, SWP_NOMOVE, SWP_NOSIZE,
+    SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_RESTORE, SW_SHOWNOACTIVATE, ULW_ALPHA, UpdateLayeredWindow,
+    WNDCLASS_STYLES, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP,
+    WNDCLASSW, GWL_EXSTYLE, HWND_TOP,
 };
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
@@ -647,12 +664,181 @@ fn cmd_look(command: &Value) -> Value {
     })
 }
 
+// ---------------------------------------------------------------------------
+// Overlay ring: the mark a `point` asks for, drawn without taking the foreground
+// ---------------------------------------------------------------------------
+
+const MARKER_CLASS: &str = "TakoMarkerRing";
+
+unsafe extern "system" fn marker_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    DefWindowProcW(hwnd, msg, w, l)
+}
+
+/// Signed distance to a rounded rectangle (center-based), used to lay the outline.
+fn rounded_rect_sdf(px: f32, py: f32, rect: &RECT, radius: f32) -> f32 {
+    let hw = (rect.right - rect.left) as f32 / 2.0;
+    let hh = (rect.bottom - rect.top) as f32 / 2.0;
+    let cx = (rect.left + rect.right) as f32 / 2.0;
+    let cy = (rect.top + rect.bottom) as f32 / 2.0;
+    let qx = (px - cx).abs() - (hw - radius);
+    let qy = (py - cy).abs() - (hh - radius);
+    let outside = (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt();
+    let inside = qx.max(qy).min(0.0);
+    outside + inside - radius
+}
+
+/// Draw the ink ring over `screen` (physical pixels) and destroy it after
+/// 900 ms. Returns false if the overlay or its bitmap could not be made; every
+/// window that did get created is destroyed on the failure path too.
+///
+/// The window is `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE |
+/// WS_EX_TOOLWINDOW` over a `WS_POPUP`, sized just to the element plus a small
+/// pad. No `SetForegroundWindow`, no focus, no real pointer move.
+fn show_marker(screen: RECT) -> bool {
+    const PAD: i32 = 6;
+    const STROKE: f32 = 2.5;
+    const INK: (u8, u8, u8) = (0x0E, 0x0E, 0x0F);
+
+    let x = screen.left - PAD;
+    let y = screen.top - PAD;
+    let w = (screen.right - screen.left) + PAD * 2;
+    let h = (screen.bottom - screen.top) + PAD * 2;
+    if w <= 4 || h <= 4 {
+        return false;
+    }
+
+    unsafe {
+        let class: Vec<u16> = MARKER_CLASS.encode_utf16().chain([0u16]).collect();
+        let hinstance = GetModuleHandleW(None).unwrap_or_default();
+        let wc = WNDCLASSW {
+            style: WNDCLASS_STYLES(0),
+            lpfnWndProc: Some(marker_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: HINSTANCE(hinstance.0),
+            hIcon: HICON::default(),
+            hCursor: HCURSOR::default(),
+            hbrBackground: HBRUSH::default(),
+            lpszMenuName: PCWSTR::null(),
+            lpszClassName: PCWSTR(class.as_ptr()),
+        };
+        // Registering twice returns 0 with CLASS_ALREADY_EXISTS; that is fine.
+        let _ = RegisterClassW(&wc);
+
+        let ex = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
+        let hwnd = match CreateWindowExW(
+            ex,
+            PCWSTR(class.as_ptr()),
+            PCWSTR::null(),
+            WS_POPUP,
+            x,
+            y,
+            w,
+            h,
+            HWND::default(),
+            HMENU::default(),
+            HINSTANCE(hinstance.0),
+            None,
+        ) {
+            Ok(hwnd) => hwnd,
+            Err(_) => return false,
+        };
+
+        let mut bmi = BITMAPINFO::default();
+        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h; // top-down DIB
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB.0;
+
+        let screen_dc = GetDC(HWND::default());
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let dib = match CreateDIBSection(screen_dc, &bmi, DIB_RGB_COLORS, &mut bits, None, 0) {
+            Ok(dib) => dib,
+            Err(_) => {
+                let _ = ReleaseDC(HWND::default(), screen_dc);
+                let _ = DestroyWindow(hwnd);
+                return false;
+            }
+        };
+        let mem_dc = CreateCompatibleDC(screen_dc);
+        if mem_dc.0.is_null() {
+            let _ = DeleteObject(dib);
+            let _ = ReleaseDC(HWND::default(), screen_dc);
+            let _ = DestroyWindow(hwnd);
+            return false;
+        }
+        let old = SelectObject(mem_dc, dib);
+
+        // Paint the rounded-rect outline into the DIB, one pixel at a time:
+        // alpha from the SDF band with a half-pixel smoothstep, premultiplied.
+        let inner = RECT {
+            left: PAD,
+            top: PAD,
+            right: PAD + (screen.right - screen.left),
+            bottom: PAD + (screen.bottom - screen.top),
+        };
+        let radius = ((w.min(h)) as f32 * 0.18).clamp(6.0, 14.0);
+        let bits = bits as *mut u32;
+        for py in 0..h {
+            for px in 0..w {
+                let d = rounded_rect_sdf(px as f32 + 0.5, py as f32 + 0.5, &inner, radius);
+                let band = STROKE / 2.0 - d.abs();
+                let alpha = (band + 0.5).clamp(0.0, 1.0);
+                let a = (alpha * 255.0).round() as u32;
+                let r = INK.0 as u32 * a / 255;
+                let g = INK.1 as u32 * a / 255;
+                let b = INK.2 as u32 * a / 255;
+                let pixel = b | (g << 8) | (r << 16) | (a << 24);
+                *bits.add((py as usize) * (w as usize) + px as usize) = pixel;
+            }
+        }
+
+        let size = SIZE { cx: w, cy: h };
+        let origin = POINT { x: 0, y: 0 };
+        let blend = BLENDFUNCTION {
+            BlendOp: 0,
+            BlendFlags: 0,
+            SourceConstantAlpha: 255,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        let updated = UpdateLayeredWindow(
+            hwnd,
+            screen_dc,
+            Some(&POINT { x, y }),
+            Some(&size),
+            mem_dc,
+            Some(&origin),
+            COLORREF(0),
+            Some(&blend),
+            ULW_ALPHA,
+        );
+
+        let _ = SelectObject(mem_dc, old);
+        let _ = DeleteObject(dib);
+        let _ = DeleteDC(mem_dc);
+        let _ = ReleaseDC(HWND::default(), screen_dc);
+
+        if updated.is_err() {
+            let _ = DestroyWindow(hwnd);
+            return false;
+        }
+
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        std::thread::sleep(Duration::from_millis(900));
+        let _ = DestroyWindow(hwnd);
+        true
+    }
+}
+
 fn cmd_point(command: &Value) -> Value {
     let win = match resolve(command) {
         Ok(win) => win,
         Err(error) => return error,
     };
     let want = normalize(command.get("text").and_then(|v| v.as_str()).unwrap_or(""));
+
     if want.is_empty() {
         return json!({ "ok": false, "error": "没有要找的文字" });
     }
@@ -708,7 +894,18 @@ fn cmd_point(command: &Value) -> Value {
     let seen = unsafe { GetForegroundWindow() }.0 == win.hwnd.0
         && unsafe { IsWindowVisible(win.hwnd) }.0 != 0;
 
-    json!({ "ok": true, "seen": seen, "at": [x, y, w, h] })
+    // Draw the ink ring on screen. The overlay is click-through and never takes
+    // the foreground; if it cannot be made we say so instead of claiming marked.
+    let screen = RECT {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+    };
+    if !show_marker(screen) {
+        return json!({ "ok": false, "error": "找到了位置，但画不出来" });
+    }
+    json!({ "ok": true, "seen": seen, "at": [x, y, w, h], "marked": true })
 }
 
 fn cmd_bring_forward(command: &Value) -> Value {
