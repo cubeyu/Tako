@@ -11,6 +11,16 @@ import os
 import sys
 
 os.environ.setdefault("TAKO_NO_HANDS", "1")
+
+# `Tako.exe acp` / `Tako.exe mcp` / `Tako.exe ask ...`: the same words the `tako` command
+# answers on the Mac. The packaged build has no separate `tako` script, so a client that wants
+# to hang Tako on (an editor speaking ACP, an assistant speaking MCP) points at this exe with
+# the subcommand as its first argument. Anything else is the brain starting up as usual.
+CLI_COMMANDS = ("ask", "job", "stop", "windows", "history", "memory", "mcp", "acp")
+if len(sys.argv) > 1 and sys.argv[1] in CLI_COMMANDS:
+    from tako_cli import main as cli_main  # noqa: E402  — the CLI owns stdio end to end from here
+
+    sys.exit(cli_main())
 # `--no-browser` is this entry's own cue: the Windows shell passes it to say "don't open a
 # browser", but the brain's argparse (`tako_server.py`) does not know that flag. Strip it off
 # before the brain parses argv — otherwise argparse exits 2 with "unrecognized arguments:
