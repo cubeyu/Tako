@@ -414,7 +414,7 @@ $('grip').addEventListener('pointerdown', (e) => {
 // ---- rendering what Tako says ----
 const md = window.markdownit({ html: false, linkify: true, breaks: true });
 // CommonMark won't close ** right after Chinese punctuation (**结论：**这样). Chinese text needs it to.
-const cjk = /[⺀-鿿豈-﫿＀-￯　-〿‘-”…]/;
+const cjk = /[⺀-鿿豈-﫿＀-￯　-〿‘-”…]/;
 const scanDelims = md.inline.State.prototype.scanDelims;
 md.inline.State.prototype.scanDelims = function (start, canSplit) {
   const found = scanDelims.call(this, start, canSplit);
@@ -427,7 +427,7 @@ md.inline.State.prototype.scanDelims = function (start, canSplit) {
 };
 // markdown-it refuses paths it can't parse as URLs only for dangerous schemes; local paths stay as they are.
 const isImage = (path) => /\.(png|jpe?g|gif|webp|heic|heif|avif|bmp|tiff?)$/i.test(path);
-const isLocal = (href) => /^(\/|~\/|file:\/\/)/.test(href);
+const isLocal = (href) => /^\/(|~\/|file:\/\/)/.test(href);
 const localPath = (href) => decodeURI(href.replace(/^file:\/\//, ''));
 const fileUrl = (path) => `/file?path=${encodeURIComponent(path)}&t=${encodeURIComponent(token)}`;
 const toast = (button, text) => { const was = button.textContent; button.textContent = text; setTimeout(() => { button.textContent = was; }, 1400); };
@@ -689,7 +689,7 @@ function bubble(event) {
     const [said, ...files] = event.text.split(/\n(?=\[[^\]]+\]\(<)/);
     row.textContent = said;
     files.forEach((f) => {
-      const n = f.match(/^\[([^\]]+)\]\(<(.+)>\)/);
+      const n = f.match(/^\[([^\]]+)\]\(<(.+)>)/);
       if (!n) return;
       if (!isImage(n[2])) { row.append(`${said ? '\n' : ''}📎 ${n[1]}`); return; }
       const img = document.createElement('img');
@@ -1182,7 +1182,7 @@ function showLoginChoices(box) {
   box.append(noticeLine('title', setup.choosing ? '模型设置' : SETUP_WORDS.login[0]));
   if (setup.choosing) box.append(noticeLine('body', setup.current ? `现在用的是 ${setup.current}。选一个换上，不选就照旧。` : '选一个接上。'));
   // Every way in is one tap from here: what this Mac is already logged in to comes first.
-  const rows = [...offices.map((o) => ({ id: o.id, name: useName(o.name), line: '这台 Mac 上已经装了，用你在它那里的登录和积分', go: () => useOffice(o.id) })),
+  const rows = [...offices.map((o) => ({ id: o.id, name: useName(o.name), line: '这台电脑上已经装了，用你在它那里的登录和积分', go: () => useOffice(o.id) })),
     { id: 'chatgpt', name: '用 ChatGPT 登录', line: 'ChatGPT 会员，在浏览器里确认', go: () => api('/setup/next', {}).then(setSetup) },
     { id: 'key', name: '用自己的密钥', line: 'DeepSeek、通义千问、Kimi、智谱等，粘贴就行', go: () => { keyForm = true; showNotice(); } }];
   for (const r of rows) {
