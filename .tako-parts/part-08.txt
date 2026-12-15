@@ -1,0 +1,167 @@
+          }
+        ],
+        "throbResidual": false,
+        "bleedPresent": true,
+        "bleedHasTranslate": false,
+        "reduceRule": true,
+        "distinct_dims": [
+          [
+            "38px",
+            "18px"
+          ],
+          [
+            "52px",
+            "30px"
+          ],
+          [
+            "46px",
+            "22px"
+          ]
+        ]
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "result-after-thinking",
+      "status": "pass",
+      "detail": "result bar visible: True (+1.35s after thinking); text: 已记下：把这几条待办整理成清单，文件名一并带上。",
+      "evidence": [
+        "proto-result-happy.png"
+      ],
+      "metric": {
+        "dt_s": 1.35
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "reject-oops",
+      "status": "pass",
+      "detail": "oops line visible: True",
+      "evidence": [
+        "proto-oops.png"
+      ],
+      "metric": null
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "oops-mouth-not-accent",
+      "status": "pass",
+      "detail": "oops 皱眉笔触代码段含 accent/ACCENT: False；面板错误文字色=rgb(181, 58, 44)（错误文案允许 accent）",
+      "evidence": [
+        "proto-oops.png"
+      ],
+      "metric": {
+        "oops_mouth_segment": "f === \"oops\") {\n      // 皱眉：脸只有墨与白，红色记号只留在面板那行字上\n      ctx.beginPath();\n      ctx.moveTo(ox - r * 0.10, oy + r * 0.36);\n      ctx.quadraticCurveTo(ox, oy + r * 0.26, ox + r * 0.10, oy + r * 0.36);\n   ",
+        "oops_line_color": "rgb(181, 58, 44)"
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "panel-close-grip",
+      "status": "pass",
+      "detail": "panel hidden after grip click: True",
+      "evidence": [],
+      "metric": {
+        "closed": true
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "dark-skin-no-leak",
+      "status": "pass",
+      "detail": "computed backgrounds: {'html': 'rgb(19, 19, 21)', 'body': 'rgb(19, 19, 21)', 'stage': 'rgb(19, 19, 21)', 'panel': 'rgb(28, 28, 30)', 'rail': 'rgb(28, 28, 30)'}; light leaks: []",
+      "evidence": [
+        "proto-dark.png"
+      ],
+      "metric": {
+        "bg": {
+          "html": "rgb(19, 19, 21)",
+          "body": "rgb(19, 19, 21)",
+          "stage": "rgb(19, 19, 21)",
+          "panel": "rgb(28, 28, 30)",
+          "rail": "rgb(28, 28, 30)"
+        },
+        "leaks": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "quiet-mode-mask",
+      "status": "pass",
+      "detail": "quiet state: {'body': 'on', 'promiseBody': 'none', 'mask': 'block'}",
+      "evidence": [
+        "proto-quiet.png"
+      ],
+      "metric": {
+        "body": "on",
+        "promiseBody": "none",
+        "mask": "block"
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "drag-grabbed-class",
+      "status": "pass",
+      "detail": "during drag: {'grabbed': True, 'x': 410, 'y': 282}",
+      "evidence": [
+        "proto-dragging.png"
+      ],
+      "metric": {
+        "grabbed": true,
+        "x": 410,
+        "y": 282
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "drag-no-mid-restick",
+      "status": "pass",
+      "detail": "before={'x': 350, 'y': 212, 'tick': '贴在 聊天 · 工作群'}, mid={'grabbed': True, 'x': 410, 'y': 282}, after={'x': 410, 'y': 282, 'tick': '在桌面'}",
+      "evidence": [],
+      "metric": {
+        "before": {
+          "x": 350,
+          "y": 212,
+          "tick": "贴在 聊天 · 工作群"
+        },
+        "mid": {
+          "grabbed": true,
+          "x": 410,
+          "y": 282
+        },
+        "after": {
+          "x": 410,
+          "y": 282,
+          "tick": "在桌面"
+        }
+      }
+    }
+  ],
+  "audited_files": {
+    "goo.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/src-tauri/assets/goo.html",
+      "mtime": "2026-12-15 03:11:04",
+      "md5": "76e6bb1953d2",
+      "bytes": 29530
+    },
+    "goo-states.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/design/goo/goo-states.html",
+      "mtime": "2026-12-15 03:11:16",
+      "md5": "f6b6f1d652bf",
+      "bytes": 25491
+    },
+    "panel-card.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/design/panel/panel-card.html",
+      "mtime": "2026-12-15 02:41:37",
+      "md5": "b676765ab5e1",
+      "bytes": 24056
+    },
+    "prototype/index.html": {
+      "path": "/home/user/Doubao/chats/38460469826492418/Tako/shell/design/prototype/index.html",
+      "mtime": "2026-12-15 03:16:31",
+      "md5": "7cef3e706bed",
+      "bytes": 36275
+    }
+  },
+  "finished_at": "2026-12-15 03:20:00"
+}
