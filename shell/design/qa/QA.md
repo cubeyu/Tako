@@ -147,6 +147,7 @@
 
 ## 五、证据与复跑
 
-- 截图目录：`/home/user/Doubao/chats/38460469826492418/Tako/shell/design/qa/shots/`
-- 机器报告：`/home/user/Doubao/chats/38460469826492418/Tako/shell/design/qa/qa-results.json`
-- 复跑：`python3 /home/user/Doubao/chats/38460469826492418/Tako/shell/design/qa/run-qa.py`（`--goo-only` 只跑产品章鱼页）。脚本会清空 `shots/` 后重新生成全部证据；不写被测文件、不联网、不执行 git 变更。
+- 截图目录：`shell/design/qa/shots/`；机器报告：`shell/design/qa/qa-results.json`。
+- 复跑：`python3 shell/design/qa/run-qa.py`（`--goo-only` 只跑产品章鱼页）。脚本会清空 `shots/` 后重新生成全部证据；不写被测文件、不联网、不执行 git 变更。
+- 截图不随仓库分发：`shots/` 下的 PNG 是可复现产物，不入库；在任何一台装有浏览器（Chromium 系）的机器上跑上面的 `run-qa.py`，即可就地重生成到 `shell/design/qa/shots/`。
+- 本次核对共 51 张：覆盖 14 个章鱼状态（idle / glance / nibble / grabbed / landing / thinking / speaking / working / happy / oops / sleeping / dizzy / puddle / guilty）、DPR2/3 背板、reduced-motion 定格，以及 mousedown / dblclick / landed(true|false) / grabbed 等交互；面板浅色/深色双皮各 8 个状态；桌面原型各场景与两档尺寸。
