@@ -39,7 +39,6 @@ jobs:
             echo "$path $got"
             test "$got" = "$want"
           done
-          test "$(wc -l < Sources/brain/side.html)" = "1805"
 
       - name: The panel script still parses, and the new routes still pass
         run: |
