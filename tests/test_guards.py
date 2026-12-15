@@ -3257,10 +3257,17 @@ print(run([0, 0.3, 2.0, 2.3, 4.0, 4.3])) // open, close, open: slowly enough, ne
             self.assertIn(rule, poked)
         self.assertNotIn("Timer", poked)
         self.assertIn("host.teaching.poked()", native("Goo"))
-        # Everything that says how to open it says double click.
-        for text in ((ROOT / "README.md").read_text(), (ROOT / "docs/ARCHITECTURE.md").read_text()):
+        # Everything that says how to open it says double click. Two languages, two files: this fork's
+        # README.md is the English one and README.zh-CN.md the Chinese, so the Chinese sentence is looked
+        # for in the Chinese file and the English one in the English file. Windows really does open the
+        # panel on a double click — `shell/src-tauri/assets/goo.html` listens for `dblclick` and only
+        # `dblclick`, and its comment says a single press must not open it — so both files have to say so.
+        english = (ROOT / "README.md").read_text()
+        chinese = (ROOT / "README.zh-CN.md").read_text()
+        for text in (english, chinese, (ROOT / "docs/ARCHITECTURE.md").read_text()):
             self.assertNotIn("点一下小章鱼", text)
-        self.assertIn("双击小章鱼", (ROOT / "README.md").read_text())
+        self.assertIn("双击小章鱼", chinese)
+        self.assertIn("double-click the octopus", english)
 
 
     def test_a_tap_is_timed_on_the_real_clock(self):
