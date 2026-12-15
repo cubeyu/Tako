@@ -130,7 +130,7 @@ Windows 上：一头六臂两眼，会呼吸、会眨眼。上面这些是目标
 
 ### 一、解压就能开（不用装 Python）
 
-到 [Releases](https://github.com/cubeyu/Tako/releases/tag/tako-win-preview) 下 `Tako-win-x64.zip`，解压，双击里面的 `tako-shell.exe`。整个文件夹可以放到任何地方，`brain\` 要跟着一起走。
+到 [Releases](https://github.com/cubeyu/Tako-Win/releases/tag/tako-win-preview) 下 `Tako-win-x64.zip`，解压，双击里面的 `tako-shell.exe`。整个文件夹可以放到任何地方，`brain\` 要跟着一起走。
 
 第一次打开会有两样东西：面板窗，和小章鱼。关掉面板窗只是收起来，托盘图标左键再打开；真要退出，托盘右键 →「退出」，大脑跟着关。
 
@@ -139,7 +139,7 @@ Windows 上：一头六臂两眼，会呼吸、会眨眼。上面这些是目标
 先跑浏览器版看看大脑通不通：
 
 ```powershell
-git clone https://github.com/cubeyu/Tako.git
+git clone https://github.com/cubeyu/Tako-Win.git
 cd Tako
 .\windows\tako.ps1
 ```
