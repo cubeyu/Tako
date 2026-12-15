@@ -1,7 +1,7 @@
 //! Tako on Windows, in a window of its own.
 //!
 //! The brain is the same Python the Mac app runs: this shell starts
-//! `brain\\Tako.exe` beside itself, waits for the line that says where the panel
+//! `brain\Tako.exe` beside itself, waits for the line that says where the panel
 //! listens, and points its window at it. The panel hides instead of quitting;
 //! only the tray "退出" stops the brain and ends the process.
 
@@ -84,10 +84,11 @@ fn show_panel(app: &AppHandle) {
 }
 
 /// Mark a window `WS_EX_NOACTIVATE`: clicking it does not activate it or yank
-/// focus away from whatever the person is using. The webview still hands focus
-/// to the page when tapped, so the panel's input should keep typing; if a real
-/// run shows the panel field can't take keystrokes, drop this style from the
-/// panel and keep it only on the goo.
+/// focus away from whatever the person is using. Only the goo gets this: it is
+/// a thing you poke at and never type into. The panel must not have it — a
+/// window cannot both stay unactivated and hold the keyboard, so with this
+/// style on the panel the input box takes no keystrokes at all. The panel is
+/// where the person types; it activates like any other window.
 #[cfg(target_os = "windows")]
 fn no_activate(window: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND as Hwnd58;
@@ -149,12 +150,10 @@ fn main() {
             let handle = app.handle().clone();
             goo::start(handle.clone());
 
-            // Neither the panel nor the goo grabs focus when tapped.
+            // The goo does not grab focus when tapped; the panel does, because
+            // its input box has to take the keyboard.
             #[cfg(target_os = "windows")]
             {
-                if let Some(panel) = app.get_webview_window("panel") {
-                    no_activate(&panel);
-                }
                 if let Some(goo) = app.get_webview_window("goo") {
                     no_activate(&goo);
                 }

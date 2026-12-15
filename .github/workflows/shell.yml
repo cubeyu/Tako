@@ -101,7 +101,10 @@ jobs:
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null | Out-Null
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --repo $env:GITHUB_REPOSITORY --prerelease --title "Tako-win 预览" `
-              --notes "Windows 上一个窗口版的 Tako：同一个大脑，壳是 Rust。解压 Tako-win-x64.zip，双击 Tako-win\tako-shell.exe。还没有手，也没有小章鱼。"
+              --notes-file docs/RELEASE-WINDOWS.md
           }
+          # The notes live in the repo, so every build ships the current version of them.
+          gh release edit $tag --repo $env:GITHUB_REPOSITORY --title "Tako-win 预览" `
+            --notes-file docs/RELEASE-WINDOWS.md
           gh release upload $tag "dist\Tako-win-x64.zip" --repo $env:GITHUB_REPOSITORY --clobber
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[] | "\(.name) \(.size)"'
