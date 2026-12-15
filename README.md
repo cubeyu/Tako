@@ -130,7 +130,7 @@ On Windows: one shape with six arms and two eyes, breathing and blinking. The ex
 
 ### 1. Unzip and run (no Python needed)
 
-Get `Tako-win-x64.zip` from [Releases](https://github.com/cubeyu/Tako/releases/tag/tako-win-preview), unzip it, double-click `tako-shell.exe` inside. The folder can live anywhere; `brain\` must travel with it.
+Get `Tako-win-x64.zip` from [Releases](https://github.com/cubeyu/Tako-Win/releases/tag/tako-win-preview), unzip it, double-click `tako-shell.exe` inside. The folder can live anywhere; `brain\` must travel with it.
 
 First launch gives you two things: the panel window, and the octopus. Closing the panel only hides it — left-click the tray icon to get it back. To really quit, right-click the tray icon and choose Quit; the brain goes with it.
 
@@ -139,7 +139,7 @@ First launch gives you two things: the panel window, and the octopus. Closing th
 Run the browser version first, to see whether the brain comes up:
 
 ```powershell
-git clone https://github.com/cubeyu/Tako.git
+git clone https://github.com/cubeyu/Tako-Win.git
 cd Tako
 .\windows\tako.ps1
 ```
