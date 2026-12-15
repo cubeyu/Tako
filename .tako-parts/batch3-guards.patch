@@ -20,3 +20,6 @@ index e68aa5f..11e2793 100644
 -        self.assertIn("双击小章鱼", (ROOT / "README.md").read_text())
 +        self.assertIn("双击小章鱼", chinese)
 +        self.assertIn("double-click the octopus", english)
+ 
+ 
+     def test_a_tap_is_timed_on_the_real_clock(self):
