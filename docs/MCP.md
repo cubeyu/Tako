@@ -75,7 +75,7 @@ Windows 上同样把 `command`/`args` 换成 `python` + `Sources\brain\tako_cli.
 - 命令：`python`（Windows 也可以是 `py`）
 - 参数：`["/绝对路径/Tako/Sources/brain/tako_cli.py", "mcp"]`
 
-## 挂上来的五个工具
+## 挂上来的六个工具
 
 | 工具 | 对应命令 | 参数 | 落到的端点 |
 | --- | --- | --- | --- |
@@ -84,6 +84,9 @@ Windows 上同样把 `command`/`args` 换成 `python` + `Sources\brain\tako_cli.
 | `tako_stop` | `tako stop` | `id`（必填） | `POST /agent/stop` |
 | `tako_windows` | `tako windows` | 无 | `GET /agent/windows` |
 | `tako_history` | `tako history` | `days?`、`find?` | `GET /agent/history` |
+| `tako_context` | ——（新增，没有对应的 CLI） | `scope?`（`all`/`prefs`/`recent`/`tasks`）、`query?`、`limit?` | `GET /agent/history` + 本机中心记忆 |
+
+前五个是"指挥 Tako 去干活"，`tako_context` 是唯一的反方向：**把主人的上下文递给外面的 agent**（记忆与偏好、近期活动、开放任务）。它是按需查询（pull），不是自动注入；默认不给任何客户端开权限，细节与可复制的提示词见 `docs/AGENT-MEMORY.md`。
 
 `files` 会像 CLI 一样转成绝对路径；`window` 不给就是 Tako 现在粘着的窗口。工具返回的内容是一段 JSON 文本（`content: [{type: "text", text: "..."}]`）；Tako 那边没做成时带 `isError: true`。
 
@@ -96,7 +99,7 @@ printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' \
   | python3 -B Sources/brain/tako_cli.py mcp
 ```
 
-应该回一帧 `tools/list`，里面是上面五个工具。再试一次调用：
+应该回一帧 `tools/list`，里面是上面六个工具。再试一次调用：
 
 ```sh
 printf '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"tako_windows","arguments":{}}}\n' \
