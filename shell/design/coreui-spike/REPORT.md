@@ -134,8 +134,8 @@
 | 路径 | 说明 |
 |------|------|
 | `C:\Users\cubeyu\DoubaoWork\tako-win\core-ui\` | ghboke/core-ui 检出（VERSION 1.9.0.345）+ `build-static\core-ui.lib` |
-| `C:\Users\cubeyu\DoubaoWork\probe\probe.cpp` | 探针（`--out` / `--seconds` / `--ime-auto` / `--no-ime` / `--no-empty` / `--dpi144`） |
-| `C:\Users\cubeyu\DoubaoWork\probe\CMakeLists.txt` | 下游静态链接的最小工程（含 `/utf-8`、`imm32`、`CORE_UI_BUILD_DIR` 依赖库） |
+| `C:\Users\cubeyu\DoubaoWork\tako-win\probe\probe.cpp` | 探针（`--out` / `--seconds` / `--ime-auto` / `--no-ime` / `--no-empty` / `--dpi144`） |
+| `C:\Users\cubeyu\DoubaoWork\tako-win\probe\CMakeLists.txt` | 下游静态链接的最小工程（含 `/utf-8`、`imm32`、`CORE_UI_BUILD_DIR` 依赖库） |
 | `...\probe\build\coreui-probe.exe` | 2,791,424 B，静态 CRT |
 | `...\probe\build\run1..3.json` | 三次空窗冷启动/内存原始读数 |
 | `...\probe\edge-zoom.png` | 150% 下实心卡片圆角/描边 3× 放大（现象记录，不是透明边缘结论） |
