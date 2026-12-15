@@ -8,8 +8,13 @@
 传输：stdio，一行一帧 JSON-RPC 2.0，UTF-8，不带 `Content-Length` 头。stdout 只出协议帧，
 所有日志、提示、错误说明走 stderr。只许标准库，python3.8 起。
 
+"说"这一层（answer、steps、卡片）和"手"这一层（找窗口、画圈、提层、等前台）都翻成
+`session/update` 里的 `tool_call`：一个动作先一条 `tool_call`（pending / in_progress），
+做完或做砸再一条 `tool_call_update` 把状态落到 completed / failed；failed 带上可读原因。
+
 审批权只有一处：客户端对 `session/request_permission` 的答复不能批准任何动作，
-令牌开不了审批接口，Tako 的审批卡只有主人在面板里点才算。这个壳里不会出现审批接口的调用。
+令牌开不了审批接口，Tako 的审批卡只有主人在面板里点才算。这个壳里不会出现审批接口的调用，
+ACP 这条通道只报告手在做什么，不裁决任何动作能不能做。
 """
 from __future__ import annotations
 
@@ -37,6 +42,32 @@ WRITE_LOCK = threading.Lock()
 # 壳不绕过 Tako 自己的队列另开并行。
 LANE = threading.Lock()
 
+# 手动作词汇表：action →（面板上的动作名，ACP kind）。和 hands.py / hands.rs 的原生命令对齐：
+# resolve 找窗口、look 看窗口、point 画圈、bringForward 提层、isBack/等前台、step 操作、fill 填字。
+HAND_ACTIONS = {
+    "resolve": ("找窗口", "other"),
+    "look": ("看窗口", "other"),
+    "point": ("在窗口上画圈", "other"),
+    "bring_forward": ("把窗口提到最上层", "other"),
+    "wait_front": ("等窗口到前台", "wait"),
+    "operate": ("操作窗口", "other"),
+    "fill": ("在窗口里填字", "other"),
+}
+HAND_STATUSES = ("pending", "in_progress", "completed", "failed")
+
+# 失败原因分类：只给编辑器一个固定的 kind 做展示，原因本身原样带给人看。
+def _hand_failure_kind(reason: str) -> str:
+    text = str(reason or "")
+    if any(word in text for word in ("没有回应", "超时", "没等到", "等不到", "timeout", "noAnswer")):
+        return "timeout"
+    if any(word in text for word in ("没找到", "找不到", "认不出", "没认出来", "不在这个窗口", "这段字不在")):
+        return "not_found"
+    if any(word in text for word in ("拒绝", "底线", "密码", "支付", "不填", "不让")):
+        return "refused"
+    if any(word in text for word in ("窗口没了", "窗口已关", "gone", "没了")):
+        return "gone"
+    return "other"
+
 
 def _version() -> str:
     try:
@@ -55,6 +86,7 @@ class _Session:
         self.phase = "idle"  # idle / queued / running / done
         self.job_id = None
         self.history: list = []  # 之前这几轮发出的 update，session/load 时按序重放
+        self.hand_seen: dict = {}  # hand 动作 id → 上次报出去的状态，用来算状态流转
         self.worker = None
 
 
@@ -110,6 +142,50 @@ def _tool_call(session: _Session, call_id: str, title: str, status: str) -> None
               "kind": "other", "status": status}
     _update(session.sid, update)
     session.history.append(update)
+
+
+def _hand_call(session: _Session, record: dict, index: int) -> None:
+    """把一条手动作记录翻成 ACP 事件：新动作一条 tool_call；落到终态再一条 tool_call_update。
+
+    record: {"id"?, "action", "window"?, "status"?, "reason"?, "note"?}
+    状态不在四个固定值里按 pending 收；failed 没写原因给一句兜底话。
+    """
+    action = str(record.get("action") or "operate")
+    window = str(record.get("window") or "").strip() or "那个窗口"
+    note = str(record.get("note") or "").strip()
+    status = str(record.get("status") or "pending")
+    if status not in HAND_STATUSES:
+        status = "pending"
+    reason = str(record.get("reason") or "").strip()
+    if status == "failed" and not reason:
+        reason = "这一步没做成"
+
+    record_id = str(record.get("id") or "").strip() or str(index)
+    call_id = f"{session.sid}:hand-{record_id}"
+    label, kind = HAND_ACTIONS.get(action, ("动手", "other"))
+    title = f"{label}：{window}"
+    if note:
+        title += f"（{note}）"
+
+    seen = session.hand_seen.get(call_id)
+    if seen is None:
+        update = {"sessionUpdate": "tool_call", "toolCallId": call_id, "title": title,
+                  "kind": kind, "status": status}
+        if status == "failed":
+            update["message"] = reason
+            update["_meta"] = {"failureKind": _hand_failure_kind(reason)}
+        _update(session.sid, update)
+        session.history.append(update)
+
+    if seen != status and status in ("completed", "failed"):
+        update = {"sessionUpdate": "tool_call_update", "toolCallId": call_id, "status": status}
+        if status == "failed":
+            update["message"] = reason
+            update["_meta"] = {"failureKind": _hand_failure_kind(reason)}
+        _update(session.sid, update)
+        session.history.append(update)
+
+    session.hand_seen[call_id] = status
 
 
 def _chunk(session: _Session, text: str) -> None:
@@ -218,6 +294,13 @@ def _poll(session: _Session) -> str:
             _request_permission(session, i, str(card))
         seen_cards = len(cards)
 
+        # 手动作：找窗口 / 画圈 / 提层 / 等前台，按记录的状态流转报出去；形状不对的记录跳过。
+        hands = state.get("hands")
+        if isinstance(hands, list):
+            for index, record in enumerate(hands):
+                if isinstance(record, dict):
+                    _hand_call(session, record, index)
+
         # trouble/note/error 每条只说一次；note 算 completed，其余算 failed。
         for key, status in (("trouble", "failed"), ("error", "failed"), ("note", "completed")):
             msg = state.get(key)
@@ -289,6 +372,7 @@ def _run_prompt(ident, session: _Session, text: str, files: list, window) -> Non
                 if owner == session.sid:
                     del PERMISSIONS[perm]
         session.job_id = None
+        session.hand_seen = {}
 
 
 def _on_cancel(params: dict) -> None:
