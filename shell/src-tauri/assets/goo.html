@@ -42,6 +42,8 @@
   var GLOSS = "rgba(255, 255, 255, 0.62)";
   var SHADOW = "rgba(0, 0, 0, 0.14)";
   var EYE_WHITE = "#f4f4f5";
+  // Recording indicator: the lit dot beside the body while capture is on (see `recording` state).
+  var REC_DOT = "#E5484D";
 
   var C = { x: 90, y: 88 };
   var R = 44;
@@ -73,15 +75,21 @@
     sleeping:  { eye: "sleep", pupil: "none",     mouth: "dot",         sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.040, breathSpeed: 1.1, armReach: 0, sway: 0.04, flatten: 0 },
     dizzy:     { eye: "open",  pupil: "spiral",    mouth: "wave",       sx: 1.02, sy: 1.02, cy: 0,     breathAmp: 0.015, breathSpeed: 2.0, armReach: 0, sway: 0.16, flatten: 0 },
     puddle:    { eye: "open",  pupil: "normal",    mouth: "puddleLine", sx: 1.22, sy: 0.55, cy: 0.10,  breathAmp: 0.010, breathSpeed: 1.0, armReach: 0, sway: 0.06, flatten: 1 },
-    guilty:    { eye: "open",  pupil: "normal",    mouth: "guilty",     sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.018, breathSpeed: 1.3, armReach: 0, sway: 0.10, flatten: 0 }
+    guilty:    { eye: "open",  pupil: "normal",    mouth: "guilty",     sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.018, breathSpeed: 1.3, armReach: 0, sway: 0.10, flatten: 0 },
+    // Recording: same body as idle, constricted pupil and a lit red dot (dot: 1).
+    recording:        { eye: "open", pupil: "constrict", mouth: "smile", sx: 1, sy: 1, cy: 0, breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, dot: 1 },
+    // Paused on: the dot is off, the body keeps the idle look; the state name stays so the UI can say "paused".
+    recordingPaused:  { eye: "open", pupil: "normal",    mouth: "smile", sx: 1, sy: 1, cy: 0, breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, dot: 0 }
   };
 
   var current = "idle";
   var TRANSITION = 0.18; // seconds: eye/mouth shapes ease across, no 0.1s hard cut
 
-  // Eased numeric copy of the target state; categorical kinds crossfade separately.
+  // Eased numeric copy of the target state. `dot` is carried alongside: old states have no dot field,
+  // so it is defaulted here and eased on its own line in frame() instead of joining the forEach array
+  // (a missing field there would ease toward NaN).
   function cloneDef(d) {
-    return { sx: d.sx, sy: d.sy, cy: d.cy, breathAmp: d.breathAmp, breathSpeed: d.breathSpeed, armReach: d.armReach, sway: d.sway, flatten: d.flatten };
+    return { sx: d.sx, sy: d.sy, cy: d.cy, breathAmp: d.breathAmp, breathSpeed: d.breathSpeed, armReach: d.armReach, sway: d.sway, flatten: d.flatten, dot: d.dot || 0 };
   }
   var cur = cloneDef(STATES.idle);
 
@@ -549,6 +557,9 @@
     ["sx", "sy", "cy", "breathAmp", "breathSpeed", "armReach", "sway", "flatten"].forEach(function (k) {
       cur[k] += (target[k] - cur[k]) * blend;
     });
+    // The dot is eased on the same 0.18s tau as the body: a hard on/off would flicker the indicator;
+    // old states have no dot, so `target.dot || 0` keeps it zero instead of NaN.
+    cur.dot += ((target.dot || 0) - cur.dot) * blend;
 
     // Gaze eases back to center when not looking; glance keeps it on the pointer.
     gazeTarget.x = (current === "glance") ? gazeTarget.x : 0;
@@ -599,6 +610,17 @@
     ctx.fillStyle = INK;
     ctx.fill();
     ctx.restore();
+
+    // Recording indicator: dot on the upper-right outside the body, alpha from the eased `cur.dot`;
+    // nothing drawn while eased to zero. Radius 0.16R, kept inside the canvas bounds.
+    if (cur.dot > 0.01) {
+      ctx.globalAlpha = cur.dot;
+      ctx.beginPath();
+      ctx.arc(ox + R * 0.92, oy - R * 0.78, R * 0.16, 0, Math.PI * 2);
+      ctx.fillStyle = REC_DOT;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
 
     // Reaching strands (working only) sit over the body, stretched to the frame edge.
     if (cur.armReach > 0.01) {
@@ -651,7 +673,7 @@
       bounce.vy = -1.6;
       bounce.vs = -0.16;
     },
-    // State machine entry: idle/glance/nibble/grabbed/landing/thinking/speaking/working/happy/oops/sleeping/dizzy/puddle/guilty.
+    // State machine entry: idle/glance/nibble/grabbed/landing/thinking/speaking/working/happy/oops/sleeping/dizzy/puddle/guilty/recording/recordingPaused.
     set: function (state) { setState(state); },
     state: function () { return current; }
   };
