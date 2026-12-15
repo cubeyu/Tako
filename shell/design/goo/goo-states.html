@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tako 章鱼 · 状态总览</title>
+<style>
+  :root {
+    --goo: #111112;
+    --paper: #fbfbfa;
+    --ink: #161617;
+    --muted: #77777a;
+    --line: #e7e7e5;
+    --card: #f1f1ef;
+  }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 13px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  }
+  body[data-bg="ink"] { background: #1b1b1d; color: #f4f4f5; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 24px; border-bottom: 1px solid var(--line);
+  }
+  body[data-bg="ink"] header { border-color: #2e2e31; }
+  header h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  header .sub { color: var(--muted); font-size: 12px; margin-left: 10px; }
+  .controls { display: flex; align-items: center; gap: 16px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  body[data-bg="ink"] .seg { border-color: #3a3a3d; }
+  .seg button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; padding: 6px 12px; cursor: pointer;
+  }
+  .seg button.on { background: var(--goo); color: #fff; }
+  body[data-bg="ink"] .seg button.on { background: #f4f4f5; color: #161617; }
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .chk input { accent-color: var(--goo); }
+  main {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 18px; padding: 24px;
+  }
+  .card {
+    border: 1px solid var(--line); border-radius: 11px; padding: 16px;
+    background: rgba(255,255,255,0.5);
+  }
+  body[data-bg="ink"] .card { border-color: #2e2e31; background: rgba(255,255,255,0.03); }
+  .card h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+  .card .id { font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+  .card .when { color: var(--muted); font-size: 12px; margin: 8px 0 12px; min-height: 36px; }
+  .stage { display: flex; justify-content: center; align-items: center; padding: 6px 0 10px; }
+  .stage canvas { display: block; }
+  .sizes { display: flex; align-items: flex-end; justify-content: center; gap: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+  body[data-bg="ink"] .sizes { border-color: #2e2e31; }
+  .size-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .size-item .lbl { font: 10px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+  .note { padding: 0 24px 24px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body data-bg="paper">
+<header>
+  <div><h1>章鱼状态总览<span class="sub">180 / 96 / 40 px 三档 · 静态评审稿，不含产品逻辑</span></h1></div>
+  <div class="controls">
+    <span class="seg">
+      <button type="button" data-bg="paper" class="on">纸底</button>
+      <button type="button" data-bg="ink">墨底</button>
+    </span>
+    <label class="chk"><input type="checkbox" id="outline"> 描边预览</label>
+  </div>
+</header>
+<main id="grid"></main>
+<p class="note">墨底上纯墨身看不见，需要 1.2pt 半透明白描边（对应 macOS GooDrawing 的 handArmEdge：white 0.65、1.2pt）。勾选「描边预览」查看。guilty 为可选礼物态，不进主线。</p>
+
+<script>
+(function () {
+  "use strict";
+
+  var INK = "rgb(14, 14, 15)";
+  var GLOSS = "rgba(255, 255, 255, 0.62)";
+  var SHADOW = "rgba(0, 0, 0, 0.14)";
+  var EYE_WHITE = "#f4f4f5";
+  var C = { x: 90, y: 88 };
+  var R = 44;
+  // ARM_ANGLES holds the four f coefficients k−1.5 (k=0..3), not fan angles.
+  var ARM_ANGLES = [-1.5, -0.5, 0.5, 1.5];
+
+  // Body params mirror assets/goo.html; do not diverge from BRIEF §3/§4.
+  var STATES = {
+    idle:      { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, eye: "open",  pupil: "normal",     mouth: "smile"      },
+    glance:    { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, eye: "open",  pupil: "normal",     mouth: "smile"      },
+    nibble:    { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, eye: "open",  pupil: "normal",     mouth: "nibble"     },
+    grabbed:   { sx: 1.12, sy: 1.12, cy: 0,     breathAmp: 0.010, breathSpeed: 1.5, armReach: 0, sway: 0.22, flatten: 0, eye: "open",  pupil: "normal",     mouth: "smallO"     },
+    landing:   { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, eye: "open",  pupil: "normal",     mouth: "smile"      },
+    thinking:  { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.015, breathSpeed: 1.2, armReach: 0, sway: 0.08, flatten: 0, eye: "open",  pupil: "constrict",  mouth: "smallSmile" },
+    speaking:  { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, eye: "open",  pupil: "normal",     mouth: "speaking"   },
+    working:   { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.015, breathSpeed: 1.2, armReach: 1, sway: 0.08, flatten: 0, eye: "open",  pupil: "normal",     mouth: "press"      },
+    happy:     { sx: 1.06, sy: 1.06, cy: 0,     breathAmp: 0.025, breathSpeed: 1.8, armReach: 0, sway: 0.14, flatten: 0, eye: "happy", pupil: "none",       mouth: "openBig"    },
+    oops:      { sx: 0.96, sy: 0.98, cy: 0,     breathAmp: 0.012, breathSpeed: 1.1, armReach: 0, sway: 0.10, flatten: 0, eye: "open",  pupil: "normal",     mouth: "frown"      },
+    sleeping:  { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.040, breathSpeed: 1.1, armReach: 0, sway: 0.04, flatten: 0, eye: "sleep", pupil: "none",       mouth: "dot"        },
+    dizzy:     { sx: 1.02, sy: 1.02, cy: 0,     breathAmp: 0.015, breathSpeed: 2.0, armReach: 0, sway: 0.16, flatten: 0, eye: "open",  pupil: "spiral",     mouth: "wave"       },
+    puddle:    { sx: 1.22, sy: 0.55, cy: 0.10,  breathAmp: 0.010, breathSpeed: 1.0, armReach: 0, sway: 0.06, flatten: 1, eye: "open",  pupil: "normal",     mouth: "puddleLine" },
+    guilty:    { sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.018, breathSpeed: 1.3, armReach: 0, sway: 0.10, flatten: 0, eye: "open",  pupil: "normal",     mouth: "guilty"     }
+  };
+
+  var META = [
+    { id: "idle",      name: "待机",     t: 1.3, when: "默认状态。呼吸 ±2%、约 1.5Hz，眼睛慢慢眨。" },
+    { id: "glance",    name: "瞥视",     t: 1.3, gaze: { x: 0.5, y: -0.2 }, when: "指针靠近、悬停不足 0.15s；瞳孔朝指针方向偏 0.43 眼半径，嘴不变。" },
+    { id: "nibble",    name: "啃咬",     t: 0.35, when: "悬停超过 1s：啃指针玩，四颗上牙一张一合。" },
+    { id: "grabbed",   name: "被拽住",   t: 1.3, when: "被按住拖走；身体略放大 +12%，嘴是随速度变圆的小 o。" },
+    { id: "landing",   name: "落地",     t: 1.3, when: "落下：向上弹一次、纵向压扁再回弹，只弹一次。" },
+    { id: "thinking",  name: "寻思",     t: 1.3, when: "在想事情；瞳孔略收，嘴是更小更浅的笑弧。" },
+    { id: "speaking",  name: "说话",     t: 0.25, when: "说话/念：0.19R 宽笑弧与 0.16R 高的张口交替。" },
+    { id: "working",   name: "干活",     t: 1.3, when: "只伸中间一条侧须，根在 c+方向·0.55R，末端圆垫离边 4px；嘴轻抿。" },
+    { id: "happy",     name: "开心",     t: 1.3, when: "做完了：眼睛挤成上弯两弧，大张口笑。" },
+    { id: "oops",      name: "出错",     t: 1.3, when: "被拒绝/填不进去；小小的下弯皱眉。" },
+    { id: "sleeping",  name: "睡着",     t: 2.0, when: "长时间没人：闭眼、小圆点慢慢张合，向上飘 Z。" },
+    { id: "dizzy",     name: "发晕",     t: 1.0, when: "出错、要占用鼠标、needsFront；瞳孔螺旋缓旋，波浪嘴。" },
+    { id: "puddle",    name: "一滩",     t: 1.3, when: "贴住的静息态：塌成一小滩，嘴是一条 1.1pt 横线。" },
+    { id: "guilty",    name: "心虚（可选）", t: 1.3, when: "礼物感，不进主线；嘴在侧边画一个小圈，像吹口哨。" }
+  ];
+
+  function legTarget(k, t, swayAmp, flatten, ox, oy) {
+    var f = k - 1.5;
+    var side = f > 0 ? 1 : -1;
+    var wiggle = Math.sin(t * 9 + k * 1.7) * R * 0.14;
+    var sway = side * swayAmp * R * 0.15;
+    var hip = { x: ox + f * 0.256 * R, y: oy + 0.62 * R };
+    var foot = { x: ox + f * 0.476 * R + wiggle + sway, y: oy + 1.24 * R };
+    var knee = { x: (hip.x + foot.x) / 2 + f * 0.08 * R, y: (hip.y + foot.y) / 2 };
+    var pts = [hip, knee, foot];
+    if (flatten > 0) {
+      for (var i = 1; i < pts.length; i++) {
+        var hx = ox + side * (0.55 * R + i * 0.09 * R);
+        var hy = oy + 0.78 * R;
+        pts[i].x = pts[i].x * (1 - flatten) + hx * flatten;
+        pts[i].y = pts[i].y * (1 - flatten) + hy * flatten;
+      }
+    }
+    return pts;
+  }
+
+  // Leg half-width along the limb: fat short toe, slight waist pinch, round blunt pad.
+  // root 0.30R, waist 0.16R, tip 0.10R (skirt/web look, not a spider stick).
+  function legWidth(s) {
+    var w0 = R * 0.30, waist = R * 0.16, w1 = R * 0.10;
+    if (s < 0.5) return w0 + (waist - w0) * Math.pow(s * 2, 0.55);
+    return waist + (w1 - waist) * Math.pow((s - 0.5) * 2, 1.8);
+  }
+
+  function traceArm(c, pts) {
+    var n = pts.length, left = [], right = [];
+    for (var i = 0; i < n; i++) {
+      var p = pts[i];
+      var prev = pts[Math.max(0, i - 1)];
+      var next = pts[Math.min(n - 1, i + 1)];
+      var dx = next.x - prev.x, dy = next.y - prev.y;
+      var len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      var nx = -dy, ny = dx;
+      var w = legWidth(i / (n - 1));
+      left.push({ x: p.x + nx * w, y: p.y + ny * w });
+      right.push({ x: p.x - nx * w, y: p.y - ny * w });
+    }
+    c.beginPath();
+    c.moveTo(left[0].x, left[0].y);
+    for (var j = 1; j < n; j++) c.lineTo(left[j].x, left[j].y);
+    for (var k = n - 1; k >= 0; k--) c.lineTo(right[k].x, right[k].y);
+    c.closePath();
+    var tip = pts[n - 1];
+    c.moveTo(tip.x, tip.y);
+    c.ellipse(tip.x, tip.y, R * 0.10, R * 0.10, 0, 0, Math.PI * 2);
+  }
+
+  function drawArm(c, pts, outline) {
+    traceArm(c, pts);
+    c.fillStyle = INK;
+    c.fill();
+    if (outline) {
+      c.strokeStyle = "rgba(255,255,255,0.65)";
+      c.lineWidth = 1.2;
+      c.lineJoin = "round";
+      c.stroke();
+    }
+  }
+
+  // The web joining the four legs: one skirt-like sheet with shallow scallops between toes.
+  // Ellipse at c+(0,0.86R), 0.52R × 0.34R so roots merge into a hem.
+  function drawWeb(c, ox, oy, sx, sy) {
+    c.beginPath();
+    c.ellipse(ox, oy + R * 0.86 * sy, R * 0.52 * sx, R * 0.34 * sy, 0, 0, Math.PI * 2);
+    c.fillStyle = INK;
+    c.fill();
+  }
+
+  // Slim bridge only where two neighbouring legs leave a real chink (separated joints). Overlapping legs
+  // are skipped: a fat round-cap stroke there bulged past the outline as a right-angle block.
+  function drawBridges(c, legs) {
+    var touching = R * 0.28 + 5.2;
+    var minGap = R * 0.06;
+    c.lineCap = "round";
+    c.strokeStyle = INK;
+    for (var a = 0; a < legs.length; a++) {
+      for (var b = a + 1; b < legs.length; b++) {
+        for (var j = 1; j <= 2; j++) {
+          var pa = legs[a][j], pb = legs[b][j];
+          var d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+          if (d < touching && d > minGap) {
+            c.beginPath();
+            c.moveTo(pa.x, pa.y);
+            c.lineTo(pb.x, pb.y);
+            c.lineWidth = R * 0.18;
+            c.stroke();
+          }
+        }
+      }
+    }
+    // Close the lower pinhole between each inner-neighbor pair (0,1) and (2,3): small ellipse at the
+    // knee+foot midpoint (Goo.swift:703-708). Stays inside the pair, not a platform across all four feet.
+    var pairs = [[0, 1], [2, 3]];
+    c.fillStyle = INK;
+    for (var pi = 0; pi < pairs.length; pi++) {
+      var A = legs[pairs[pi][0]], B = legs[pairs[pi][1]];
+      var mx = (A[1].x + A[2].x + B[1].x + B[2].x) / 4;
+      var my = (A[1].y + A[2].y + B[1].y + B[2].y) / 4;
+      c.beginPath();
+      c.ellipse(mx, my, R * 0.17, R * 0.20, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+
+  // Reaching strand (working only): one slender tapering arm with a soft S sag and a small round pad — not
+  // a flared wedge, not three parallel whips. Mac reserves three strands for different bearings; the shell
+  // passes no target direction yet, so only the middle one draws. Root 0.20R, neck 0.06R (floor 1.6px),
+  // pad 0.07R; pad sits 4px inside the edge.
+  var STRANDS = [{ f: 0 }];
+  function drawStrand(c, ox, oy, outline, st) {
+    var root = { x: ox + R * 0.55, y: oy + R * 0.24 };
+    var padR = R * 0.07;
+    var tip = { x: 176 - padR, y: oy + R * 0.10 };
+    var sag = R * 0.04;
+    var p1 = { x: root.x + (tip.x - root.x) * 0.33, y: root.y + (tip.y - root.y) * 0.33 - sag * 0.4 };
+    var p2 = { x: root.x + (tip.x - root.x) * 0.66, y: root.y + (tip.y - root.y) * 0.66 + sag };
+    var pts = [root, p1, p2, tip];
+    var neck = Math.max(1.6, R * 0.06);
+    var widths = [R * 0.20, R * 0.10, neck, padR];
+    var n = pts.length, left = [], right = [];
+    for (var i = 0; i < n; i++) {
+      var p = pts[i];
+      var prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+      var dx = next.x - prev.x, dy = next.y - prev.y;
+      var len = Math.hypot(dx, dy) || 1;
+      var nx = -dy / len, ny = dx / len;
+      left.push({ x: p.x + nx * widths[i], y: p.y + ny * widths[i] });
+      right.push({ x: p.x - nx * widths[i], y: p.y - ny * widths[i] });
+    }
+    c.beginPath();
+    c.moveTo(left[0].x, left[0].y);
+    for (var j = 1; j < n; j++) c.lineTo(left[j].x, left[j].y);
+    for (var k = n - 1; k >= 0; k--) c.lineTo(right[k].x, right[k].y);
+    c.closePath();
+    c.fillStyle = INK;
+    c.fill();
+    c.beginPath();
+    c.ellipse(tip.x, tip.y, padR, padR, 0, 0, Math.PI * 2);
+    c.fill();
+    if (outline) {
+      c.strokeStyle = "rgba(255,255,255,0.65)";
+      c.lineWidth = 1.2;
+      c.lineJoin = "round";
+      c.stroke();
+    }
+  }
+
+  function drawHighlight(c, ox, oy, r) {
+    var a0 = Math.PI * 1.25, a1 = Math.PI * 1.40, steps = 12, outer = [], inner = [];
+    for (var s = 0; s <= steps; s++) {
+      var u = s / steps, a = a0 + (a1 - a0) * u;
+      var thick = r * 0.11 * Math.sin(u * Math.PI);
+      var ro = r * 0.86, ri = ro - thick;
+      outer.push({ x: ox + Math.cos(a) * ro, y: oy + Math.sin(a) * ro });
+      inner.push({ x: ox + Math.cos(a) * ri, y: oy + Math.sin(a) * ri });
+    }
+    c.beginPath();
+    c.moveTo(outer[0].x, outer[0].y);
+    for (var i = 1; i < outer.length; i++) c.lineTo(outer[i].x, outer[i].y);
+    for (var j = inner.length - 1; j >= 0; j--) c.lineTo(inner[j].x, inner[j].y);
+    c.closePath();
+    c.fillStyle = GLOSS;
+    c.fill();
+  }
+
+  function drawOpenEye(c, ex, ey, rx, ry, pupilKind, gx, gy, t) {
+    c.beginPath();
+    c.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    c.fillStyle = EYE_WHITE;
+    c.fill();
+    if (pupilKind === "none") return;
+    var px = ex + gx * rx * 0.43;
+    var py = ey + ry * 0.07 + gy * rx * 0.43;
+    if (pupilKind === "spiral") {
+      var rot = t * 1.5, size = rx, a = 0;
+      c.beginPath();
+      while (a < 14) {
+        a += 0.45;
+        var rad = a * size * 0.06;
+        var sx2 = px + Math.cos(a + rot) * rad;
+        var sy2 = py + Math.sin(a + rot) * rad;
+        if (a === 0.45) c.moveTo(sx2, sy2); else c.lineTo(sx2, sy2);
+      }
+      c.strokeStyle = INK;
+      c.lineWidth = Math.max(0.9, R * 0.055);
+      c.lineCap = "round";
+      c.stroke();
+      return;
+    }
+    var pr = rx * 0.5 * (pupilKind === "constrict" ? 0.8 : 1);
+    c.beginPath();
+    c.ellipse(px, py, pr, pr, 0, 0, Math.PI * 2);
+    c.fillStyle = INK;
+    c.fill();
+    c.beginPath();
+    c.ellipse(px - pr * 0.32, py - pr * 0.36, pr * 0.27, pr * 0.27, 0, 0, Math.PI * 2);
+    c.fillStyle = "#ffffff";
+    c.fill();
+  }
+
+  function drawHappyEye(c, ex, ey, w) {
+    c.beginPath();
+    c.moveTo(ex - w, ey + w * 0.2);
+    c.quadraticCurveTo(ex, ey - w * 1.2, ex + w, ey + w * 0.2);
+    c.quadraticCurveTo(ex, ey - w * 0.45, ex - w, ey + w * 0.2);
+    c.closePath();
+    c.fillStyle = EYE_WHITE;
+    c.fill();
+  }
+
+  function drawSleepEye(c, ex, ey, w) {
+    c.beginPath();
+    c.moveTo(ex - w, ey);
+    c.quadraticCurveTo(ex, ey + w * 0.7, ex + w, ey);
+    c.quadraticCurveTo(ex, ey + w * 0.32, ex - w, ey);
+    c.closePath();
+    c.fillStyle = EYE_WHITE;
+    c.fill();
+  }
+
+  function drawEyeKind(c, kind, ex, ey, rx, ry, pupilKind, gx, gy, t) {
+    if (kind === "happy") drawHappyEye(c, ex, ey, rx);
+    else if (kind === "sleep") drawSleepEye(c, ex, ey, rx);
+    else drawOpenEye(c, ex, ey, rx, ry, pupilKind, gx, gy, t);
+  }
+
+  function drawMouth(c, kind, ox, oy, r, t) {
+    var mx = ox, my = oy + r * 0.5;
+    if (kind === "smile") {
+      c.beginPath();
+      c.moveTo(mx - r * 0.19, my);
+      c.quadraticCurveTo(mx, my + r * 0.16, mx + r * 0.19, my);
+      c.strokeStyle = "rgba(255,255,255,0.12)"; c.lineWidth = 1.2; c.lineCap = "round"; c.stroke();
+    } else if (kind === "smallSmile") {
+      c.beginPath();
+      c.moveTo(mx - r * 0.10, my);
+      c.quadraticCurveTo(mx, my + r * 0.03, mx + r * 0.10, my);
+      c.strokeStyle = "rgba(255,255,255,0.12)"; c.lineWidth = 1.1; c.lineCap = "round"; c.stroke();
+    } else if (kind === "openBig") {
+      c.beginPath();
+      c.moveTo(mx - r * 0.24, my - r * 0.02);
+      c.quadraticCurveTo(mx, my + r * 0.05, mx + r * 0.24, my - r * 0.02);
+      c.quadraticCurveTo(mx, my + r * 0.36, mx - r * 0.24, my - r * 0.02);
+      c.closePath();
+      c.fillStyle = "rgba(255,255,255,0.9)"; c.fill();
+    } else if (kind === "frown") {
+      c.beginPath();
+      c.moveTo(mx - r * 0.15, my + r * 0.08);
+      c.quadraticCurveTo(mx, my - r * 0.04, mx + r * 0.15, my + r * 0.08);
+      c.quadraticCurveTo(mx, my + r * 0.04, mx - r * 0.15, my + r * 0.08);
+      c.closePath();
+      c.fillStyle = "rgba(255,255,255,0.85)"; c.fill();
+    } else if (kind === "nibble") {
+      var chomp = Math.abs(Math.sin(t * 11)) * 0.75 + 0.15;
+      var w = r * (0.34 + chomp * 0.16);
+      var h = r * (0.06 + chomp * 0.3);
+      var teeth = 4, step = (w * 2) / teeth;
+      c.beginPath();
+      c.moveTo(mx - w, my);
+      for (var i = 0; i < teeth; i++) {
+        c.lineTo(mx - w + step * (i + 0.5), my - r * 0.07);
+        c.lineTo(mx - w + step * (i + 1), my);
+      }
+      c.quadraticCurveTo(mx, my + h * 2, mx - w, my);
+      c.closePath();
+      c.fillStyle = "rgba(255,255,255,0.88)"; c.fill();
+    } else if (kind === "smallO") {
+      var s = r * 0.12;
+      c.beginPath();
+      c.ellipse(mx, my + r * 0.05, s * 0.85, s, 0, 0, Math.PI * 2);
+      c.fillStyle = "rgba(255,255,255,0.85)"; c.fill();
+    } else if (kind === "wave") {
+      c.beginPath();
+      c.moveTo(mx - r * 0.24, my);
+      for (var i = 1; i <= 4; i++) {
+        var up = i % 2 === 0 ? -1 : 1;
+        c.quadraticCurveTo(mx - r * 0.30 + r * 0.12 * i, my + up * r * 0.10, mx - r * 0.24 + r * 0.12 * i, my);
+      }
+      c.strokeStyle = "rgba(255,255,255,0.85)"; c.lineWidth = 1.2; c.lineCap = "round"; c.stroke();
+    } else if (kind === "puddleLine") {
+      c.fillStyle = "rgba(255,255,255,0.5)";
+      c.fillRect(mx - r * 0.16, my + r * 0.02, r * 0.32, 1.1);
+    } else if (kind === "dot") {
+      var breathe = 1 + 0.5 * Math.sin(t * 1.1);
+      c.beginPath();
+      c.ellipse(mx, my + r * 0.05, r * 0.07, r * 0.07 * breathe, 0, 0, Math.PI * 2);
+      c.fillStyle = "rgba(255,255,255,0.8)"; c.fill();
+    } else if (kind === "guilty") {
+      c.beginPath();
+      c.ellipse(mx + r * 0.20, my + r * 0.04, r * 0.07, r * 0.08, 0, 0, Math.PI * 2);
+      c.fillStyle = "rgba(255,255,255,0.8)"; c.fill();
+    } else if (kind === "press") {
+      c.beginPath();
+      c.moveTo(mx - r * 0.13, my);
+      c.quadraticCurveTo(mx, my + r * 0.02, mx + r * 0.13, my);
+      c.strokeStyle = "rgba(255,255,255,0.18)"; c.lineWidth = 1.2; c.lineCap = "round"; c.stroke();
+    } else if (kind === "speaking") {
+      var open = 0.5 + 0.5 * Math.sin(t * 6.5);
+      if (open < 0.5) {
+        var k = open / 0.5;
+        c.beginPath();
+        c.moveTo(mx - r * 0.19, my);
+        c.quadraticCurveTo(mx, my + r * 0.16 * (1 - k), mx + r * 0.19, my);
+        c.strokeStyle = "rgba(255,255,255,0.12)"; c.lineWidth = 1.2; c.lineCap = "round"; c.stroke();
+      } else {
+        var k2 = (open - 0.5) / 0.5;
+        c.beginPath();
+        c.ellipse(mx, my + r * 0.04, r * 0.19 * k2, r * 0.16 * k2, 0, 0, Math.PI * 2);
+        c.fillStyle = "rgba(255,255,255,0.85)"; c.fill();
+      }
+    }
+  }
+
+  function drawZ(c, ox, oy, r, t) {
+    var life = 2.2, period = 3.0, spacing = 1.5;
+    for (var slot = 0; slot < 2; slot++) {
+      var phase = slot * spacing;
+      var age = ((t - phase) % period + period) % period;
+      if (age >= life) continue;
+      var left = life - age;
+      var sx = ox + r * 0.7 + (5 / 3) * (Math.cos(left * 3) - Math.cos(life * 3));
+      var sy = oy - r * 0.8 - 11 * age;
+      var s = 2 + age * 1.1;
+      c.globalAlpha = Math.min(1, left / 0.12) * 0.55;
+      c.beginPath();
+      c.moveTo(sx - s, sy - s); c.lineTo(sx + s, sy - s);
+      c.lineTo(sx - s, sy + s); c.lineTo(sx + s, sy + s);
+      c.strokeStyle = INK; c.lineWidth = 1.4; c.lineCap = "round"; c.lineJoin = "round"; c.stroke();
+      c.globalAlpha = 1;
+    }
+  }
+
+  function render(canvas, size, id, meta, outline) {
+    var def = STATES[id];
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    var c = canvas.getContext("2d");
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var k = size / 180;
+    c.scale(k, k);
+
+    var t = meta.t || 1.3;
+    var breath = 1 + def.breathAmp * Math.sin(t * def.breathSpeed);
+    var sx = def.sx * breath, sy = def.sy * breath;
+    var ox = C.x, oy = C.y + def.cy * R;
+
+    // contact shadow
+    c.beginPath();
+    c.ellipse(C.x, C.y + R * 0.95, R * 0.85 * def.sx, 5 * (1.6 - def.sy), 0, 0, Math.PI * 2);
+    c.fillStyle = SHADOW;
+    c.fill();
+
+    var legs = [];
+    for (var i = 0; i < ARM_ANGLES.length; i++) {
+      var pts = legTarget(i, t, def.sway, def.flatten, ox, oy);
+      legs.push(pts);
+      drawArm(c, pts, outline);
+    }
+
+    // Bridges close the gaps between neighbouring legs, then the web merges their roots under the body.
+    drawBridges(c, legs);
+    drawWeb(c, ox, oy, def.sx, def.sy);
+
+    // body
+    c.save();
+    c.translate(ox, oy); c.scale(sx, sy); c.translate(-ox, -oy);
+    c.beginPath();
+    c.arc(ox, oy, R, 0, Math.PI * 2);
+    c.fillStyle = INK;
+    c.fill();
+    if (outline) {
+      c.strokeStyle = "rgba(255,255,255,0.65)";
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+    c.restore();
+
+    if (def.armReach > 0.01) {
+      for (var s = 0; s < STRANDS.length; s++) drawStrand(c, ox, oy, outline, STRANDS[s]);
+    }
+
+    drawHighlight(c, ox, oy, R * breath);
+
+    var g = meta.gaze || { x: 0, y: 0 };
+    var eyeL = { x: ox - R * 0.33, y: oy - R * 0.02 };
+    var eyeR = { x: ox + R * 0.33, y: oy + R * 0.05 };
+    drawEyeKind(c, def.eye, eyeL.x, eyeL.y, R * 0.30, R * 0.37, def.pupil, g.x, g.y, t);
+    drawEyeKind(c, def.eye, eyeR.x, eyeR.y, R * 0.25, R * 0.32, def.pupil, g.x, g.y, t);
+    drawMouth(c, def.mouth, ox, oy, R, t);
+    if (id === "sleeping") drawZ(c, ox, oy, R, t);
+  }
+
+  var grid = document.getElementById("grid");
+  var outlineOn = false;
+
+  function build() {
+    grid.innerHTML = "";
+    META.forEach(function (meta) {
+      var card = document.createElement("div");
+      card.className = "card";
+      var head = document.createElement("div");
+      head.innerHTML = "<h2></h2><div class='id'></div>";
+      head.querySelector("h2").textContent = meta.name;
+      head.querySelector(".id").textContent = meta.id;
+      var when = document.createElement("div");
+      when.className = "when";
+      when.textContent = meta.when;
+      var stage = document.createElement("div");
+      stage.className = "stage";
+      var big = document.createElement("canvas");
+      stage.appendChild(big);
+      var sizes = document.createElement("div");
+      sizes.className = "sizes";
+      [96, 40].forEach(function (sz) {
+        var item = document.createElement("div");
+        item.className = "size-item";
+        var cv = document.createElement("canvas");
+        var lbl = document.createElement("span");
+        lbl.className = "lbl";
+        lbl.textContent = sz + "px";
+        item.appendChild(cv);
+        item.appendChild(lbl);
+        sizes.appendChild(item);
+        card.appendChild(head);
+        card.appendChild(when);
+        card.appendChild(stage);
+        card.appendChild(sizes);
+        render(cv, sz, meta.id, meta, outlineOn);
+      });
+      render(big, 180, meta.id, meta, outlineOn);
+      grid.appendChild(card);
+    });
+  }
+
+  document.querySelectorAll(".seg button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll(".seg button").forEach(function (b) { b.classList.remove("on"); });
+      btn.classList.add("on");
+      document.body.dataset.bg = btn.dataset.bg;
+    });
+  });
+  document.getElementById("outline").addEventListener("change", function (e) {
+    outlineOn = e.target.checked;
+    build();
+  });
+
+  build();
+})();
+</script>
+</body>
+</html>
