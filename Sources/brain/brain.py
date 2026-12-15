@@ -45,7 +45,11 @@ def current():
 
 
 def save(found):
-    """This brain from now on, and only it: the file the panel and the owner both change, readable by the owner alone (a key may be in it)."""
+    """This brain from now on, and only it: the file the panel and the owner both change, readable by the owner alone (a key may be in it).
+    The judge channel sits beside the brain as a sibling entry; writing a new brain never drops it."""
+    existing = _read(FILE)
+    if isinstance(existing, dict) and "judge" in existing and "judge" not in found:
+        found = {**found, "judge": existing["judge"]}
     FILE.parent.mkdir(parents=True, exist_ok=True)
     part = FILE.with_name(FILE.name + ".part")
     fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -62,3 +66,25 @@ def leave(kind):
     """Back to the owner's Codex (on config.json's models), if this kind is the brain now."""
     if current()["kind"] == kind:
         save({"kind": "codex"})
+
+
+def judge_config():
+    """The auxiliary judge channel, kept beside the brain. It is not a brain kind: `current()` never
+    returns it as the active brain, and the owner's picked provider or Codex stays in charge."""
+    found = _read(FILE)
+    entry = (found or {}).get("judge")
+    return entry if isinstance(entry, dict) else None
+
+
+def save_judge(entry):
+    """Write the judge channel alongside the brain, leaving the brain part untouched. `None` clears it."""
+    found = _read(FILE) or {}
+    if entry:
+        found["judge"] = entry
+    else:
+        found.pop("judge", None)
+    save(found)
+
+
+def forget_judge():
+    save_judge(None)
