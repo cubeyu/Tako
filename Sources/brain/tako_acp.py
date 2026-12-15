@@ -68,6 +68,44 @@ def _hand_failure_kind(reason: str) -> str:
         return "gone"
     return "other"
 
+# steps 里的中文动作名（STEP_NAMES）→ ACP 手动作。今天的 job 帧只有 steps 字符串，
+# 动作和对象按「动作：窗口名」拆开；认不出的动作标题就用原句，不乱贴窗口名。
+STEP_ACTIONS = {
+    "看了开着哪些窗口": "look",
+    "看了窗口": "look",
+    "看了文件的版面": "look",
+    "在窗口上标了一下": "point",
+    "操作窗口": "operate",
+    "在应用里操作": "operate",
+    "填入输入框": "fill",
+}
+
+# 否定语义：steps 条目或 trouble/error 里带这些词，这一步按 failed 收，原句当可读原因。
+NEGATIVE_WORDS = (
+    "没做成", "失败", "超时", "没有回应", "找不到", "没找到", "认不出", "没认出来",
+    "不在这个窗口", "这段字不在", "没标", "没等到", "等不到", "拒绝", "底线", "窗口没了",
+)
+
+
+def _failure_reason(text) -> str:
+    t = str(text or "").strip()
+    if t and any(word in t for word in NEGATIVE_WORDS):
+        return t
+    return ""
+
+
+def _parse_step(text) -> tuple:
+    """把 steps 条目拆成 (action, title, window)；认不出动作时 action 为 None、标题用原句。"""
+    s = str(text or "").strip()
+    head, sep, obj = s.partition("：")
+    action = STEP_ACTIONS.get(head.strip())
+    if action is None:
+        return None, s, ""
+    label, _kind = HAND_ACTIONS[action]
+    window = obj.strip()
+    title = f"{label}：{window}" if sep and window else s
+    return action, title, window
+
 
 def _version() -> str:
     try:
@@ -137,15 +175,43 @@ def _update(session_id: str, update: dict) -> None:
     _send({"method": "session/update", "params": {"sessionId": session_id, "update": update}})
 
 
-def _tool_call(session: _Session, call_id: str, title: str, status: str) -> None:
+def _tool_call(session: _Session, call_id: str, title: str, status: str, message: str = "") -> None:
     update = {"sessionUpdate": "tool_call", "toolCallId": call_id, "title": title,
               "kind": "other", "status": status}
+    if status == "failed":
+        reason = message or title
+        update["message"] = reason
+        update["_meta"] = {"failureKind": _hand_failure_kind(reason)}
     _update(session.sid, update)
     session.history.append(update)
 
 
+def _settle(session: _Session, call_id: str, status: str, message: str = "") -> None:
+    settle = {"sessionUpdate": "tool_call_update", "toolCallId": call_id, "status": status}
+    if status == "failed":
+        reason = message or "这一步没做成"
+        settle["message"] = reason
+        settle["_meta"] = {"failureKind": _hand_failure_kind(reason)}
+    _update(session.sid, settle)
+    session.history.append(settle)
+
+
+def _step_call(session: _Session, index: int, text: str) -> None:
+    """一条 steps 条目出一对事件：tool_call 开场，tool_call_update 落终态。
+
+    今天的 job 帧没有 hands 数组，动作和窗口名从「动作：对象」字符串里拆；
+    条目带否定语义就落 failed，原句当可读原因。
+    """
+    _action, title, _window = _parse_step(text)
+    reason = _failure_reason(text)
+    status = "failed" if reason else "completed"
+    call_id = f"{session.sid}:step-{index}"
+    _tool_call(session, call_id, title, status, reason)
+    _settle(session, call_id, status, reason)
+
+
 def _hand_call(session: _Session, record: dict, index: int) -> None:
-    """把一条手动作记录翻成 ACP 事件：新动作一条 tool_call；落到终态再一条 tool_call_update。
+    """把一条手动作记录翻成 ACP 事件（未来更细的 hands 数组通道，今天没有也不影响主路径）。
 
     record: {"id"?, "action", "window"?, "status"?, "reason"?, "note"?}
     状态不在四个固定值里按 pending 收；failed 没写原因给一句兜底话。
@@ -169,21 +235,9 @@ def _hand_call(session: _Session, record: dict, index: int) -> None:
 
     seen = session.hand_seen.get(call_id)
     if seen is None:
-        update = {"sessionUpdate": "tool_call", "toolCallId": call_id, "title": title,
-                  "kind": kind, "status": status}
-        if status == "failed":
-            update["message"] = reason
-            update["_meta"] = {"failureKind": _hand_failure_kind(reason)}
-        _update(session.sid, update)
-        session.history.append(update)
-
+        _tool_call(session, call_id, title, status, reason if status == "failed" else "")
     if seen != status and status in ("completed", "failed"):
-        update = {"sessionUpdate": "tool_call_update", "toolCallId": call_id, "status": status}
-        if status == "failed":
-            update["message"] = reason
-            update["_meta"] = {"failureKind": _hand_failure_kind(reason)}
-        _update(session.sid, update)
-        session.history.append(update)
+        _settle(session, call_id, status, reason)
 
     session.hand_seen[call_id] = status
 
@@ -285,7 +339,7 @@ def _poll(session: _Session) -> str:
         steps = state.get("steps")
         steps = steps if isinstance(steps, list) else []
         for i, step in enumerate(steps[seen_steps:], start=seen_steps):
-            _tool_call(session, f"{session.sid}:step-{i}", str(step), "completed")
+            _step_call(session, i, str(step))
         seen_steps = len(steps)
 
         cards = state.get("cards")
@@ -301,12 +355,13 @@ def _poll(session: _Session) -> str:
                 if isinstance(record, dict):
                     _hand_call(session, record, index)
 
-        # trouble/note/error 每条只说一次；note 算 completed，其余算 failed。
+        # trouble/note/error 每条只说一次；note 算 completed，其余算 failed，失败带可读原因。
         for key, status in (("trouble", "failed"), ("error", "failed"), ("note", "completed")):
             msg = state.get(key)
             if msg and msg not in said:
                 said.add(msg)
-                _tool_call(session, f"{session.sid}:note", str(msg), status)
+                reason = str(msg) if status == "failed" else ""
+                _tool_call(session, f"{session.sid}:note", str(msg), status, reason)
 
         answer = state.get("answer")
         if answer and not answered:
