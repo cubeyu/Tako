@@ -1,0 +1,9 @@
+diff --git a/Sources/brain/side.html b/Sources/brain/side.html
+index 2bf2fd4..9ac4d75 100644
+--- a/Sources/brain/side.html
++++ b/Sources/brain/side.html
+@@ -700,3 +700,3 @@ function bubble(event) {
+     files.forEach((f) => {
+-      const n = f.match(/^\[([^\]]+)\]\(<(.+)>)/);
++      const n = f.match(/^\[([^\]]+)\]\(<(.+)>\)/);
+       if (!n) return;
