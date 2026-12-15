@@ -222,6 +222,11 @@ Codex 主任务在新线程创建时优先采用 `brain.json` 中的 `model` 和
 | `codex_runtime.py` | 和 Codex 的连接；给它单独建状态库，日志不留行（`fresh_codex_state`） | 协议 |
 | `codex_tools.py` | Codex 自带的命令（`shell`）和改文件（`apply_patch`），给没有 Codex 的大脑用：同一种 macOS 沙箱，出沙箱和沙箱外改文件都变成 Codex 那样的审批，交给 `Hands.on_server_request` | 命令、改文件的规矩 |
 | `tako_mcp.py` | 办公智能体每段会话启动的 MCP 服务器，只用标准库；列工具和调用都经一个只有主人能开的本机通道回到大脑，带这段会话的令牌 | 工具怎么到智能体手里 |
+| `tako_mcp_server.py` | 反方向的出口：主人的其他 MCP 客户端（Claude Desktop、Cursor、Trae、豆包工作）经子命令 `tako mcp`，用 stdio JSON-RPC（`initialize` / `tools/list` / `tools/call`）调 `/agent/*`（`ask` / `job` / `stop` / `windows` / `history`）；只用标准库，stdout 只走协议帧、日志一律 stderr。与 `tako_mcp.py` 方向相反，守卫、审批与只填不发仍在大脑侧 | 外面的工具怎么用 Tako |
+| `judge.py` | 判断的题库：七道题（`noul` 三项、`choice` 三项、`score` 一项 0~9 十档）、中文标签、`build_state`（最近十条 `her`/`me` 带关系与群聊名）、把小抄压成几行、排序题的序列化（choice 的 `criteria` 是选项→描述的对象，score 是低到高的数组） | 做判断的题面 |
+| `judge_api.py` | 判断题交给博查 Jev 的 decisions 服务：预设 `bocha`（默认，`https://jev.bocha.cn` 的 `POST /v1/systemone`，`bocha-jev-v1`）、`typesafe`、`openrouter`、`custom`；key 从 `BOCHA_JEV_API_KEY` → `BOCHA_SEARCH_API_KEY` → `brain.json` 取；429/503/529 按 `Retry-After` 最多退两次，401/413/422 不重试、说人话；`redact_secrets` 抹掉所有 key | 判断从哪来 |
+| `intent.py` | 判断 → 小抄 → 起草 → 排序：判断和排序先走判断服务，失败退 `light_model()`，再失败就直接起草，全程不抛、不阻塞；候选只有一条时不发排序题 | 起草前先判断 |
+| `tako_acp.py` | 另一扇朝外的门：编辑器（Zed 这类讲 ACP 的客户端）经子命令 `tako acp` 把 Tako 当 ACP agent 挂上；stdio 一行一帧，`initialize` / `session/new` / `session/load` / `session/prompt` / `session/cancel` 翻成对 `/agent/*` 的调用，进度用 `session/update` 回流。只有一条车道（点、填、按只有一双手），审批卡照旧只等主人在面板里点、客户端答复批不了，取消能立刻打断长轮询；只用标准库 | 编辑器怎么用 Tako |
 | `office.py` | 办公智能体当大脑：这台 Mac 上有哪些（WorkBuddy、Qoder、千问办公）、怎么启动（关掉它们自己的工具）、登录还能不能用（只读磁盘，不花钱）；`AcpRuntime` 和 `CodexRuntime` 方法一样，里面讲 ACP，会话就是线程，它自己的工具请求一律拒绝；`brain_runtime` 决定用哪一个；主人自己在 `brain.json` 写上的 Claude Code（ACP 适配器，每段会话带工具、模型和系统提示）也在这里，不进面板 | 加一个办公智能体；换大脑前跑 `docs/BASELINE.md` |
 | `brain.py` | 用哪个大脑，只在一个文件里（`brain.json`，600）：`kind` 是 codex、provider 或 acp，带各自的模型；换大脑就是改这一个文件。旧版的 `office.json`、`provider.json` 和 config.json 里的 `office`、`provider` 照旧读，第一次写入时并进来 | 换大脑 |
 | `provider.py` | 主人自带的 key：DeepSeek、通义千问、Kimi、智谱的地址、模型和拿 key 的页面，或任何讲 Responses 的地址（中转站，`custom`），存在 `brain.json`（`kind: provider`），作为 `-c` 设置和一个环境变量交给 Codex；所有模型走同一套 Tako，不为某个模型加提示词或规则 | 换模型服务商 |
