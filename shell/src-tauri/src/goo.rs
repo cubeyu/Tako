@@ -386,6 +386,31 @@ fn peel(app: &AppHandle) {
     crate::bridge::stuck_to(None);
     post("/desktop", "{}");
     notify_landed(app, false);
+    keep_on_screen(app);
+}
+
+/// A drop on the desktop leaves the body where it was let go — that is what the owner asked for. But the window has
+/// been travelling under the pointer with the grab offset, so a release near an edge leaves it half outside the
+/// screen: 45 px of it gone at the left edge in the field test, with no way to drag it back from that side. Only a
+/// body that ended up past an edge is pulled in; one the owner dropped inside stays exactly where it landed.
+fn keep_on_screen(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("goo") else {
+        return;
+    };
+    let Ok(pos) = window.outer_position() else {
+        return;
+    };
+    let (left, top, right, bottom) = work_area();
+    let (width, height) = size_of(&window);
+    let x = pos.x.clamp(left, (right - width).max(left));
+    let y = pos.y.clamp(top, (bottom - height).max(top));
+    if (x, y) != (pos.x, pos.y) {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+        debug(format_args!(
+            "kept on screen: {x},{y} (was {},{})",
+            pos.x, pos.y
+        ));
+    }
 }
 
 /// `app` = executable name without `.exe`; `bundle` = full executable path, lowercased; `title` = window title.
