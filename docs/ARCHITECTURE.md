@@ -421,3 +421,15 @@ open -n dist/Tako.app --env TAKO_HOME=/tmp/tako-test --args --selftest
 普通提醒从每天最多六次起步。主人说「以后少提醒我」设为三次，说「今天别找我」当日只保留到点提醒，说「恢复正常提醒」清除限额调整。这三句也认常见的换法（「今天别提醒我了」「提醒太多了」「可以找我了」，`entrusted.pace_mode`）：整句只说这件事才算，句里另有内容（「以后少提醒我喝水」）仍是普通一轮；全在本机比对，不调模型。模型自己改不了这个节奏，提示词让它照实说并告诉主人这几句话。到点件不扣普通件额度。数字和系统提醒的不可逆编号保存在 `ladder.json`，系统来源正文只在内存。数字泡泡显示待办数，悬停展开第一件；单击在原地展开它拿着的前三件（`Goo.showHeld`、`drawHand`），每行有「✓ 做完了」「稍后」，走同一条 `respond`，多的写「还有 N 件」，再点数字或点别处收起，递提醒和安静时不展开；它不再打开面板，双击身体才是对话。面板里是同一份清单，标题为「待办 N」，在所有对话中可见，超过 220px 时可滚动。主按钮是「✓ 做完了」，次要操作是「稍后」和「删除」。在别处可点正文打开对应窗口或对话。同一聊天已在前台或面板已贴着对应聊天时，正文只显示文字。前台比对复用原生到场观察，面板比对复用大脑确认的会话，两边都只把匹配的待办编号交给界面。「已完成」在清单底部默认折叠，可用原编号恢复最近三个由主人勾掉或删除的托付。轮询保留折叠状态和滚动位置。
 
 验证新增 `python3 tests/test_memory.py`；离屏走查步骤可用 `held` 件数和 `hover` 布尔值出持有泡泡帧。面板快照失败会报错，不再把零张图打印成出帧成功。
+
+## 时间线（recorder）
+
+时间线分两档，彼此独立、不能互相放宽：**任务级**在动手前后各拍一帧，挂到已经上报的步骤上，成本近乎为零；**全天候**（ambient）是后续才开的常驻低频采集，独立进程、独立存储预算、独立隐私处理。
+
+三端——托盘菜单、章鱼身体、面板——共用同一份状态，真源只在大脑一侧：托盘与章鱼都不本地判断 `enabled` / `paused`，读走 `GET /timeline/today`，写只经 `POST /timeline/pause` 与 `POST /timeline/enable`；写成功后重新读一次，再把结果同步到三端。前端不落 localStorage，Rust 侧也不另存第二份状态。
+
+`shell/src-tauri/src/recorder/` 已在 `main.rs` 用 `mod recorder;` 声明；纯策略与类型已在本仓自测通过，但 Windows 采集后端（DXGI / WGC / BitBlt 那一条）仍是 `TODO(wire)` 桩，任务级 capture 也还没接上，所以 `/timeline/today` 的 `items` 目前为空数组。
+
+全天候保留期默认 **3 天**，7 天是设置页里的显式选项；任务级保留 24 小时。
+
+章鱼状态名由 `recorder::policy::Indicator::goo_state()` 给出，与 `assets/goo.html` 的 `STATES` 逐字对应：`Off → idle`、`Paused → recordingPaused`、`Recording → recording`。`recording` 画红点（`dot: 1`），`recordingPaused` 红点熄灭（`dot: 0`）。
