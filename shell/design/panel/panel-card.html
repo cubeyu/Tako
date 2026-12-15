@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面板卡 · 设计稿</title>
+<style>
+  /* ---- token（浅色皮，抄自 Sources/brain/side.html，不自创） ---- */
+  :root {
+    --goo:    #111112;
+    --paper:  #fbfbfa;
+    --ink:    #161617;
+    --muted:  #77777a;
+    --muted-2:#6b6b6e;
+    --line:   #e7e7e5;
+    --card:   #f1f1ef;
+    --btn:    #111112;
+    --btn-ink:#ffffff;
+    --accent: #b53a2c;
+    --err-ink: var(--accent);
+    --bar-h:  52px;
+    --w:      360px;
+    --corner: 11px;
+    --block:  10px;
+    --btn-r:  8px;
+  }
+  /* 深色皮：纸 #1a1a1b、文字 #ededec、线 #2c2c2e、块 #232325，主按钮反过来 */
+  :root[data-skin="dark"] {
+    --paper:  #1a1a1b;
+    --ink:    #ededec;
+    --muted:  #a3a3a6;
+    --muted-2:#a3a3a6;
+    --line:   #2c2c2e;
+    --card:   #232325;
+    --btn:    #ededec;
+    --btn-ink:#1a1a1b;
+    --err-ink:#e06a5c;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--card);
+    color: var(--ink);
+    font: 13px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ---- 稿面架子（不属于面板本身） ---- */
+  .stage { max-width: 520px; margin: 0 auto; padding: 20px 16px 48px; }
+  .stage h1 { font-size: 15px; font-weight: 650; margin: 0 0 6px; }
+  .stage .lead { font-size: 12px; color: var(--muted-2); margin: 0 0 16px; }
+
+  .skin-toggle { display: inline-flex; gap: 4px; padding: 3px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 24px; }
+  .skin-toggle button { border: 0; background: none; color: var(--muted-2); font: inherit; font-size: 12px; padding: 5px 12px; border-radius: 7px; cursor: pointer; }
+  .skin-toggle button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); }
+
+  .demo { margin: 0 0 34px; }
+  .demo-head { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 8px; }
+  .state-tag { flex: none; font-size: 11px; font-weight: 650; letter-spacing: .02em; color: var(--muted-2); }
+  .state-rule { flex: 1; min-width: 0; font-size: 11px; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .demo-note { margin: 8px 2px 0; font-size: 11px; line-height: 1.5; color: var(--muted-2); overflow-wrap: anywhere; }
+  .demo-note b { color: var(--ink); font-weight: 600; }
+
+  /* ---- 面板本体（360px，贴章鱼旁边） ---- */
+  .panel {
+    position: relative;
+    width: var(--w);
+    max-width: 100%;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--corner);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 顶栏 52px：Windows 上整条可按住拖（drag_start），不是 macOS 的悬浮弹出 */
+  header.bar {
+    height: var(--bar-h);
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 0 16px;
+    border-bottom: 1px solid var(--line);
+    cursor: grab;
+  }
+  header.bar .who {
+    flex: 1; min-width: 0; border: 0; background: none; padding: 0;
+    font: inherit; font-weight: 600; font-size: 12px; color: inherit;
+    text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default;
+  }
+  .icon-btn {
+    flex: none; width: 26px; height: 26px; display: grid; place-items: center;
+    padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted-2);
+    cursor: pointer;
+  }
+  .icon-btn:hover { background: var(--card); color: var(--ink); }
+  .icon-btn.text { width: auto; padding: 0 8px; font-size: 12px; }
+
+  /* 右缘拖动条：视觉上告诉人这里可以拖；按住交给 drag_start */
+  .grip { position: absolute; top: 0; bottom: 0; right: 0; width: 10px; cursor: ew-resize; touch-action: none; z-index: 2; }
+  .grip::after {
+    content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 36px;
+    margin-top: -18px; border-radius: 3px; background: var(--line);
+  }
+  .grip:hover::after { background: var(--muted); }
+
+  .log { flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; overflow-x: hidden; }
+
+  /* ---- 气泡与回答 ---- */
+  .owner {
+    align-self: flex-end; max-width: 88%;
+    background: var(--btn); color: var(--btn-ink);
+    padding: 5px 10px; border-radius: 12px 12px 3px 12px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .md { overflow-wrap: anywhere; min-width: 0; }
+  .md p { margin: 0 0 8px; }
+  .md p:last-child { margin-bottom: 0; }
+  .md code { font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; background: var(--card); padding: 1px 4px; border-radius: 4px; }
+
+  .block { position: relative; background: var(--card); border-radius: var(--block); margin: 0 0 8px; }
+  .block pre {
+    margin: 0; padding: 8px 10px 30px; white-space: pre-wrap; overflow-wrap: anywhere;
+    font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
+  }
+  .tools { position: absolute; right: 6px; bottom: 5px; display: flex; gap: 4px; }
+
+  .file { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: var(--block); padding: 7px 8px 7px 10px; margin: 0 0 8px; }
+  .file .kind { flex: none; font: 600 10px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--btn-ink); background: var(--btn); border-radius: 4px; padding: 3px 4px; }
+  .file .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+
+  /* ---- 按钮 ---- */
+  button { font: inherit; }
+  .btn { border: 0; border-radius: var(--btn-r); background: var(--paper); color: var(--ink); font-size: 12px; padding: 3px 10px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+  .btn.main { background: var(--btn); color: var(--btn-ink); box-shadow: none; }
+  .btn:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+  .btn.main:hover { box-shadow: none; opacity: .88; }
+  .row-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 7px; }
+
+  /* ---- 空态 ---- */
+  .empty { color: var(--muted-2); margin: auto; text-align: center; font-size: 12px; padding: 24px 12px; }
+  .empty .try { margin-top: 10px; line-height: 1.5; }
+  .empty .try button { border: 0; border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 12px; padding: 6px 12px; cursor: pointer; }
+  .empty .try button:hover { background: var(--line); }
+
+  /* ---- 在想：墨在洇，不跳点 ---- */
+  .thinking { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 10px 2px; }
+  .ink-blot { position: relative; width: 120px; height: 34px; }
+  .ink-blot i {
+    position: absolute; display: block; border-radius: 50%;
+    background: var(--card);
+    animation: bleed 1.6s ease-in-out infinite;
+  }
+  .ink-blot i:nth-child(1) { left: 0;    top: 6px;  width: 46px; height: 22px; }
+  .ink-blot i:nth-child(2) { left: 34px; top: 2px;  width: 52px; height: 30px; animation-delay: .25s; }
+  .ink-blot i:nth-child(3) { left: 74px; top: 8px;  width: 38px; height: 18px; animation-delay: .5s; }
+  @keyframes bleed {
+    0%, 100% { transform: scale(.92, .95); opacity: .55; }
+    50%      { transform: scale(1.06, 1.04); opacity: .95; }
+  }
+  .thinking .say { font-size: 12px; color: var(--muted-2); }
+  @media (prefers-reduced-motion: reduce) {
+    .ink-blot i { animation: none; opacity: .8; }
+  }
+
+  /* ---- 说明块（没有手 / needsFront） ---- */
+  .notice { background: var(--card); border-radius: var(--block); padding: 10px 12px; font-size: 12px; }
+  .notice .title { font-weight: 650; margin-bottom: 3px; }
+  .notice .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .notice .row-actions { justify-content: flex-end; }
+
+  /* ---- 出错 / 被拒：accent 全页只在这里出现 ---- */
+  .err { color: var(--err-ink); font-size: 12px; padding: 0 14px 12px; display: flex; gap: 8px; align-items: baseline; }
+  .err::before { content: ""; flex: none; width: 3px; height: 14px; border-radius: 2px; background: var(--err-ink); transform: translateY(2px); }
+
+  /* ---- 待办 / 承诺 ---- */
+  .held { background: var(--card); border-radius: var(--block); padding: 6px 10px; font-size: 12px; }
+  .held-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .held-row:last-child { border-bottom: 0; }
+  .held-task { position: relative; min-width: 0; padding-left: 20px; }
+  .held-task::before { content: ""; position: absolute; top: 5px; left: 0; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; }
+  .held-title { overflow-wrap: anywhere; }
+  .held-when { color: var(--muted-2); font-size: 11px; margin-top: 2px; overflow-wrap: anywhere; }
+  .held-done { background: var(--btn); color: var(--btn-ink); border-radius: var(--btn-r); padding: 5px 9px; white-space: nowrap; border: 0; font: inherit; font-size: 12px; cursor: pointer; }
+  .held-secondary { grid-column: 1 / -1; padding-left: 20px; color: var(--muted-2); font-size: 12px; }
+  .held-secondary button { border: 0; background: transparent; color: inherit; padding: 0; cursor: pointer; font: inherit; font-size: 12px; }
+  .held-secondary button:hover { text-decoration: underline; }
+
+  /* ---- 安静模式：承诺文字整条遮住，悬停也不显示 ---- */
+  .quiet-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 8px 0; }
+  .quiet-task { position: relative; min-width: 0; padding-left: 20px; }
+  .quiet-task::before { content: ""; position: absolute; top: 5px; left: 0; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; }
+  .mask { display: block; height: 12px; border-radius: 4px; background: var(--line); }
+  .mask.short { width: 55%; margin-top: 6px; }
+  .quiet-tag { font-size: 11px; color: var(--muted-2); white-space: nowrap; }
+
+  /* ---- 底部输入栏（仅主对话卡示意） ---- */
+  .composer { flex: none; margin: 2px 10px 10px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+  .composer textarea {
+    width: 100%; border: 0; background: none; resize: none; outline: none;
+    font: inherit; color: inherit; padding: 9px 11px 4px; user-select: text;
+  }
+  .composer .compose-bar { display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; }
+  .composer .spacer { flex: 1; }
+
+  /* ---- 键盘可达性：每个可聚焦元素都有可见轮廓 ---- */
+  button:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--btn);
+    outline-offset: 2px;
+    border-radius: var(--btn-r);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <h1>面板卡设计稿 · 360px</h1>
+  <p class="lead">同一份 token，浅色 / 深色两种皮。每张卡右上角是状态名，卡下小字写给实现的人。</p>
+
+  <div class="skin-toggle" role="group" aria-label="皮色切换">
+    <button type="button" data-skin="light" aria-pressed="true">浅色皮</button>
+    <button type="button" data-skin="dark" aria-pressed="false">深色皮</button>
+  </div>
+
+  <!-- 1. 空态 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">空态</span>
+      <span class="state-rule">第一次打开，还没有一段对话</span>
+    </div>
+    <section class="panel" aria-label="空态">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="empty">
+          <div>想让我做什么？直接说。</div>
+          <div class="try"><button type="button">试试：把桌面清单里的待办念给我听</button></div>
+        </div>
+      </div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>面板第一次打开、还没有一段对话。例子由大脑给出第一条可试项；点一下就替主人说出这句话，说过一次后这条不再出现。</p>
+  </div>
+
+  <!-- 2. 主对话 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">主对话</span>
+      <span class="state-rule">主人一句，回答回一段：代码、文件卡、工具行</span>
+    </div>
+    <section class="panel" aria-label="主对话">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn" type="button" aria-label="历史">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M8 4.8V8l2.2 1.6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="owner">把这段命令里的端口换成 8080</div>
+        <div class="md">
+          <p>改好了。端口写成 8080，其余没动。</p>
+        </div>
+        <div class="block">
+          <pre>serve --host 127.0.0.1 --port 8080</pre>
+          <div class="tools">
+            <button class="btn" type="button">复制</button>
+            <button class="btn main" type="button">填入</button>
+          </div>
+        </div>
+        <div class="file">
+          <span class="kind">TXT</span>
+          <span class="name">清单.txt</span>
+          <button class="btn" type="button">打开</button>
+        </div>
+      </div>
+      <form class="composer" onsubmit="return false">
+        <textarea rows="1" placeholder="说点什么…" aria-label="跟面板说"></textarea>
+        <div class="compose-bar">
+          <button class="icon-btn" type="button" aria-label="添加文件或图片">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+          </button>
+          <span class="spacer"></span>
+          <button class="btn main" type="button">发送</button>
+        </div>
+      </form>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>主人说完一句、大脑回了一段。主人气泡右对齐、黑底白字；代码块、文件卡、工具行按回答里实际出现的内容排，没有就不画。</p>
+  </div>
+
+  <!-- 3. 在想 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">在想</span>
+      <span class="state-rule">收到话，还没回完；墨在洇，不跳点</span>
+    </div>
+    <section class="panel" aria-label="在想">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="owner">把上周那份清单整理成一版新的</div>
+        <div class="thinking">
+          <div class="ink-blot" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="say">在想</div>
+        </div>
+      </div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>大脑收到话、还没回完。占位是一团慢慢洇开的墨，不是三个跳动的点；回答出来后整段替换。减少动效时定格在一帧。</p>
+  </div>
+
+  <!-- 4. 没有手 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">没有手</span>
+      <span class="state-rule">Windows 预览版：静态说明，不是弹窗，不是红色警告</span>
+    </div>
+    <section class="panel" aria-label="没有手">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="notice">
+          <div class="title">这个版本没有手。</div>
+          <div class="body">在这台电脑上只能看和改文件、跑命令、把成品交给你，不能操作别的窗口。要动别的窗口，得等 Mac 那一版。</div>
+        </div>
+      </div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>预览版大脑回 <code>noHands</code>。面板一打开就说明，不等三十秒；是一块留在对话流里的静态说明，不弹窗、不拦截、不用警告色。</p>
+  </div>
+
+  <!-- 5. 要占用鼠标 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">要占用鼠标</span>
+      <span class="state-rule">needsFront：这一步只能用真实指针</span>
+    </div>
+    <section class="panel" aria-label="要占用鼠标">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="notice" role="status">
+          <div class="title">这一步要占用鼠标</div>
+          <div class="body">这一步只能用真实指针点，我不会先动它。等你在这个窗口上停下来，我再接着做。</div>
+          <div class="row-actions">
+            <button class="btn" type="button">稍后</button>
+            <button class="btn main" type="button">继续</button>
+          </div>
+        </div>
+      </div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>大脑回 <code>{ ok: false, needsFront: true, why: "hand_moving" }</code>。按「继续」才把控制权交还这一步；「稍后」把这步挂起，等下次回到这个窗口再做。不替主人切窗口。</p>
+  </div>
+
+  <!-- 6. 出错 / 被拒 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">出错 / 被拒</span>
+      <span class="state-rule">accent #b53a2c 全页只在这里用一次</span>
+    </div>
+    <section class="panel" aria-label="出错或被拒">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="md"><p>这一步没能替你做完。</p></div>
+      </div>
+      <div class="err" role="alert">发送、提交这一类操作我替你按不了，得你来。</div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>被规则拒绝（发送、提交、密码框），或工具返回错误。accent 色只出现在这一处，不做描边、不做装饰；提示停留几秒，主人再发一句后消失。</p>
+  </div>
+
+  <!-- 7. 待办 / 承诺 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">待办 / 承诺</span>
+      <span class="state-rule">列表项：做完了 / 稍后</span>
+    </div>
+    <section class="panel" aria-label="待办与承诺">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn text" type="button" aria-label="待办，共 1 件">待办 1</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="held">
+          <div class="held-row">
+            <div class="held-task">
+              <div class="held-title">周五前把报价发给他</div>
+              <div class="held-when">周四 18:00 · 微信 · 没备注</div>
+            </div>
+            <button class="held-done" type="button">✓ 做完了</button>
+            <div class="held-secondary">
+              <button type="button">稍后</button> · <button type="button">删除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>主人在自己话里答应了一件事，或草稿里的承诺被确认。圆点是未做；「✓ 做完了」收掉它，「稍后」让它到点再回来，「删除」不再记。</p>
+  </div>
+
+  <!-- 8. 安静模式 -->
+  <div class="demo">
+    <div class="demo-head">
+      <span class="state-tag">安静模式</span>
+      <span class="state-rule">承诺文字被遮住，悬停也不显示</span>
+    </div>
+    <section class="panel" aria-label="安静模式">
+      <header class="bar">
+        <button class="who" type="button">未命名窗口</button>
+        <button class="icon-btn text" type="button" aria-label="待办，共 1 件">待办 1</button>
+        <button class="icon-btn" type="button" aria-label="收起">
+          <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="log">
+        <div class="held">
+          <div class="quiet-row">
+            <div class="quiet-task">
+              <span class="mask" aria-hidden="true"></span>
+              <span class="mask short" aria-hidden="true"></span>
+            </div>
+            <span class="quiet-tag">安静中</span>
+          </div>
+        </div>
+      </div>
+      <div class="grip" title="按住拖动面板" aria-hidden="true"></div>
+    </section>
+    <p class="demo-note"><b>触发条件：</b>检测到演示、录屏、全屏等安静状态。承诺文字整条遮住，<b>hover、聚焦都不展开</b>，也不挂悬浮提示；状态结束后原样回来。</p>
+  </div>
+</div>
+
+<script>
+  // 皮色切换：同一份结构，只换 token；无外部请求、无持久化。
+  const root = document.documentElement;
+  const buttons = document.querySelectorAll('.skin-toggle button');
+  buttons.forEach((b) => {
+    b.addEventListener('click', () => {
+      root.dataset.skin = b.dataset.skin;
+      buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    });
+  });
+</script>
+</body>
+</html>
