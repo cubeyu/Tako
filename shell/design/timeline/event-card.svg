@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 464" width="720" height="464" role="img" aria-label="事件卡：时间戳、应用名、窗口标题、缩略图占位、Evidence 与 Inference 标记">
+  <!--
+    DIP 口径：360×232（@2x 画布 720×464，几何按 2 倍像素写）。
+    上卡 = Evidence（来自某一帧的真实数据，实心缩略图）；下卡 = Inference（模型归纳，虚线框 + 推测角标，必带 sources）。
+    字段对照 TIMELINE §十三 event schema：id / at_from / at_to / app / app_icon / title / action_text / entities / detail_count / frame_ids / job_id / step / kind。
+    缩略图一律占位框，不内嵌位图；字体族与字号见 annotation 层。
+  -->
+
+  <g id="background" data-layer="background">
+    <rect x="0" y="0" width="720" height="464" fill="var(--paper, #fbfbfa)"/>
+  </g>
+
+  <!-- ============ 上卡：Evidence ============ -->
+  <g id="event-card-evidence" data-layer="container">
+    <rect x="16" y="16" width="688" height="226" rx="22"
+          fill="var(--paper, #fbfbfa)" stroke="var(--line, #e7e7e5)"/>
+  </g>
+
+  <g id="event-card-evidence-thumb" data-layer="content">
+    <rect x="40" y="52" width="180" height="128" rx="12"
+          fill="var(--card, #f1f1ef)" stroke="var(--line, #e7e7e5)"/>
+    <text x="130" y="122" text-anchor="middle" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+          font-size="18" fill="var(--muted, #77777a)">缩略图占位 180×128</text>
+  </g>
+
+  <g id="event-card-evidence-body" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="248" y="68" font-size="20" fill="var(--muted, #77777a)">16:04:11 – 16:06:02</text>
+    <text x="248" y="100" font-size="24" font-weight="600" fill="var(--ink, #161617)">Code.exe</text>
+    <text x="248" y="128" font-size="20" fill="var(--muted, #77777a)">main.rs — Tako</text>
+    <text x="248" y="164" font-size="22" fill="var(--ink, #161617)">在「保存」对话框里确认了文件名</text>
+  </g>
+
+  <g id="event-card-evidence-pills" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18">
+    <rect x="248" y="188" width="250" height="30" rx="15" fill="var(--card, #f1f1ef)" stroke="var(--line, #e7e7e5)"/>
+    <text x="262" y="209" fill="var(--ink, #161617)">06-卡地扇形-落地规格.md</text>
+    <rect x="510" y="188" width="150" height="30" rx="15" fill="var(--card, #f1f1ef)" stroke="var(--line, #e7e7e5)"/>
+    <text x="524" y="209" fill="var(--ink, #161617)">RecallAccessError</text>
+  </g>
+
+  <g id="event-card-evidence-footer" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="var(--muted, #77777a)">
+    <text x="248" y="230">查看 16 条事件 · 帧 8123, 8124 · 任务 step 3</text>
+  </g>
+
+  <g id="event-card-evidence-badge" data-layer="highlight" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect x="560" y="52" width="112" height="30" rx="15" fill="var(--evidence, #2f8f5b)"/>
+    <text x="616" y="73" text-anchor="middle" font-size="18" font-weight="600" fill="var(--btn-ink, #ffffff)">Evidence</text>
+  </g>
+
+  <!-- ============ 下卡：Inference ============ -->
+  <g id="event-card-inference" data-layer="container">
+    <rect x="16" y="258" width="688" height="192" rx="22"
+          fill="var(--paper, #fbfbfa)" stroke="var(--line, #e7e7e5)" stroke-dasharray="10 8"/>
+  </g>
+
+  <g id="event-card-inference-thumb" data-layer="content">
+    <rect x="40" y="290" width="180" height="128" rx="12"
+          fill="var(--paper, #fbfbfa)" stroke="var(--muted, #77777a)" stroke-dasharray="8 6"/>
+    <text x="130" y="354" text-anchor="middle" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+          font-size="18" fill="var(--muted, #77777a)">推测占位 180×128</text>
+  </g>
+
+  <g id="event-card-inference-body" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="248" y="306" font-size="20" fill="var(--muted, #77777a)">16:00 – 16:24</text>
+    <text x="248" y="338" font-size="24" font-weight="600" fill="var(--ink, #161617)">时段总结</text>
+    <text x="248" y="374" font-size="22" fill="var(--ink, #161617)">上午主要在编辑器里整理落地规格文档</text>
+    <text x="248" y="416" font-size="18" fill="var(--muted, #77777a)">来源 3 条事件（8123 / 8124 / 8131）</text>
+  </g>
+
+  <g id="event-card-inference-badge" data-layer="highlight" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect x="528" y="290" width="144" height="30" rx="15" fill="none" stroke="var(--inference, #77777a)" stroke-dasharray="6 5"/>
+    <text x="600" y="311" text-anchor="middle" font-size="18" fill="var(--muted, #77777a)">Inference · 推测</text>
+  </g>
+
+  <g id="event-card-annotation" data-layer="annotation" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="var(--muted, #77777a)">
+    <text x="40" y="448">注：证据与推断必须分标（TIMELINE §4.3）；无来源的推断不进时间线；卡片上每个名词都要能在明细或截图里找到。</text>
+  </g>
+</svg>

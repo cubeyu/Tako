@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 264" width="1440" height="264" role="img" aria-label="时间线密度条：按小时的活跃度柱，含有记录、空档、暂停三种态">
+  <!--
+    DIP 口径：720×132（@2x 画布 1440×264，几何按 2 倍像素写）。
+    横轴：0:00–24:00，24 个小时槽；柱高只取两个可解释量：该小时落盘帧数、pHash 变化次数（TIMELINE §十二）。
+    环形缓冲口径：默认最近 20 分钟、按分钟分桶、保留 3 天（TIMELINE §2.4）；本稿为日概览形态，分钟级窗在实现侧按同一层结构复刻。
+    颜色：token 名 + 兜底值，无裸色；状态另靠线型/标签区分，不靠单色。
+  -->
+
+  <g id="background" data-layer="background">
+    <rect x="0" y="0" width="1440" height="264" fill="var(--paper, #fbfbfa)"/>
+  </g>
+
+  <g id="density-track" data-layer="container">
+    <rect x="24" y="28" width="1392" height="150" rx="16"
+          fill="var(--card, #f1f1ef)" stroke="var(--line, #e7e7e5)"/>
+  </g>
+
+  <g id="density-bars" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <!-- 00 空档 -->
+    <rect x="27" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 01 空档 -->
+    <rect x="85" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 02 空档 -->
+    <rect x="143" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 03 空档 -->
+    <rect x="201" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 04 有记录 -->
+    <rect x="259" y="152" width="52" height="26" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 05 有记录 -->
+    <rect x="317" y="120" width="52" height="58" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 06 有记录 -->
+    <rect x="375" y="94" width="52" height="84" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 07 有记录 -->
+    <rect x="433" y="116" width="52" height="62" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 08 有记录 -->
+    <rect x="491" y="82" width="52" height="96" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 09 有记录 -->
+    <rect x="549" y="108" width="52" height="70" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 10 有记录 -->
+    <rect x="607" y="90" width="52" height="88" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 11 有记录 -->
+    <rect x="665" y="124" width="52" height="54" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 12 暂停 -->
+    <rect x="723" y="74" width="52" height="104" rx="3" fill="var(--density-paused, #c9c9c6)"/>
+    <!-- 13 有记录 -->
+    <rect x="781" y="112" width="52" height="66" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 14 有记录 -->
+    <rect x="839" y="86" width="52" height="92" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 15 有记录 -->
+    <rect x="897" y="100" width="52" height="78" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 16 有记录 -->
+    <rect x="955" y="118" width="52" height="60" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 17 有记录 -->
+    <rect x="1013" y="96" width="52" height="82" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 18 有记录 -->
+    <rect x="1071" y="130" width="52" height="48" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <!-- 19 空档 -->
+    <rect x="1129" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 20 空档 -->
+    <rect x="1187" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 21 空档 -->
+    <rect x="1245" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 22 空档 -->
+    <rect x="1303" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <!-- 23 空档 -->
+    <rect x="1361" y="170" width="52" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+  </g>
+
+  <g id="density-highlight" data-layer="highlight">
+    <!-- 暂停态记号：两条竖杆，落在 12 点槽内 -->
+    <rect x="739" y="112" width="6" height="28" rx="2" fill="var(--muted, #77777a)"/>
+    <rect x="753" y="112" width="6" height="28" rx="2" fill="var(--muted, #77777a)"/>
+    <!-- 当前时刻标记线：16 点处 -->
+    <line x1="984" y1="28" x2="984" y2="178" stroke="var(--ink, #161617)" stroke-width="2" stroke-dasharray="6 6"/>
+  </g>
+
+  <g id="density-axis" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" fill="var(--muted, #77777a)">
+    <text x="53" y="212" text-anchor="middle">00</text>
+    <text x="285" y="212" text-anchor="middle">04</text>
+    <text x="517" y="212" text-anchor="middle">08</text>
+    <text x="749" y="212" text-anchor="middle">12</text>
+    <text x="981" y="212" text-anchor="middle">16</text>
+    <text x="1213" y="212" text-anchor="middle">20</text>
+    <text x="1387" y="212" text-anchor="middle">24</text>
+  </g>
+
+  <g id="density-legend" data-layer="annotation" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="20" fill="var(--ink, #161617)">
+    <rect x="53" y="228" width="30" height="26" rx="3" fill="var(--density-active, #2f8f5b)"/>
+    <text x="95" y="248">有记录</text>
+    <rect x="250" y="246" width="30" height="8" rx="3" fill="var(--density-gap, #d9d9d6)"/>
+    <text x="292" y="248">空档</text>
+    <rect x="430" y="228" width="30" height="26" rx="3" fill="var(--density-paused, #c9c9c6)"/>
+    <text x="472" y="248">暂停</text>
+    <text x="600" y="248" fill="var(--muted, #77777a)">柱高 = 落盘帧数 / pHash 变化次数；缓冲最近 20 分钟按分钟分桶，保留 3 天</text>
+  </g>
+</svg>

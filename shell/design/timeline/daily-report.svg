@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" width="720" height="960" role="img" aria-label="日报：时间段概览、关键事件列表、时长统计条">
+  <!--
+    DIP 口径：360×480（@2x 画布 720×960，几何按 2 倍像素写）。
+    口径对齐 TIMELINE §2.4：环形缓冲默认最近 20 分钟、按分钟分桶、保留 3 天；日报为 inference，每句带 sources（§4.3 / §十三）。
+    日报三态：pending / generating / generated，异步可中断，不在 UI 线程同步等模型（§十六）。
+  -->
+
+  <g id="background" data-layer="background">
+    <rect x="0" y="0" width="720" height="960" fill="var(--paper, #fbfbfa)"/>
+  </g>
+
+  <g id="report-panel" data-layer="container">
+    <rect x="16" y="16" width="688" height="928" rx="22"
+          fill="var(--paper, #fbfbfa)" stroke="var(--line, #e7e7e5)"/>
+  </g>
+
+  <g id="report-header" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="40" y="68" font-size="26" font-weight="600" fill="var(--ink, #161617)">2026-12-15</text>
+    <text x="40" y="104" font-size="20" fill="var(--muted, #77777a)">时段概览 · 缓冲最近 20 分钟，按分钟分桶，保留 3 天</text>
+  </g>
+
+  <g id="report-status" data-layer="highlight" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <rect x="560" y="52" width="120" height="32" rx="16" fill="var(--evidence, #2f8f5b)"/>
+    <text x="620" y="74" text-anchor="middle" font-size="18" font-weight="600" fill="var(--btn-ink, #ffffff)">已生成</text>
+  </g>
+
+  <g id="report-summary" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="40" y="156" font-size="20" fill="var(--muted, #77777a)">今日总结（Inference · 带 sources）</text>
+    <text x="40" y="192" font-size="22" fill="var(--ink, #161617)">向导停在完成页；启动与关闭均未确认。</text>
+    <text x="40" y="226" font-size="22" fill="var(--ink, #161617)">编辑器里整理了落地规格文档，期间出现一次 RecallAccessError。</text>
+    <text x="40" y="260" font-size="18" fill="var(--muted, #77777a)">来源：事件 8123 / 8124 / 8131（kind: inference，逐句可追链）</text>
+  </g>
+
+  <g id="report-events" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="40" y="320" font-size="20" fill="var(--muted, #77777a)">关键事件</text>
+
+    <line x1="40" y1="340" x2="680" y2="340" stroke="var(--line, #e7e7e5)"/>
+    <text x="40" y="372" font-size="20" fill="var(--muted, #77777a)">16:04</text>
+    <text x="160" y="372" font-size="22" fill="var(--ink, #161617)">Code.exe</text>
+    <text x="300" y="372" font-size="20" fill="var(--muted, #77777a)">在「保存」对话框确认文件名</text>
+    <text x="680" y="372" text-anchor="end" font-size="18" fill="var(--muted, #77777a)">来源 2</text>
+
+    <line x1="40" y1="396" x2="680" y2="396" stroke="var(--line, #e7e7e5)"/>
+    <text x="40" y="428" font-size="20" fill="var(--muted, #77777a)">15:41</text>
+    <text x="160" y="428" font-size="22" fill="var(--ink, #161617)">设置</text>
+    <text x="300" y="428" font-size="20" fill="var(--muted, #77777a)">切到了「隐私」面板</text>
+    <text x="680" y="428" text-anchor="end" font-size="18" fill="var(--muted, #77777a)">来源 1</text>
+
+    <line x1="40" y1="452" x2="680" y2="452" stroke="var(--line, #e7e7e5)"/>
+    <text x="40" y="484" font-size="20" fill="var(--muted, #77777a)">15:12</text>
+    <text x="160" y="484" font-size="22" fill="var(--ink, #161617)">浏览器</text>
+    <text x="300" y="484" font-size="20" fill="var(--muted, #77777a)">打开了「落地规格」文档</text>
+    <text x="680" y="484" text-anchor="end" font-size="18" fill="var(--muted, #77777a)">来源 3</text>
+  </g>
+
+  <g id="report-stats" data-layer="content" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="40" y="552" font-size="20" fill="var(--muted, #77777a)">时长统计（按应用）</text>
+
+    <rect x="40" y="584" width="272" height="40" rx="12" fill="var(--stat-1, #2f8f5b)"/>
+    <rect x="312" y="584" width="201" height="40" fill="var(--stat-2, #7aa8c9)"/>
+    <rect x="513" y="584" width="110" height="40" fill="var(--stat-3, #b53a2c)"/>
+    <rect x="623" y="584" width="65" height="40" rx="12" fill="var(--stat-4, #c9c9c6)"/>
+
+    <rect x="40" y="660" width="20" height="20" rx="6" fill="var(--stat-1, #2f8f5b)"/>
+    <text x="70" y="677" font-size="18" fill="var(--ink, #161617)">Code.exe 42%</text>
+    <rect x="240" y="660" width="20" height="20" rx="6" fill="var(--stat-2, #7aa8c9)"/>
+    <text x="270" y="677" font-size="18" fill="var(--ink, #161617)">浏览器 31%</text>
+    <rect x="420" y="660" width="20" height="20" rx="6" fill="var(--stat-3, #b53a2c)"/>
+    <text x="450" y="677" font-size="18" fill="var(--ink, #161617)">设置 17%</text>
+    <rect x="560" y="660" width="20" height="20" rx="6" fill="var(--stat-4, #c9c9c6)"/>
+    <text x="590" y="677" font-size="18" fill="var(--ink, #161617)">其他 10%</text>
+  </g>
+
+  <g id="report-annotation" data-layer="annotation" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="18" fill="var(--muted, #77777a)">
+    <text x="40" y="748">注：日报允许调模型且限频；抽取零模型（§14.2 / §十六）。</text>
+    <text x="40" y="782">追链规则：日报每句 → 事件 → 截图；反向不成立，截图不必都进事件（§十三）。</text>
+    <text x="40" y="816">三态：pending 待生成 / generating 生成中 / generated 已生成；可中断，回头再看。</text>
+    <text x="40" y="850">字体族：system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif；字号 @2x：标题 26 / 正文 22 / 次要 20 / 注释 18。</text>
+  </g>
+</svg>
