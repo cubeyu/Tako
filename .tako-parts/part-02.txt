@@ -1,0 +1,170 @@
+    {
+      "page": "goo.html",
+      "id": "state-working",
+      "status": "pass",
+      "detail": "state 'working' reachable via window.tako.set; pixels differing from idle: 773",
+      "evidence": [
+        "goo-working.png"
+      ],
+      "metric": {
+        "diff_px": 773
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-happy",
+      "status": "pass",
+      "detail": "state 'happy' reachable via window.tako.set; pixels differing from idle: 2495",
+      "evidence": [
+        "goo-happy.png"
+      ],
+      "metric": {
+        "diff_px": 2495
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-oops",
+      "status": "pass",
+      "detail": "state 'oops' reachable via window.tako.set; pixels differing from idle: 501",
+      "evidence": [
+        "goo-oops.png"
+      ],
+      "metric": {
+        "diff_px": 501
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-sleeping",
+      "status": "pass",
+      "detail": "state 'sleeping' reachable via window.tako.set; pixels differing from idle: 1645",
+      "evidence": [
+        "goo-sleeping.png"
+      ],
+      "metric": {
+        "diff_px": 1645
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-dizzy",
+      "status": "pass",
+      "detail": "state 'dizzy' reachable via window.tako.set; pixels differing from idle: 1414",
+      "evidence": [
+        "goo-dizzy.png"
+      ],
+      "metric": {
+        "diff_px": 1414
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-puddle",
+      "status": "pass",
+      "detail": "state 'puddle' reachable via window.tako.set; pixels differing from idle: 3360",
+      "evidence": [
+        "goo-puddle.png"
+      ],
+      "metric": {
+        "diff_px": 3360
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-guilty",
+      "status": "pass",
+      "detail": "state 'guilty' reachable via window.tako.set; pixels differing from idle: 1312",
+      "evidence": [
+        "goo-guilty.png"
+      ],
+      "metric": {
+        "diff_px": 1312
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "state-api",
+      "status": "pass",
+      "detail": "window.tako.state() -> guilty",
+      "evidence": [],
+      "metric": {
+        "state": "guilty"
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "leg-geometry-idle",
+      "status": "info",
+      "detail": "measured leg reach beyond head circle; compare Mac ratios in QA.md",
+      "evidence": [
+        "goo-idle.png"
+      ],
+      "metric": {
+        "outside_ink_px": 1168,
+        "max_reach_px": 69.3,
+        "exposed_length_ratio_R": 0.58,
+        "sectors": [
+          {
+            "angle": 52,
+            "reach_px": 66.7,
+            "exposed_ratio": 0.52
+          },
+          {
+            "angle": 76,
+            "reach_px": 64.4,
+            "exposed_ratio": 0.46
+          },
+          {
+            "angle": 100,
+            "reach_px": 60.2,
+            "exposed_ratio": 0.37
+          },
+          {
+            "angle": 124,
+            "reach_px": 69.3,
+            "exposed_ratio": 0.58
+          },
+          {
+            "angle": 148,
+            "reach_px": 50.9,
+            "exposed_ratio": 0.16
+          }
+        ]
+      }
+    },
+    {
+      "page": "goo.html",
+      "id": "leg-group-audit",
+      "status": "pass",
+      "detail": "BRIEF §3 新口径：静息 4 条短腿 + 蹼，侧须仅 working 出现。源码腿组数=4，锥度 0.30/0.16/0.10R=有，蹼=有；静息侧须带=0px，working 侧须带=260px；腿外露比≈0.58R（径向），竖向外露=0.32R（脚在 cy+1.24R，应露约 0.24R）。",
+      "evidence": [
+        "goo-idle.png",
+        "goo-working.png"
+      ],
+      "metric": {
+        "leg_count_source": 4,
+        "taper_ok": true,
+        "web_present": true,
+        "idle_strand_band_px": 0,
+        "working_strand_band_px": 260,
+        "leg_exposed_ratio_R": 0.58,
+        "vertical_exposed_ratio_R": 0.32,
+        "sectors": [
+          {
+            "angle": 52,
+            "reach_px": 66.7,
+            "exposed_ratio": 0.52
+          },
+          {
+            "angle": 76,
+            "reach_px": 64.4,
+            "exposed_ratio": 0.46
+          },
+          {
+            "angle": 100,
+            "reach_px": 60.2,
+            "exposed_ratio": 0.37
+          },
+          {
+            "angle": 124,
