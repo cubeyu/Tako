@@ -38,7 +38,7 @@ Mac 上的 Tako 是一只黏在窗口上的小章鱼：它看得见你正开着�
 
 ### 一、安装包（不用装 Python，推荐）
 
-到 [Releases](https://github.com/cubeyu/Tako/releases/tag/windows-preview) 下 `Tako-win-x64.zip`
+到 [Releases](https://github.com/cubeyu/Tako-Win/releases/tag/windows-preview) 下 `Tako-win-x64.zip`
 （普通 64 位电脑；骁龙那类 ARM 电脑下对应的 arm64 包），解压。解压后里面是：
 
 - `tako-shell.exe`：壳，**双击这个**，不是里面的 `Tako.exe`。
@@ -52,7 +52,7 @@ Mac 上的 Tako 是一只黏在窗口上的小章鱼：它看得见你正开着�
 ### 二、源码（要有 Python 3.10+）
 
 ```powershell
-git clone https://github.com/cubeyu/Tako.git
+git clone https://github.com/cubeyu/Tako-Win.git
 cd Tako
 .\windows\tako.ps1
 ```
