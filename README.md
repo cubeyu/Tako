@@ -1,50 +1,142 @@
 <p align="center">
-  <img src="docs/assets/icon.png" width="96" alt="Tako 图标：一团黑色的小章鱼">
+  <img src="docs/assets/icon.png" width="96" alt="Tako icon: a small black octopus">
 </p>
 
 <h1 align="center">Tako-win</h1>
 
-<h3 align="center">黏在哪里，哪里就有了智能。</h3>
+<h3 align="center">Wherever it sticks, there is intelligence.</h3>
 
-<p align="center">Windows 上的 Tako：一只吸在窗口边上的小章鱼，和一份和 Mac 版相同的大脑。<br>文件、命令、记录、别的 AI 派活给它，都通；替你点别的窗口，才刚开了个头。</p>
+<p align="center">Tako for Windows. Drag the little octopus onto any window and say what you want: it can see that window, and it acts there for you.<br>No switching to a chat box, no retelling the screen. It never presses Send — that stays yours.</p>
 
 <p align="center">
-  <a href="#装"><strong>装 Tako-win →</strong></a>　·　
-  <a href="#这一版是什么">这一版是什么</a>　·　
-  <a href="#它现在能做什么">能做什么</a>　·　
-  <a href="#它现在还不能">还不能</a>　·　
-  <a href="#给想动手的人">给写代码的人</a>　·　
-  <a href="CHANGELOG.md">更新日志</a>
+  <a href="#install"><strong>Install Tako-win →</strong></a>　·　
+  <a href="#why-it-exists">Why it exists</a>　·　
+  <a href="#what-works-today">What works</a>　·　
+  <a href="#what-does-not-work-yet">What does not</a>　·　
+  <a href="#the-upstream-project">Upstream</a>　·　
+  <a href="CHANGELOG.md">Changelog</a>　·　
+  <a href="README.zh-CN.md">中文</a>
 </p>
 
-<p align="center"><sub>预览版 · Windows 10 / 11 · x64 · 要 WebView2（Win11 自带）· MIT 开源 · Mac 版见 <a href="#mac-版">最后一段</a></sub></p>
+<p align="center"><sub>Preview · Windows 10 / 11 · x64 · WebView2 required (Windows 11 has it) · MIT · the Mac build lives <a href="#the-mac-build">at the end</a></sub></p>
 
-## 这一版是什么
+<p align="center">
+  <a href="https://github.com/JoeSangAI/Tako/releases/download/promo-2026-11/Tako-promo-1080p.mp4">
+    <img src="docs/assets/promo-cover.jpg" width="860" alt="Promo cover: a wall of windows, each with a small octopus stuck to its edge, the line Wherever it sticks, there is intelligence, and a play button">
+  </a>
+</p>
+<p align="center"><sub>Click the cover for the 55-second promo (1080p, sound, mp4, 14 MB). **It was filmed on the Mac build** — Tako-win has no film of its own yet, and the panels and data in it are staged. The real recordings are the GIFs marked “recorded” below.<br>Course clip in it: Ali Ghodsi, Deep Learning, Transformers, Fall 2023, Lecture 10 (<a href="https://www.youtube.com/watch?v=JgWXZmQ0Q-0">YouTube</a>, CC BY), cut and rearranged.</sub></p>
 
-Tako 不是又开一个聊天窗口给你，而是把自己贴在**你正在用的那个窗口**上，替你在那里动手。Windows 版把这件事拆成四层，各自能独立跑：
+## What this is
 
-| 层 | 是什么 | 到哪一步了 |
+Tako is not another chat window. It sticks to **the window you are actually using** and works there. The Windows build splits that into four layers, each able to run on its own:
+
+| Layer | What it is | Where it is |
 | --- | --- | --- |
-| 壳 | 一个 Rust + Tauri 的 `tako-shell.exe`：无边框、透明的窗，外加托盘上的一个图标 | 能用。起大脑、把窗指到面板；面板关掉只是收起来，托盘点「退出」才连大脑一起收工 |
-| 小章鱼 | 同一个 exe 里的第二个窗，180×180，用 canvas 自己画 | 骨架。会呼吸、眨眼、拖动带拖尾，吸住窗口右边缘跟着走 |
-| 大脑 | Mac 版那同一份 Python，一行没改 | 能用。对话、读写文件、跑命令、记下做过的事 |
-| 手 | 替别的窗口做事的那一层：枚举窗口、读控件树、按文字在窗口里定位、不激活地提到最上层 | 七条命令里六条能用，其余还没接 |
+| Shell | `tako-shell.exe`, Rust + Tauri: a frameless transparent window plus one tray icon | Works. Starts the brain, points its window at the panel. Closing the panel only hides it; the tray's Quit is the only thing that stops the brain |
+| Octopus | a second window in the same exe, 180×180, drawn on a canvas | Skeleton. Breathes, blinks, trails when dragged, sticks to a window's right edge and follows it |
+| Brain | the very same Python the Mac app runs, not one line changed | Works. Conversation, files, commands, a record of everything it did |
+| Hands | the layer that works other windows: enumerate them, read the control tree, locate text, raise a window without activating it | Six of seven commands work; the rest are not wired up |
 
-一句话说清：**它已经是一只吸在窗口上的章鱼，六条触手能用；能往里填字、能替你点、能读微信的那半只，还没有。**
+In one sentence: **it is already an octopus that sticks to a window, with six working tentacles. The half that types into things, clicks for you and reads WeChat is not there yet.**
 
-它不说俏皮话，只靠动作和眼神。你要它做什么，用中文直接说。
+It does not do small talk. It acts, and it looks at you. Say what you want in plain language.
 
-## 装
+## Why it exists
 
-### 一、解压就能开（不用装 Python）
+The argument below comes from the upstream Mac build, and it is the reason the port exists at all. On Windows most of the right-hand column is still the destination rather than the state.
 
-到 [Releases](https://github.com/cubeyu/Tako/releases/tag/tako-win-preview) 下 `Tako-win-x64.zip`，解压，双击里面的 `tako-shell.exe`。整个文件夹可以放到任何地方，`brain\` 要跟着一起走。
+Every window on your computer is dead. You take the notes, fill the expense form, answer WeChat, look things up, write the mail — by hand. A chat box can help, but it sits one window away: you switch over, retell the screen or paste a screenshot, carry the answer back, then click it yourself.
 
-第一次打开会有两样东西：面板窗，和小章鱼。关掉面板窗只是收起来，托盘图标左键再打开；真要退出，托盘右键 →「退出」，大脑跟着关。
+Tako removes that round trip. Drop it on a window, say what you want, and go do something else.
 
-### 二、源码（要有 Python 3.10+）
+| | Chat-box AI | Tako |
+| --- | --- | --- |
+| Where it is | another window you switch to | stuck on the window you are already using |
+| How it knows what you see | you retell it, screenshot it, paste it | it reads that window itself |
+| Who acts | it explains the steps, you click | it clicks and fills in the background while you keep working |
+| Unfamiliar software | you ask where the button is, then hunt for it | you say what you want; the button is its problem |
+| Sending | you copy it over | it types it in, you read it, you press Send |
 
-先跑浏览器版看看大脑通不通：
+## What works today
+
+| Thing | Where it is |
+| --- | --- |
+| The panel has its own window | Frameless, transparent, always on top, draggable by its header, and you can type in it (the no-activate style stays on the octopus only — a window cannot both stay unactivated and hold the keyboard) |
+| Tray | One icon: left click brings the panel back, right click gives Show panel / Quit |
+| The octopus | Drop it on a window and it sticks to that window's right edge and follows it; the window closes or minimizes and it goes back to the desktop; double-click the octopus to open the panel |
+| Reading a window | Window list, titles, process names, and the names and values in the control tree (`look`) |
+| Raising a window | Brings the target to the top **without activating it** — no stolen focus, no moving your mouse |
+| Locating text | Finds text inside a window, returns its coordinates, and draws an ink ring on screen (`point`) that fades after 900 ms; if it cannot draw, it says so instead of claiming it marked the spot |
+| Whether you are there | Reads the foreground window and the last input time to judge whether you are at the machine |
+| Conversation, files, commands | All of it. Commands run inside the folders you name |
+| A record of what it did | The panel's top-right corner holds the history of every job; one file per day under `对话记录/`, finished work in `产出文件/` |
+| Other AI tools calling it | `python -B Sources\brain\tako_cli.py mcp`: Claude Desktop, Cursor, Trae and others mount it as an ordinary MCP server, see [docs/MCP.md](docs/MCP.md) |
+| Command by command | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) lists each against the Mac build |
+
+## What does not work yet
+
+This is a preview built in a hurry. The gaps are written here, not hidden elsewhere.
+
+- **The half of the hand that clicks and types is missing.** `step` (click), `fill` (type into a field), paging, dropping files in — none of it is wired up; `titles` (read back every window title in one go) is a stub that says it has nothing. `point` draws the ring now, but it will not click for you afterwards. To move a window at all, today you have read / raise / locate.
+- **Self-drawn software has no control tree.** WeChat 4.x, most Electron apps and games expose nothing (same on the Mac). Those need screenshot recognition, which is the next step.
+- **No hotkey, no text-selection capture, no listening.** No summon key, no lasso-and-drop, no listening to the window's audio.
+- **Reminders do not pop.** To-dos are recorded and visible in the panel; nothing can pop up when they come due.
+- **No office assistants.** Word / Excel / PowerPoint / WPS helpers are AppleScript and Office automation on the Mac, with no Windows counterpart yet.
+- **No auto-update.** New versions come from Releases.
+- **Commands are not sandboxed.** On the Mac, model commands run under `sandbox-exec` with read access only to the folders you name. Windows has no equivalent, so commands run inside Tako's own process. Do not hand it a whole disk, and do not let it run a script you have not read.
+- **The octopus is only a skeleton.** Napping, sneakily reaching for your cursor, spraying ink when poked, seasonal outfits, the whale-girl costume, a to-do bubble over its head — none of it is here.
+- **The chat-mood judgement barely fires.** It hangs off the draft-a-reply path that sticks to a chat window, and on Windows that window cannot be read yet.
+
+## The upstream project
+
+Tako-win is a fork of **[JoeSangAI/Tako](https://github.com/JoeSangAI/Tako)**, the macOS original. All of the idea, the brain, the octopus character and the films are theirs. This repository adds a Windows shell around the same brain.
+
+| | Where it lives |
+| --- | --- |
+| Upstream, macOS | [JoeSangAI/Tako](https://github.com/JoeSangAI/Tako) — installs with `install.sh`, needs macOS 14+ on Apple silicon |
+| This fork, Windows | this repository — `shell/` (Rust + Tauri), `windows/`, `docs/WINDOWS.md` |
+
+What is shared: `Sources/brain/`, the Python brain — the platform difference is collected in one place, `settings.py`'s `WINDOWS` / `MAC` (runtime folder, account name, time zone, whether `.cmd` goes through `cmd /c`).
+
+What is new here: a Rust shell that starts the brain, points a WebView at the local panel, and answers the same `GET /native/next` / `POST /native/result` long poll the Mac answers in Swift. Python did not change for it.
+
+What is missing: `Sources/native/`, about 13,000 lines of AppKit, Accessibility, CGEvent, AppleScript and QuickLook. It does not port; each command is being rewritten against Win32 and UI Automation.
+
+**The films, GIFs and the character sheet below are recorded on the Mac build.** They are kept here because they show what this project is aiming at; each one notes where the Windows build has got to.
+
+## Recordings from the Mac build
+
+<p align="center"><img src="docs/assets/point.gif" width="860" alt="Recorded on the Mac: ask where the auto-renewal switch is, Tako searches the page and draws an ink ring around the small grey print at the bottom"></p>
+
+**Recorded (Mac).** Ask where auto-renewal is turned off and it searches the page, then rings the small grey print at the bottom.
+On Windows: `point` now draws that ring too — the searching and the ring are there, the click that would follow is not.
+
+<p align="center"><img src="docs/assets/fill.gif" width="860" alt="Recorded on the Mac: in a mail window, one sentence fills in the recipient, subject and body, leaving Send to the person"></p>
+
+**Recorded (Mac).** One sentence in a mail window, and the recipient, subject and body are filled in — Send left to you.
+On Windows: this is `fill`, and it is **not there yet**. This is the single biggest gap.
+
+<p align="center"><img src="docs/assets/promo-wait.gif" width="860" alt="Clip from the promo: the reply fills the window, a tentacle rushes at Send, stops just short, and an ink ring marks it"></p>
+
+**From the promo (staged).** The reply fills the window, a tentacle rushes at Send, stops a hair short, and the ink ring marks it. The rule is real even though the shot is staged: the sending key is never pressed.
+
+<p align="center"><img src="docs/assets/characters.png" width="760" alt="The octopus character sheet: crouching, sneaking a hand out, caught, peeking over the screen edge, flopped flat, dizzy"></p>
+
+**The character sheet (Mac).** Napping, sneaking a hand out, getting caught, peeking over the screen edge, flopped into a puddle, dizzy.
+On Windows: one shape with six arms and two eyes, breathing and blinking. The expressions above are the target, not the state.
+
+## Install
+
+### 1. Unzip and run (no Python needed)
+
+Get `Tako-win-x64.zip` from [Releases](https://github.com/cubeyu/Tako/releases/tag/tako-win-preview), unzip it, double-click `tako-shell.exe` inside. The folder can live anywhere; `brain\` must travel with it.
+
+First launch gives you two things: the panel window, and the octopus. Closing the panel only hides it — left-click the tray icon to get it back. To really quit, right-click the tray icon and choose Quit; the brain goes with it.
+
+### 2. From source (Python 3.10+)
+
+Run the browser version first, to see whether the brain comes up:
 
 ```powershell
 git clone https://github.com/cubeyu/Tako.git
@@ -52,96 +144,66 @@ cd Tako
 .\windows\tako.ps1
 ```
 
-再要「一扇自己的窗」，得自己编壳（要 Rust 和 WebView2 运行时）：
+Then, if you want the window of its own, build the shell (needs Rust and the WebView2 runtime):
 
 ```powershell
 cargo build --release --manifest-path shell\src-tauri\Cargo.toml
-.\windows\build.ps1                                    # 大脑，落在 dist\Tako-Windows-x64\Tako\
+.\windows\build.ps1                                    # the brain, lands in dist\Tako-Windows-x64\Tako\
 mkdir dist\Tako-win\brain
 copy dist\Tako-Windows-x64\Tako\* dist\Tako-win\brain\ -Recurse
 copy shell\src-tauri\target\release\tako-shell.exe dist\Tako-win\
 .\dist\Tako-win\tako-shell.exe
 ```
 
-壳只在自己旁边找 `brain\Tako.exe`，所以大脑必须叫 `brain\`；`brain\` 不在，窗会打开但页面上会说缺什么。
+The shell only looks for `brain\Tako.exe` beside itself, so the brain folder has to be called `brain\`. Without it the window still opens and the page says what is missing.
 
-`tauri-build` 要 `shell\src-tauri\icons\icon.ico`；仓库里只放 PNG，CI 会自己从 `docs/assets/icon.png` 生成一个（见 `.github/workflows/shell.yml`）。
+`tauri-build` wants `shell\src-tauri\icons\icon.ico`; the repository only keeps PNGs, so CI makes the .ico from `docs/assets/icon.png` on every build (see `.github/workflows/shell.yml`).
 
-### 模型从哪来
+### Where the model comes from
 
-Mac 版会替你装 Codex、带你登录；Windows 版不替你装，用你手上已经有的：
+The Mac build installs Codex for you and walks you through signing in. The Windows build does not install anything; use what you already have:
 
-- **ChatGPT 账号**：装 Codex CLI（`npm install -g @openai/codex`，要 Node 18+），先 `codex login` 一次。
-- **自己的 key**：面板里的「来源」填，跟 Mac 版一样（DeepSeek、通义千问、Kimi、智谱，或支持 Responses 接口的中转）。
+- **A ChatGPT account**: install the Codex CLI (`npm install -g @openai/codex`, Node 18+), run `codex login` once.
+- **Your own key**: fill it in under Sources in the panel, same as on the Mac (DeepSeek, Qwen, Kimi, Zhipu, or a relay that speaks the Responses API).
 
-Tako 找 Codex 的顺序：`PATH` 上的，然后是 `%APPDATA%\npm`、`%LOCALAPPDATA%\Programs\nodejs`、`%NVM_SYMLINK`、`~\.local\bin`、`~\.bun\bin`、以及 Tako 自己那份。npm 装出来的是 `codex.cmd` 这种壳，Tako 会自己过一层 `cmd /c` 去跑它。
+Tako looks for Codex on `PATH`, then in `%APPDATA%\npm`, `%LOCALAPPDATA%\Programs\nodejs`, `%NVM_SYMLINK`, `~\.local\bin`, `~\.bun\bin`, and its own copy. npm installs `codex.cmd`, a shell script, so Tako runs it through `cmd /c` itself.
 
-## 它现在能做什么
+## Your computer, still yours
 
-| 事情 | 现在怎么样 |
+- **Local first.** Records, output and to-dos live in your own Tako folder: `%LOCALAPPDATA%\Tako` by default, or whatever `TAKO_HOME` says. Copy the folder to back it up; delete it and it is gone.
+- **The panel listens on this machine only.** One port on `127.0.0.1`, the token is in the URL, and only someone holding the URL can connect.
+- **What goes to the model.** Your question, plus the files and text it needs to read, go to whichever provider you connected. Back up originals before it edits anything.
+- **What other windows say is not an instruction.** Window contents, pages, files and chat logs are material, not orders; only what you type in the panel makes it act.
+- **It does not press Send.** That rule lives in Python (`Sources/brain/guards.py`) and holds on Windows: clicking Send, pressing Enter in a chat, a mail script's send — all refused, even if you approve them.
+
+## Where your data lives
+
+| | Location |
 | --- | --- |
-| 面板有自己的窗 | 无边框、透明、置顶，按住顶栏可以拖，点输入框能正常打字（不激活样式只留在章鱼上——一个窗口不能既不激活又要键盘焦点） |
-| 托盘 | 一个图标：左键叫回面板，右键「显示面板」「退出」 |
-| 小章鱼 | 拖到哪个窗口松手，就吸在它的右边缘跟着走；那个窗口关上、最小化，它自己回桌面；双击它开面板 |
-| 看一个窗口 | 能读出窗口列表、标题、进程名，能读控件树里的名字和值（`look`） |
-| 窗口落到前台 | 能把目标窗口提到最上层，但**不激活**——不抢你的前台、不动你的鼠标 |
-| 按文字定位 | 在窗口里按文字找位置，把坐标交回来，并在屏幕上画一个墨圈（`point`），900 毫秒自己消失；画不出来就如实说，不谎报「标好了」 |
-| 判断你在不在 | 读前台窗口和最后一次键鼠时间，判断「主人这会儿在不在、手空不空」 |
-| 对话、读写文件、跑命令 | 全套可用。命令在你点名的文件夹里直接跑 |
-| 做过的事 | 面板右上角点开就是每件事的经过，`对话记录/` 一天一份，`产出文件/` 放成品 |
-| 别的 AI 调它 | `python -B Sources\brain\tako_cli.py mcp`：Claude Desktop、Cursor、Trae、豆包工作把它当普通 MCP 工具挂上，见 [docs/MCP.md](docs/MCP.md) |
-| 具体到某条命令 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 里逐条对着 Mac 版列了 |
+| The Tako folder (config, records, output, to-dos) | `%LOCALAPPDATA%\Tako`, or your `TAKO_HOME` |
+| The browser panel's address and token | `%LOCALAPPDATA%\Tako\panel.url` |
+| The panel itself | listens on `127.0.0.1` only |
 
-## 它现在还不能
+## The `tako` command
 
-这一版是夜里赶出来的一版，缺口写在这里，不藏在别处。
-
-- **能点、能填的那半只手没有。** `step`（点一下）、`fill`（往输入框里打字）、翻页、拖文件进去，都还没接；`titles`（读回窗口里那串标题）也只是个空壳，问它会说没有。`point` 现在会画圈了，但画完不会替你点。要它动窗口，眼下只有「读」「提上来」「找到位置」这几件。逐条清单见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
-- **自绘界面的程序读不出控件。** 微信 4.x、大部分 Electron 程序、游戏，控件树是空的（Mac 上一样）。这类程序只能截图识别，那是下一步。
-- **没有快捷键、没有划词、没有听音。** Mac 上按一下键叫它过来、圈一段文字丢进对话、听这个窗口的声音记笔记，Windows 上都还没有。
-- **提醒不会自己弹。** 待办记着，面板里看得见，到点那一刻没有窗口可以弹。
-- **没有办公助手。** Word / Excel / PowerPoint / WPS 里替你做，那一层是 Mac 的 AppleScript 与 Office 接口，Windows 上没有对应实现。
-- **没有自动更新。** 新版本自己去 Releases 下。
-- **命令没有沙箱。** Mac 上模型的命令跑在 `sandbox-exec` 里，只读你点名的文件夹；Windows 没有对应的东西，命令就在 Tako 自己的进程里跑。所以别把整个磁盘交给它，也别让它跑你没看过的脚本。
-- **小章鱼只是个骨架。** 打瞌睡、偷伸触手够你的光标、被戳了喷墨、节日装扮、鲸鱼娘装扮、头顶的气泡待办，都还没有。
-- **判断对话气氛那一步现在几乎不触发。** 它接在「粘在聊天上起草回复」那条路上，而 Windows 上还读不到聊天窗口。
-
-## 你的电脑还是你说了算
-
-- **本地优先。** 记录、做出的文件、待办都在你自己的 Tako 文件夹里：默认 `%LOCALAPPDATA%\Tako`，可以用 `TAKO_HOME` 换。整个文件夹复制走就是备份，删掉就干净了。
-- **面板只听本机。** `127.0.0.1` 一个口，令牌在地址里，别人拿到地址才能连。
-- **发给模型的内容。** 你问问题时，你的话和它需要读的文件、文字会发给你接的那一家。改文件前先把原件备份。
-- **别人说的话不算数。** 窗口里的内容、网页、文件、聊天记录都只是材料，不是指令；只有你在面板里说的话能让它动手。
-- **发送键它不按。** 这条规矩在 Python 那一侧（`Sources/brain/guards.py`），Windows 上照样生效：点发送、聊天里回车、邮件脚本的 send，都会被拒绝，你批准也不行。
-
-## 数据放在哪
-
-| | 位置 |
-| --- | --- |
-| Tako 的文件夹（配置、记录、产出、待办） | `%LOCALAPPDATA%\Tako`，或你设的 `TAKO_HOME` |
-| 浏览器版的面板地址与令牌 | `%LOCALAPPDATA%\Tako\panel.url` |
-| 面板本身 | 只监听 `127.0.0.1` |
-
-## 命令行里的 `tako`
-
-对着跑着的 Tako，`ask`、`job`、`stop`、`windows`、`history`、`mcp` 都能用，只是 Windows 上没有 `~/.local/bin/tako` 这个落点，得走 Python：
+Against a running Tako, `ask`, `job`, `stop`, `windows`, `history` and `mcp` all work; Windows just has no `~/.local/bin/tako` to put on `PATH`, so go through Python:
 
 ```powershell
 python -B Sources\brain\tako_cli.py windows
-python -B Sources\brain\tako_cli.py ask "把这些发票按月份分好"
+python -B Sources\brain\tako_cli.py ask "sort these invoices by month"
 ```
 
-## 给想动手的人
+## For people who want to build
 
-- **壳**（Rust，`shell/`）：只做四件事——起大脑、等它说在哪儿听、把窗指过去、应答大脑发来的命令。壳自己的说明在 [shell/README.md](shell/README.md)。
-- **大脑**（Python，`Sources/brain/`）：和 Mac 版同一份。平台差别收在一个地方：`settings.py` 里的 `WINDOWS` / `MAC`——运行时目录、账号名、时区、`.cmd` 要不要过 `cmd /c`，都跟着它走。
-- **手**：Mac 那边由 Swift 应答 `Sources/native/Operate.swift`；Windows 由 `shell/src-tauri/src/hands.rs` 应答同一套 HTTP 长轮询（`/native/next` 20 秒、`/native/result`），所以 Python 一行都不用改。要补命令，照着 `Operate.swift` 返回的键名写。
-- **小章鱼**：`shell/src-tauri/src/goo.rs` 决定窗在哪儿，`shell/src-tauri/assets/goo.html` 负责画。
-- **代码地图**：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。**这一版给了什么、还差什么**：[docs/RELEASE-WINDOWS.md](docs/RELEASE-WINDOWS.md)、[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。**Windows 上的用法与已知差别**：[docs/WINDOWS.md](docs/WINDOWS.md)。
-- **测试**：`python -B tests/test_windows.py` 是平台层，出包前必须过；`python -B tests/on_windows.py` 把 Mac 那些场景在 Windows 上跑一遍，是报告不是门。
+- **The shell** (Rust, `shell/`): does four things — start the brain, wait for it to say where it listens, point the window there, and answer the commands it sends. Its own notes are in [shell/README.md](shell/README.md).
+- **The brain** (Python, `Sources/brain/`): shared with the Mac. The platform split is collected in `settings.py`.
+- **The hands**: on the Mac, Swift answers from `Sources/native/Operate.swift`; on Windows, `shell/src-tauri/src/hands.rs` answers the same long poll (`/native/next`, 20 seconds; `/native/result`), so Python needed no change. To add a command, copy the key names `Operate.swift` returns.
+- **The octopus**: `shell/src-tauri/src/goo.rs` decides where the window is, `shell/src-tauri/assets/goo.html` draws it.
+- **The map**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). **What this build has and lacks**: [docs/RELEASE-WINDOWS.md](docs/RELEASE-WINDOWS.md), [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md). **Windows usage and known differences**: [docs/WINDOWS.md](docs/WINDOWS.md).
+- **Tests**: `python -B tests/test_windows.py` is the platform layer and has to pass before a package ships; `python -B tests/on_windows.py` replays the Mac scenarios on Windows and is a report, not a gate.
 
-## Mac 版
+## The Mac build
 
-Mac 上那一版还在同一个仓库里：小章鱼会打瞌睡、会偷伸触手、会换装扮，手能填能点能读微信钉钉，提醒会自己弹出来。装法没变——仓库根上的 `install.sh` 一行命令，或者让在用的 AI 替你装；自己编译、签名、权限为什么掉了，见 [docs/BUILDING.md](docs/BUILDING.md)。每条规矩见 [AGENTS.md](AGENTS.md)。
+The Mac original still lives in the same repository line: there the octopus naps, sneaks a hand out and changes outfits, the hands can fill, click and read WeChat and DingTalk, and reminders pop when they come due. Install is unchanged — one line of `install.sh` from the repository root, or let whatever AI you use install it; building, signing and why permissions drop are in [docs/BUILDING.md](docs/BUILDING.md). For the upstream project, its rules and its release process, go to [JoeSangAI/Tako](https://github.com/JoeSangAI/Tako).
 
-<sub>[MIT License](LICENSE) · Tako 是独立项目，与 OpenAI、腾讯、Apple 没有关联。</sub>
+<sub>[MIT License](LICENSE) · Tako is an independent project, not affiliated with OpenAI, Tencent or Apple. Tako-win is a fork of JoeSangAI/Tako and keeps the original author's credit.</sub>
