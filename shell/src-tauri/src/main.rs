@@ -11,7 +11,7 @@ use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
-use tauri::menu::MenuBuilder;
+use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Url};
@@ -19,8 +19,14 @@ use tauri::{AppHandle, Manager, RunEvent, Url};
 mod bridge;
 mod goo;
 mod hands;
+mod recorder;
+mod timeline;
 
 static BRAIN: Mutex<Option<Child>> = Mutex::new(None);
+
+/// Tray item handles, kept so the labels and the check can be redrawn from the brain's state.
+static TRAY_AMBIENT: Mutex<Option<CheckMenuItem>> = Mutex::new(None);
+static TRAY_RECORD: Mutex<Option<MenuItem>> = Mutex::new(None);
 
 /// The shim the Mac page expects: `window.webkit.messageHandlers.goo`.
 ///
@@ -83,6 +89,29 @@ fn show_panel(app: &AppHandle) {
     }
 }
 
+/// Re-read the tray labels and the goo state from the cached brain reply. The brain's reply is
+/// the only source: the shell keeps no second copy of paused/enabled.
+fn sync_tray(app: &AppHandle) {
+    let Some(state) = timeline::state() else { return };
+    let recording = state.enabled && !state.paused;
+    if let Ok(slot) = TRAY_AMBIENT.lock() {
+        if let Some(item) = slot.as_ref() {
+            let _ = item.set_checked(state.enabled);
+            let _ = item.set_text(if state.enabled { "屏幕智能捕捉：运行中" } else { "屏幕智能捕捉：已关闭" });
+        }
+    }
+    if let Ok(slot) = TRAY_RECORD.lock() {
+        if let Some(item) = slot.as_ref() {
+            let _ = item.set_text(if recording { "屏幕记录：停止" } else { "屏幕记录：开始" });
+        }
+    }
+    if let Some(goo) = app.get_webview_window("goo") {
+        if let Some(state_name) = timeline::goo_state() {
+            let _ = goo.eval(format!("window.tako && window.tako.set({state_name:?})"));
+        }
+    }
+}
+
 /// Mark a window `WS_EX_NOACTIVATE`: clicking it does not activate it or yank
 /// focus away from whatever the person is using. Only the goo gets this: it is
 /// a thing you poke at and never type into. The panel must not have it — a
@@ -128,6 +157,16 @@ fn main() {
             }
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
+            "ambient" => {
+                let enabled = timeline::state().map(|s| s.enabled).unwrap_or(false);
+                timeline::set_enabled(!enabled);
+                sync_tray(app);
+            }
+            "record" => {
+                let paused = timeline::state().map(|s| s.paused || !s.enabled).unwrap_or(true);
+                timeline::set_paused(!paused);
+                sync_tray(app);
+            }
             "show-panel" => show_panel(app),
             "quit" => {
                 stop_brain();
@@ -159,11 +198,20 @@ fn main() {
                 }
             }
 
-            // Tray: one icon, "显示面板" / "退出". The left click shows the panel;
-            // the right click opens this menu.
+            // Tray: the ambient switch, the record pause/resume, then the panel and quit.
+            // The left click shows the panel; the right click opens this menu.
+            let ambient = CheckMenuItemBuilder::with_id("ambient", "屏幕智能捕捉：已关闭").build(app)?;
+            let record = MenuItemBuilder::with_id("record", "屏幕记录：开始").build(app)?;
+            let show_panel = MenuItemBuilder::with_id("show-panel", "显示面板").build(app)?;
+            let quit = MenuItemBuilder::with_id("quit", "退出").build(app)?;
+            if let Ok(mut slot) = TRAY_AMBIENT.lock() {
+                *slot = Some(ambient.clone());
+            }
+            if let Ok(mut slot) = TRAY_RECORD.lock() {
+                *slot = Some(record.clone());
+            }
             let menu = MenuBuilder::new(app)
-                .text("show-panel", "显示面板")
-                .text("quit", "退出")
+                .items(&[&ambient, &record, &PredefinedMenuItem::separator(app)?, &show_panel, &quit])
                 .build()?;
 
             let mut tray = TrayIconBuilder::with_id("tako-tray")
@@ -236,7 +284,10 @@ fn main() {
                             let _ = window.navigate(url.clone());
                             if let Some((base, token)) = split_url(&url) {
                                 goo::connected(base.clone(), token.clone());
+                                timeline::connected(base.clone(), token.clone());
                                 hands::serve(handle, base, token);
+                                timeline::refresh();
+                                sync_tray(&handle);
                             }
                             break;
                         }
