@@ -328,9 +328,7 @@ TOOLS = [
     {
         "name": "tako_windows",
         "description": "列出 Tako 现在能看到的窗口（对应 `tako windows`），只读查询。" + FLOOR,
-        "inputSchema": {
-            "type": "object",
-            "properties": {}, "additionalProperties": False},
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "tako_history",
