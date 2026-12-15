@@ -19,10 +19,36 @@ from urllib.parse import parse_qs, urlparse
 
 import records
 import wechat_reader as reader
-from settings import DINGTALK, HAS_WECHAT, HERE, INBOX, RUNTIME
+from settings import DINGTALK, HAS_WECHAT, HERE, INBOX, RUNTIME, local_today
 
 for _kind, _suffix in (("image/heic", ".heic"), ("image/heif", ".heif"), ("image/avif", ".avif"), ("image/webp", ".webp")):
     mimetypes.add_type(_kind, _suffix)
+
+
+# ---- timeline capture switch: the only source of truth for `enabled` / `paused` ----
+# Persisted to timeline.json in the same runtime folder as working.json (`settings.RUNTIME`); the
+# file holds only {enabled, paused, since}. Task-level capture has not been wired up yet, so
+# GET /timeline/today returns an empty items list.
+TIMELINE_STATE = RUNTIME / "timeline.json"
+_timeline_lock = threading.Lock()
+
+
+def _timeline_load():
+    with contextlib.suppress(OSError, ValueError):
+        found = json.loads(TIMELINE_STATE.read_text(encoding="utf-8"))
+        if isinstance(found, dict):
+            return {"enabled": bool(found.get("enabled")), "paused": bool(found.get("paused")), "since": found.get("since")}
+    # Off by default, and parked paused: a restart must not quietly resume.
+    return {"enabled": False, "paused": True, "since": None}
+
+
+def _timeline_save(state):
+    with contextlib.suppress(OSError):
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        spare = TIMELINE_STATE.with_name(TIMELINE_STATE.name + ".tmp")
+        spare.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+        os.chmod(spare, 0o600)
+        os.replace(spare, TIMELINE_STATE)
 
 
 def serve(companion, token, port, agent_token=None):
@@ -80,6 +106,17 @@ def serve(companion, token, port, agent_token=None):
                 return self.reply(page, "text/html; charset=utf-8")
             if url.path == "/state":
                 return self.reply(companion.snapshot(int(query.get("after", ["0"])[0])))
+            if url.path == "/timeline/today":
+                with _timeline_lock:
+                    state = _timeline_load()
+                return self.reply({
+                    "date": local_today(),
+                    "enabled": state["enabled"],
+                    "paused": state["paused"],
+                    "recording": state["enabled"] and not state["paused"],
+                    "items": [],  # task-level capture has not been wired up yet; rows land here later.
+                    "next_cursor": None,
+                })
             if url.path == "/chats":
                 return self.reply(reader.find_chats(query.get("q", [""])[0])[:12] if HAS_WECHAT else [])
             if url.path == "/feedback":
@@ -129,6 +166,31 @@ def serve(companion, token, port, agent_token=None):
             if url.path == "/desktop":
                 companion.submit(companion.desktop()).result(timeout=10)
                 return self.reply({"ok": True})
+            if url.path == "/timeline/pause":
+                paused = bool(body.get("paused"))
+                with _timeline_lock:
+                    state = _timeline_load()
+                    if not state["enabled"]:
+                        # Pausing something that was never on is a no-op: do not touch the state.
+                        return self.reply({"ok": True, "changed": False, "paused": state["paused"], "since": state["since"]})
+                    changed = paused != state["paused"]
+                    state["paused"] = paused
+                    state["since"] = time.time()
+                    _timeline_save(state)
+                return self.reply({"ok": True, "changed": changed, "paused": state["paused"], "since": state["since"]})
+            if url.path == "/timeline/enable":
+                enabled = bool(body.get("enabled"))
+                if enabled and body.get("consent") != "explicit":
+                    return self.reply({"ok": False, "error": "consent_required"}, code=400)
+                with _timeline_lock:
+                    state = _timeline_load()
+                    state["enabled"] = enabled
+                    # Off parks paused; coming back on it still does not look until the owner
+                    # presses resume. Mirrors recorder::policy::Privacy::set_enabled.
+                    state["paused"] = True
+                    state["since"] = time.time()
+                    _timeline_save(state)
+                return self.reply({"ok": True, "enabled": state["enabled"], "paused": state["paused"]})
             if url.path == "/entrusted/look":
                 # A draft's 填入 waits for the owner's hand to settle before the words go in, like the panel's own button.
                 return self.reply(companion.submit(companion.look_entrusted(str(body.get("id") or ""), bool(body.get("act")))).result(timeout=40 if body.get("act") else 10))
