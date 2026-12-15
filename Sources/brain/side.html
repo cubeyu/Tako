@@ -698,7 +698,7 @@ function bubble(event) {
     const [said, ...files] = event.text.split(/\n(?=\[[^\]]+\]\(<)/);
     row.textContent = said;
     files.forEach((f) => {
-      const n = f.match(/^\[([^\]]+)\]\(<(.+)>)/);
+      const n = f.match(/^\[([^\]]+)\]\(<(.+)>\)/);
       if (!n) return;
       if (!isImage(n[2])) { row.append(`${said ? '\n' : ''}📎 ${n[1]}`); return; }
       const img = document.createElement('img');
