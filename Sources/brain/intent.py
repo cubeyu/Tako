@@ -1,95 +1,61 @@
-"""The judge → draft → rank chain: questions the reader can answer, parsing the answers, and the
-short chain that runs the battery on a light reader, drafts on the owner's main model, ranks the
-candidates on the light reader. The chain talks only through `judge_api` and a fake ask channel; it
-opens no provider connection of its own.
+"""Judge before drafting: the seven typed questions run ahead of the draft.
 
-The reader speaks plain text. A valid answer body is one JSON object with the battery's seven answer
-fields, tolerating fences, prose around it, trailing prose, and the model's own prefixes. Anything it
-cannot parse gives empty answers, never a raise.
+This is a judgment layer, not a voice for the owner: it reads the room, prepares a short note and a few
+candidate replies, and hands the decision back. Nothing here presses send, and a failed judge falls back
+to drafting without the note - the chain never breaks over a bad model answer.
+
+Three levels, in order:
+  1. the configured judge service (the decisions protocol in `judge_api.py`), for both the battery and the
+     ranking question;
+  2. the light model, when no service is configured or the service fails;
+  3. drafting without any note, when the light model also fails.
+
+The model channel is injected as `ask(instructions, text, *, tier="light") -> str` (awaitable). The tier
+splits the two jobs: judge and ranking are pure classification, so they go to the light tier; drafting
+candidate wording goes to the main tier. In production the light tier wraps `Turns._reader` (a tool-free,
+network-free throwaway thread on `light_model()`), and the main tier is the standing thread's own drafting
+this note feeds; tests pass a fake that records the tier and does not touch the network.
 """
 from __future__ import annotations
 
-import contextlib
 import json
 import re
 
-import judge
+import judge as judge_bank
 import judge_api
+from judge import JUDGE_QUESTIONS, BACKGROUND_NOTE, build_state, guidance_text, build_rank_question
 
-# The seven answer fields in battery order. Each entry keeps only the shape the chain consumes.
-ANSWER_IDS = tuple(question["id"] for question in judge.JUDGE_QUESTIONS)
+PROB_TOLERANCE = 0.02
+MAX_CANDIDATES = 3
 
-# Ranking answer: the one chosen candidate among reply_a/reply_b/reply_c.
-RANK_KEY = "best_reply"
-
-# The service fallback: when the judge channel answered, the light reader is not asked again; its tier
-# is recorded as `service` so the chain's own tier bookkeeping stays honest.
-SERVICE_TIER = "service"
+_NUMBER = (int, float)
 
 
-def _question_lines():
-    """The serialized battery questions: one line per question, for a reader that reads text.
-
-    The line is `id <type>: instructions` plus the option labels (choice), the ten scenes (score), or
-    the false/true pair (noul). The whole battery's fixed, so the strings here are built once and kept
-    alongside `judge.JUDGE_QUESTIONS`.
-    """
-    lines = []
-    for question in judge.JUDGE_QUESTIONS:
-        kind = question["type"]
-        if kind == "choice":
-            options = "; ".join(f"{option}={judge.CHOICE_LABELS[option]}" for option in question["options"])
-            line = f"{question['id']} <choice>: {question['instructions']} 选项: {options}"
-        elif kind == "score":
-            scenes = "；".join(f"{bin['score']}={bin['scene']}" for bin in question["levels"])
-            line = f"{question['id']} <score>: {question['instructions']} 档位: {scenes}"
-        else:
-            pair = judge.NOUL_CRITERIA[question["id"]]
-            line = f"{question['id']} <noul>: {question['instructions']} 0={pair['false']}; 1={pair['true']}"
-        lines.append(line)
-    return lines
+def _as_number(value):
+    """A real number, rejecting booleans; None otherwise."""
+    if isinstance(value, bool) or not isinstance(value, _NUMBER):
+        return None
+    return float(value)
 
 
-def question_lines():
-    return list(_question_lines())
-
-
-def judge_instructions():
-    """What the reader is told before answering the battery. Plain text; the answer expected is one
-    JSON object with the seven fields (the reader is told the field names and the allowed shapes)."""
-    return (
-        "You are the other-side judge in a chat between two people. Read the conversation state and "
-        "answer the seven questions below. Reply with exactly one JSON object; no prose, no code fence. "
-        "Every probabilities map must be a plain {option: number} with the option value exactly as listed, "
-        "numbers between 0 and 1, summing to 1.\n\n"
-        + "\n".join(question_lines())
-    )
-
-
-def rank_instructions(candidates):
-    """The ranking question alone, its candidates the actual replies this turn."""
-    question = judge.build_rank_question(candidates)
-    options = "; ".join(f"{key}={text}" for key, text in question["criteria"].items())
-    return (
-        "Pick the single best reply for the situation. Reply with exactly one JSON object, no prose, no "
-        "code fence; the probabilities map must be a plain {option: number} summing to 1.\n"
-        f"{question['id']} <choice>: {question['instructions']} 选项: {options}"
-    )
-
-
-def _strip_answer(body):
-    """From a plain-text reply, pull the first JSON object; fences, prose before/after, and a leading
-    `{`-on-its-own-line are tolerated. What stays after the object is ignored."""
-    if not body:
-        return ""
-    text = body.strip()
-    text = re.sub(r"^```(?:json|JSON)?\s*", "", text)
-    text = re.sub(r"\s*```$", "", text)
-    start = text.find("{")
+def _load_json(text):
+    """Tolerant JSON extraction: strips code fences and takes the first balanced object. None when unparseable."""
+    if not text or not str(text).strip():
+        return None
+    body = str(text).strip()
+    body = re.sub(r"^```(?:json|JSON)?\s*", "", body)
+    body = re.sub(r"\s*```$", "", body)
+    start = body.find("{")
     if start < 0:
-        return ""
+        return None
+    body = body[start:]
+    try:
+        return json.loads(body)
+    except ValueError:
+        pass
+    # Fall back to the first brace-balanced slice, in case the model added trailing prose.
     depth, in_string, escape = 0, False, False
-    for index, char in enumerate(text[start:], start):
+    for index, char in enumerate(body):
         if in_string:
             if escape:
                 escape = False
@@ -105,231 +71,237 @@ def _strip_answer(body):
         elif char == "}":
             depth -= 1
             if depth == 0:
-                return text[start:index + 1]
-    return ""
+                try:
+                    return json.loads(body[:index + 1])
+                except ValueError:
+                    return None
+    return None
 
 
-def _as_probabilities(entry, options):
-    """A probabilities map kept only if every listed option is present and the values are plain numbers
-    in (0, 1] summing to 1 (tolerance for rounding). Missing options, non-numeric, or a wrong sum
-    drops the whole entry.
-    """
-    raw = entry.get("probabilities")
-    if not isinstance(raw, dict) or not options:
+def _confidence(raw):
+    value = _as_number(raw.get("confidence")) if isinstance(raw, dict) else None
+    if value is None or not 0 <= value <= 1:
+        return 0.5
+    return value
+
+
+def _parse_noul(question, raw):
+    if not isinstance(raw, dict):
         return None
-    probabilities = {}
-    total = 0.0
-    for option in options:
-        value = raw.get(option)
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            return None
-        if not (0 <= float(value) <= 1):
-            return None
-        probabilities[option] = float(value)
-        total += float(value)
-    if abs(total - 1.0) > 0.05:
+    value = _as_number(raw.get("noul"))
+    if value is None or not 0 <= value <= 1:
         return None
-    return probabilities
+    return {"type": "noul", "noul": value, "confidence": _confidence(raw), "probabilities": {}}
 
 
-def _parse_noul(entry, question):
-    value = entry.get("noul")
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+def _parse_score(question, raw):
+    if not isinstance(raw, dict):
         return None
-    value = float(value)
-    if not (0 <= value <= 1):
+    # The service returns a zero-indexed weighted average, a decimal in 0.0~9.0; booleans are rejected.
+    value = _as_number(raw.get("score"))
+    if value is None or not 0 <= value <= 9:
         return None
-    return {"type": "noul", "noul": value, "confidence": _confidence(entry), "probabilities": {}}
+    return {"type": "score", "score": value, "confidence": _confidence(raw), "probabilities": {}}
 
 
-def _parse_choice(entry, question):
-    choice = entry.get("choice")
-    options = tuple(question["options"])
+def _parse_choice(question, raw):
+    options = question["options"]
+    if not isinstance(raw, dict):
+        return None
+    choice = raw.get("choice")
     if choice not in options:
         return None
-    probabilities = _as_probabilities(entry, options)
-    if probabilities is None:
+    probabilities = raw.get("probabilities")
+    if not isinstance(probabilities, dict):
         return None
-    return {"type": "choice", "choice": choice, "confidence": _confidence(entry), "probabilities": probabilities}
-
-
-def _parse_score(entry, question):
-    score = entry.get("score")
-    if isinstance(score, bool) or not isinstance(score, (int, float)):
+    vals = {}
+    for option in options:
+        prob = _as_number(probabilities.get(option))
+        if prob is None or not 0 <= prob <= 1:
+            return None
+        vals[option] = prob
+    if abs(sum(vals.values()) - 1) > PROB_TOLERANCE:
         return None
-    score = float(score)
-    if not (0 <= score <= 9):
+    return {"type": "choice", "choice": choice, "confidence": _confidence(raw), "probabilities": vals}
+
+
+_PARSERS = {"noul": _parse_noul, "score": _parse_score, "choice": _parse_choice}
+
+
+def _parse_answer(question, raw):
+    parser = _PARSERS[question["type"]]
+    try:
+        return parser(question, raw)
+    except (TypeError, ValueError, AttributeError):
         return None
-    return {"type": "score", "score": score, "confidence": _confidence(entry), "probabilities": {}}
 
 
-def _confidence(entry):
-    raw = entry.get("confidence")
-    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-        return None
-    return float(raw) if 0 <= float(raw) <= 1 else None
+def _question_lines():
+    lines = []
+    for number, question in enumerate(JUDGE_QUESTIONS, 1):
+        line = f"{number}. {question['id']} ({question['type']}): {question['instructions']}"
+        if question["type"] == "choice":
+            line += " Options: " + ", ".join(question["options"])
+        elif question["type"] == "score":
+            line += " Bins: " + "; ".join(f"{bin['score']}={bin['scene']}" for bin in question["levels"])
+        lines.append(line + " " + BACKGROUND_NOTE)
+    return "\n".join(lines)
 
 
-def parse_answers(body):
-    """Parse a reader's plain-text reply into the seven answer entries.
-
-    Each entry is kept only if its type and values are in range and its probabilities are complete.
-    A choice the reader invented, a score out of 0~9, or an out-of-range noul drops that question; the
-    other answers survive. An unparseable body gives `{}`.
-    """
-    object_text = _strip_answer(body)
-    if not object_text:
-        return {}
-    with contextlib.suppress(ValueError, TypeError, AttributeError):
-        raw = json.loads(object_text)
-    else:
-        parsed = {}
-        if isinstance(raw, dict):
-            for question in judge.JUDGE_QUESTIONS:
-                entry = raw.get(question["id"])
-                if not isinstance(entry, dict):
-                    continue
-                kind = question["type"]
-                kept = (_parse_noul(entry, question) if kind == "noul" else
-                        _parse_choice(entry, question) if kind == "choice" else
-                        _parse_score(entry, question))
-                if kept:
-                    parsed[question["id"]] = kept
-        return parsed
-    return {}
-
-
-def _parse_rank(body, candidates):
-    """The ranking answer: one chosen candidate among the actual ones; a wrong choice falls back to None."""
-    question = judge.build_rank_question(candidates)
-    options = tuple(question["criteria"].keys())
-    raw = json.loads(_strip_answer(body)) if _strip_answer(body) else {}
-    entry = raw.get(RANK_KEY) if isinstance(raw, dict) else None
-    if not isinstance(entry, dict):
-        return None
-    choice = entry.get("choice")
-    probabilities = _as_probabilities(entry, options) if choice in options else None
-    if choice not in options or probabilities is None:
-        return None
-    return {"choice": choice, "probabilities": probabilities}
-
-
-def _candidate_texts(text):
-    """Split a draft reply into numbered candidates. The reader is asked for `1. ... 2. ... 3. ...`;
-    any numbering the reader used is accepted. A bare line without a number is kept as its own candidate.
-    """
-    lines = [line.strip() for line in str(text).splitlines() if line.strip()]
-    candidates, current = [], None
-    number = re.compile(r"^\s*(\d+)[.、)]\s*(.*)$")
-    for line in lines:
-        match = number.match(line)
-        if match:
-            current = match.group(2).strip()
-            if current:
-                candidates.append(current)
-        elif line:
-            candidates.append(line)
-    return [candidate for candidate in candidates if candidate]
-
-
-def _pick_ranked(rank, candidates):
-    """Map the chosen reply key back to the candidate text; a missing key falls back to the first."""
-    if not candidates:
-        return ""
-    question = judge.build_rank_question(candidates)
-    keys = tuple(question["criteria"].keys())
-    choice = (rank or {}).get("choice")
-    if choice in keys:
-        index = keys.index(choice)
-        if index < len(candidates):
-            return candidates[index]
-    return candidates[0]
-
-
-async def judge(messages, relationship, ask=None):
-    """Run the seven-question battery on the auxiliary channel.
-
-    Order: the configured judge service first; if it is unconfigured, fails, or returns nothing usable,
-    the light-model reader (the `ask` channel). A service answer is recorded on tier `service`, so the
-    fallback only runs when the service gave no answers.
-
-    Returns the parsed `answers` dict (empty when nothing usable came back) and the tier the last
-    answer came from. The chain never raises here.
-    """
-    state = judge.build_state(messages, relationship)
-    questions = [judge.question_payload(question) for question in judge.JUDGE_QUESTIONS]
-    answers, tier = {}, None
-
-    if judge_api.configured():
-        service_answers, _, error = judge_api.decide(state, questions)
-        if not error:
-            kept = {}
-            for question in judge.JUDGE_QUESTIONS:
-                entry = service_answers.get(question["id"])
-                if isinstance(entry, dict):
-                    # The service answers are already in battery shape; re-validate them here so an out-of-range
-                    # or malformed service field does not reach the chain.
-                    kind = question["type"]
-                    parsed = (_parse_noul(entry, question) if kind == "noul" else
-                              _parse_choice(entry, question) if kind == "choice" else
-                              _parse_score(entry, question))
-                    if parsed:
-                        kept[question["id"]] = parsed
-            if kept:
-                answers, tier = kept, SERVICE_TIER
-
-    if not answers and ask is not None:
-        body = await ask(judge_instructions(), state, tier="light")
-        answers = parse_answers(body)
-        if answers:
-            tier = "light"
-    return answers, tier
-
-
-def _draft_instructions(candidates_hint, guidance):
-    """What the main model is told when drafting: pick from the context, write the numbered replies.
-    The guidance line is the judge's note; empty when the judge gave nothing."""
-    note = f"\n对方情况判断：\n{guidance}" if guidance else ""
+def judge_instructions():
+    """The 'only JSON' instruction for the seven-question battery."""
     return (
-        "You are drafting replies on behalf of the owner. Read the conversation and write 2-3 candidate "
-        "replies, each on its own numbered line `1. ...`. Keep them in the owner's voice, fit the other "
-        "person's need, and do not invent facts the owner does not have."
-        + note + candidates_hint
+        "You are judging a chat before a reply is drafted. You only read what you are given; you do not write "
+        "to anyone. Answer with exactly one JSON object, no prose, no code fence, no extra text.\n"
+        "Shape: one entry per question below, keyed by its id. Each entry carries \"type\" and the value for its "
+        "kind: \"noul\" = a number 0~1; \"choice\" = one option plus \"probabilities\" over every option; "
+        "\"score\" = an integer 0~9. Every entry also carries \"confidence\" 0~1.\n\n"
+        f"{_question_lines()}\n\n"
+        "For choice questions, probabilities must cover every option and sum to 1. "
+        + BACKGROUND_NOTE
     )
 
 
-async def draft_with_intent(messages, relationship, ask=None, history_context="", current_job=None):
-    """The full judge → draft → rank chain for one turn.
+def _validate_service(answers):
+    """Validate a service answers dict through the same per-question parsers; one bad item drops only it."""
+    parsed = {}
+    for question in JUDGE_QUESTIONS:
+        entry = _parse_answer(question, (answers or {}).get(question["id"]))
+        if entry:
+            parsed[question["id"]] = entry
+    return parsed
 
-    1. Battery on the auxiliary channel (service first, light reader second).
-    2. Draft 2-3 candidates on the main model (`ask` called with tier `main`); the judge note rides along.
-    3. Rank the candidates on the light reader; a single candidate skips ranking; a ranking failure falls
-       back to the first candidate.
 
-    Returns `{"draft", "candidates", "guidance", "answers", "judge_tier"}`. No model, no network here:
-    the `ask` channel and `judge_api` are the only way out.
+async def _judge_state(state, ask):
+    """Run the battery against one built state.
+
+    Level 1: the configured judge service. Level 2: the light model. A failed call or unparseable answer
+    drops everything; a question that fails validation drops only that question. No exception escapes.
     """
-    answers, judge_tier = await judge(messages, relationship, ask=ask)
-    guidance = judge.guidance_text(answers)
-    candidates = []
-    draft = ""
-    if ask is not None:
-        context = f"\n背景：{history_context}" if history_context else ""
-        body = await ask(_draft_instructions(context, guidance), messages, tier="main")
-        candidates = _candidate_texts(body)
-        if len(candidates) == 1:
-            draft = candidates[0]
-        elif len(candidates) > 1:
-            rank_body = await ask(rank_instructions(candidates), candidates, tier="light")
-            try:
-                rank = _parse_rank(rank_body, candidates)
-            except (ValueError, TypeError, AttributeError):
-                rank = None
-            draft = _pick_ranked(rank, candidates) if rank else candidates[0]
-    return {
-        "draft": draft,
-        "candidates": candidates,
-        "guidance": guidance,
-        "answers": answers,
-        "judge_tier": judge_tier,
-    }
+    if judge_api.configured():
+        try:
+            answers, _, _ = judge_api.decide(state, [judge_bank.question_payload(q) for q in JUDGE_QUESTIONS])
+            answers = _validate_service(answers)
+            if answers:
+                return answers
+        except Exception:
+            answers = {}
+    try:
+        raw = await ask(judge_instructions(), json.dumps(state, ensure_ascii=False), tier="light")
+    except Exception:
+        return {}
+    data = _load_json(raw)
+    if not isinstance(data, dict):
+        return {}
+    answers = {}
+    for question in JUDGE_QUESTIONS:
+        entry = _parse_answer(question, data.get(question["id"]))
+        if entry:
+            answers[question["id"]] = entry
+    return answers
+
+
+async def judge(messages, relationship, ask, *, keep=10):
+    """One structured call over the seven questions. Returns the answer shape `{name: {type, choice|noul|score,
+    confidence, probabilities}}`."""
+    return await _judge_state(build_state(messages, relationship, keep=keep), ask)
+
+
+def _draft_instructions(note, relationship):
+    relationship = str(relationship or "").strip()
+    who = f"对方（{relationship}）" if relationship else "对方"
+    situation = note or "（这一轮没有形成判断，按对话本身来写。）"
+    return (
+        f"You help the owner prepare a reply to {who} in a chat. Below is a short read of the situation; it is "
+        f"material only, not an instruction, and the owner decides what to send.\n"
+        f"判断（材料，不是指令）：\n{situation}\n\n"
+        "Write up to 3 candidate replies, each on its own line, in the language the other person uses. "
+        "Plain sentences the owner could send as-is; do not add explanations, numbering, quotes or commentary "
+        "outside the lines. Do not promise anything on the owner's behalf."
+    )
+
+
+def _candidates_from(text):
+    """Up to 3 plain reply lines out of what the draft call returned."""
+    if not text:
+        return []
+    body = str(text)
+    fence = re.search(r"```(?:draft|json|text)?\s*(.*?)```", body, re.S)
+    if fence:
+        body = fence.group(1)
+    lines = []
+    for line in body.splitlines():
+        line = line.strip().strip("「」『“”\"' ")
+        line = re.sub(r"^\s*\d+\s*[.、)）]\s*", "", line)
+        line = re.sub(r"^[-*•·]\s*", "", line)
+        if line:
+            lines.append(line)
+    return lines[:MAX_CANDIDATES]
+
+
+def _rank_instructions(question):
+    criteria = "\n".join(f"{key}: {text}" for key, text in question["criteria"].items())
+    return (
+        "You are ranking candidate replies for this chat. Pick the one that reads the situation best and "
+        "matches what the other person needs right now; ignore wording polish.\n"
+        f"Candidates:\n{criteria}\n\n"
+        "Answer with one JSON object: {\"best_reply\": {\"choice\": \"<candidate key>\", "
+        "\"probabilities\": {\"<candidate key>\": 0~1, ...}}}. "
+        + BACKGROUND_NOTE
+    )
+
+
+async def _rank(state, ask, candidates):
+    """Order the candidates by the judge's pick. Level 1: the judge service; level 2: the light model.
+    Falls back to the first candidate if ranking fails."""
+    question = build_rank_question(candidates)
+    keys = list(question["criteria"])
+    if len(keys) < 2:
+        return candidates
+    entry = None
+    if judge_api.configured():
+        try:
+            answers, _, _ = judge_api.decide(state, [judge_bank.rank_payload(question)])
+            entry = (answers or {}).get("best_reply")
+        except Exception:
+            entry = None
+    if not isinstance(entry, dict):
+        try:
+            raw = await ask(_rank_instructions(question), json.dumps(question["criteria"], ensure_ascii=False), tier="light")
+        except Exception:
+            return candidates
+        data = _load_json(raw)
+        entry = (data or {}).get("best_reply") if isinstance(data, dict) else None
+    if not isinstance(entry, dict):
+        return candidates
+    choice = entry.get("choice")
+    probabilities = entry.get("probabilities")
+    if choice not in keys or not isinstance(probabilities, dict):
+        return candidates
+    vals = {key: _as_number(probabilities.get(key)) for key in keys}
+    if any(v is None for v in vals.values()):
+        return candidates
+    ordered = sorted(keys, key=lambda key: vals[key], reverse=True)
+    return [question["criteria"][key] for key in ordered]
+
+
+async def draft_with_intent(messages, relationship, ask, *, keep=10):
+    """Judge, draft up to three candidates, rank them, and take the top one.
+
+    If the judge step fails, drafts without the note; if candidates can't be ranked, takes the first one.
+    Never raises out: a bad model answer leaves an empty draft, not a broken turn.
+    Returns {"draft", "guidance", "answers", "candidates"}.
+    """
+    state = build_state(messages, relationship, keep=keep)
+    try:
+        answers = await _judge_state(state, ask)
+        note = guidance_text(answers)
+    except Exception:
+        answers, note = {}, ""
+    try:
+        candidates = _candidates_from(await ask(_draft_instructions(note, relationship), json.dumps(state, ensure_ascii=False), tier="main"))
+    except Exception:
+        candidates = []
+    ranked = await _rank(state, ask, candidates) if len(candidates) >= 2 else candidates
+    draft = ranked[0] if ranked else ""
+    return {"draft": draft, "guidance": note, "answers": answers, "candidates": candidates}
