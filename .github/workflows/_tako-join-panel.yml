@@ -1,0 +1,47 @@
+name: _tako-join-panel
+
+# TEMPORARY join workflow. Restores office.py and side.html from a686f8b, applies the staged
+# patches, asserts both blobs byte for byte, lands them, then removes the parts. The connector
+# deletes this workflow once it has been seen to work.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/_tako-join-panel.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  join:
+    name: Join office.py and side.html
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Restore the base, apply the patches, check the bytes
+        run: |
+          set -euo pipefail
+          git checkout a686f8b -- Sources/brain/office.py Sources/brain/side.html
+          git apply --whitespace=nowarn .tako-parts/office.patch .tako-parts/side.patch
+          office=$(git hash-object Sources/brain/office.py)
+          side=$(git hash-object Sources/brain/side.html)
+          echo "office $office"
+          echo "side   $side"
+          test "$office" = "854067ebd4207620d237977179934cedd6153e98"
+          test "$side" = "2bf2fd46da5a2071ecfd31fae085f1fa7927f457"
+          test "$(wc -l < Sources/brain/side.html)" = "1769"
+
+      - name: Land them and drop the parts
+        run: |
+          git config user.name "tako-bot"
+          git config user.email "tako-bot@users.noreply.github.com"
+          git add Sources/brain/office.py Sources/brain/side.html
+          git rm -r -f .tako-parts
+          git commit -m "feat: a configurable Claude ACP, and 今天有什么 in the panel"
+          git push

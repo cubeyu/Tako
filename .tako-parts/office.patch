@@ -1,0 +1,137 @@
+diff --git a/Sources/brain/office.py b/Sources/brain/office.py
+index 08d63bf..854067e 100644
+--- a/Sources/brain/office.py
++++ b/Sources/brain/office.py
+@@ -66,11 +66,79 @@ KEPT = ("WebSearch",)
+ CLAUDE_HOME = HOME / ".claude"
+ # The adapter and its version are named here only: `python3 office.py install-claude` puts it in Tako's own folder, without the copy of
+ # `claude` it would bring (the one this Mac has is used), and its path below holds no version, so a newer one needs no other change.
+-CLAUDE_ACP_PACKAGE = "@agentclientprotocol/claude-agent-acp@0.115.0"
+-CLAUDE_ACP_FOLDER = RUNTIME / "claude-agent"
+-CLAUDE_ACP = CLAUDE_ACP_FOLDER / "node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"
++DEFAULT_CLAUDE_ACP_PACKAGE = "@agentclientprotocol/claude-agent-acp@0.115.0"
++DEFAULT_CLAUDE_ACP_FOLDER = "claude-agent"
++DEFAULT_CLAUDE_ACP_ENTRY = "dist/index.js"
+ # A tier, not a version: Claude Code takes "sonnet" or "opus" to mean the newest of each. brain.json's `model` changes it, a full name too.
+ CLAUDE_MODEL = "sonnet"
++
++
++def _clean_text(value):
++    """A configured string that is plainly usable: no empty, no None, no bytes. Anything else is treated as unset."""
++    if not isinstance(value, str):
++        return None
++    text = value.strip()
++    return text or None
++
++
++def _safe_rel_parts(text):
++    """The parts of a relative path that stays under its own root: no `..`, no absolute path, no backslash."""
++    parts = [part for part in text.replace("\\", "/").split("/") if part not in ("", ".")]
++    if not parts or any(part == ".." for part in parts) or text.startswith(("/", "\\")):
++        return None
++    return parts
++
++
++def _npm_module_name(spec):
++    """The package name an npm spec installs under: the scope and name, without the version (`@scope/name@v` \u2192 `@scope/name`)."""
++    if spec.startswith("@"):
++        return "@" + spec[1:].partition("@")[0].strip("/")
++    return spec.partition("@")[0].strip("/")
++
++
++def _claude_acp_settings(config, env, runtime=RUNTIME):
++    """What the owner chose for the Claude adapter, resolved from config.json with environment variables as a fallback.
++
++    A pure function: the same `config` dict and `env` mapping always give the same answer, so it can be checked without writing
++    config.json. An empty string, a non-string, or anything that climbs out of its folder (`..`, an absolute entry) is treated as
++    unset and falls back to the plain product; nothing here raises, and no path escapes Tako's own folder.
++    """
++    config = config if isinstance(config, dict) else {}
++    env = env if isinstance(env, dict) else {}
++
++    def pick(config_key, env_key, default):
++        value = config.get(config_key)
++        if not _clean_text(value):
++            value = env.get(env_key)
++        return _clean_text(value) or default
++
++    package = pick("claude_acp", "TAKO_CLAUDE_ACP", DEFAULT_CLAUDE_ACP_PACKAGE)
++    if any(part == ".." for part in package.replace("\\", "/").split("/")) or any(ch in package for ch in (" ", "\t", "\n", "\\")):
++        package = DEFAULT_CLAUDE_ACP_PACKAGE
++    module = _npm_module_name(package)
++
++    folder_text = pick("claude_acp_folder", "TAKO_CLAUDE_ACP_FOLDER", "")
++    folder_parts = _safe_rel_parts(folder_text) if folder_text else None
++    if folder_parts:
++        folder = Path(folder_text).expanduser()
++        if not folder.is_absolute():
++            folder = runtime / Path(*folder_parts)
++    else:
++        folder = runtime / DEFAULT_CLAUDE_ACP_FOLDER
++
++    entry_text = pick("claude_acp_entry", "TAKO_CLAUDE_ACP_ENTRY", DEFAULT_CLAUDE_ACP_ENTRY)
++    entry_parts = _safe_rel_parts(entry_text) or _safe_rel_parts(DEFAULT_CLAUDE_ACP_ENTRY)
++    entry = Path(*entry_parts)
++
++    return {"package": package, "module": module, "folder": folder, "entry": entry,
++            "path": folder / "node_modules" / module / entry}
++
++
++# Kept names, derived from the settings above rather than fixed here: the package spec, its install folder, and the adapter entry.
++_CLAUDE_ACP = _claude_acp_settings(CONFIG, os.environ, RUNTIME)
++CLAUDE_ACP_PACKAGE = _CLAUDE_ACP["package"]
++CLAUDE_ACP_FOLDER = _CLAUDE_ACP["folder"]
++CLAUDE_ACP = _CLAUDE_ACP["path"]
+ # What would put the turn on another account or bill than the owner's own `claude` login: a key, a relay, or the variables a Claude Code
+ # that started this Tako passes down to what it runs.
+ CLAUDE_UNSET = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDECODE")
+@@ -209,9 +277,10 @@ def command(found, *, tools, own=None):
+         return [found["cli"], "--acp", "--plays", found["id"], *(["--keep", *keep] if keep else [])], {}, home
+     if found["id"] == "claude":
+         # Its tools, model and system prompt go with each session (`session_meta`); here only which `claude` to run, on its own login.
++        acp = _claude_acp_settings(CONFIG, os.environ, RUNTIME)["path"]
+         env = _claude_env() | {"CLAUDE_CODE_EXECUTABLE": _claude_cli() or "claude", "CLAUDE_AGENT_ACP_PROTOCOL": "v1"}
+         # `--acp` means nothing to it; it is how Tako's watcher and `end_agents` know an agent of Tako's own.
+-        return [_node() or "node", str(CLAUDE_ACP), "--acp"], env, home
++        return [_node() or "node", str(acp), "--acp"], env, home
+     if found["id"] == "workbuddy":
+         # Its own copy of node, as the desktop app runs it; a folder of Tako's own for its records, so nothing lands in the owner's WorkBuddy.
+         # WorkBuddy 5.11 ships one build of its agent, the desktop app's own, and that build only speaks ACP on stdin beside its
+@@ -251,7 +320,8 @@ def problem(found):
+         return "" if os.access(found["cli"], os.X_OK) else f"\u627e\u4e0d\u5230 {found['name']}\u3002"
+     if found["id"] == "claude":
+         cli = _claude_cli()
+-        if not (cli and _node() and CLAUDE_ACP.exists()):
++        acp = _claude_acp_settings(CONFIG, os.environ, RUNTIME)["path"]
++        if not (cli and _node() and acp.exists()):
+             return "\u8fd9\u53f0 Mac \u4e0a\u6ca1\u627e\u5230 Claude Code \u548c\u5b83\u7684 ACP \u9002\u914d\u5668\u3002"
+         try:
+             said = subprocess.run([cli, "auth", "status"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20,
+@@ -400,12 +470,13 @@ def end_agents():
+     """Every agent a Tako on this Mac started and left behind (a crash, a kill), or the ones of this one as the app quits. Only an ACP agent with
+     Tako's own flags: a number that has since gone to another process is left alone."""
+     with contextlib.suppress(OSError, ValueError):
++        claude_folder = str(_claude_acp_settings(CONFIG, os.environ, RUNTIME)["folder"])
+         for pid in json.loads(RUNNING.read_text(encoding="utf-8")):
+             try:
+                 command = subprocess.run(["ps", "-o", "command=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout
+             except (OSError, subprocess.SubprocessError):
+                 continue
+-            if "--acp" in command and ("--setting-sources" in command or "--plays" in command or str(CLAUDE_ACP_FOLDER) in command):
++            if "--acp" in command and ("--setting-sources" in command or "--plays" in command or claude_folder in command):
+                 with contextlib.suppress(ProcessLookupError, PermissionError):
+                     os.killpg(int(pid), 9)
+     with contextlib.suppress(OSError):
+@@ -1078,9 +1149,10 @@ class AcpRuntime:
+ 
+ def install_claude():
+     """For an owner who wants Claude Code as the brain on this Mac: the adapter, in Tako's own folder. Nothing else is installed."""
+-    CLAUDE_ACP_FOLDER.mkdir(parents=True, exist_ok=True)
++    chosen = _claude_acp_settings(CONFIG, os.environ, RUNTIME)
++    chosen["folder"].mkdir(parents=True, exist_ok=True)
+     npm = shutil.which("npm") or "/opt/homebrew/bin/npm"
+-    subprocess.run([npm, "install", "--prefix", str(CLAUDE_ACP_FOLDER), "--omit=optional", "--no-fund", "--no-audit", CLAUDE_ACP_PACKAGE], check=True)
++    subprocess.run([npm, "install", "--prefix", str(chosen["folder"]), "--omit=optional", "--no-fund", "--no-audit", chosen["package"]], check=True)
+ 
+ 
+ def brain_runtime(on_request):

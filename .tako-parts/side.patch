@@ -1,0 +1,160 @@
+diff --git a/Sources/brain/side.html b/Sources/brain/side.html
+index e8e7a6b..2bf2fd4 100644
+--- a/Sources/brain/side.html
++++ b/Sources/brain/side.html
+@@ -73,6 +73,11 @@
+   #todo { flex: none; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-weight: 400; white-space: nowrap; cursor: pointer; }
+   #todo.some { color: var(--ink); }
+   #todo:hover, #todo[aria-expanded="true"] { background: var(--card); color: var(--ink); }
++  /* 今天有什么: a header chip like 待办, but always visible; on a narrow panel it gives up room first, keeping its label whole until it has to ellipsis. */
++  #today { flex: 0 1 auto; min-width: 0; height: 26px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
++  #today:hover, #today[aria-expanded="true"] { background: var(--card); color: var(--ink); }
++  .today-ask { margin-top: 6px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
++  .today-ask button { border: 0; background: var(--card); color: var(--ink); border-radius: 8px; padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+   /* 收起: only puts the panel away; the conversation and what is being done stay, and it opens again where it was. */
+   #fold { flex: none; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+   #fold:hover { background: var(--card); color: var(--ink); }
+@@ -282,7 +287,7 @@
+ </head>
+ <body>
+ <section id="card" aria-label="Tako">
+-  <header><button id="who" title="换一段对话" type="button">Tako</button><span id="tick"></span><button id="todo" type="button" title="待办" aria-expanded="false" hidden>待办</button><button id="hist" type="button" title="历史" aria-label="历史"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M8 4.8V8l2.2 1.6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fold" type="button" title="收起（双击 Tako 或按 esc 也行）" aria-label="收起"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></button></header>
++  <header><button id="who" title="换一段对话" type="button">Tako</button><span id="tick"></span><button id="todo" type="button" title="待办" aria-expanded="false" hidden>待办</button><button id="today" type="button" title="今天有什么" aria-expanded="false">今天有什么</button><button id="hist" type="button" title="历史" aria-label="历史"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M8 4.8V8l2.2 1.6" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="fold" type="button" title="收起（双击 Tako 或按 esc 也行）" aria-label="收起"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8h8" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></button></header>
+   <section id="history" aria-label="历史">
+     <div class="hbar"><input id="hq" placeholder="搜历史、文件名" aria-label="搜历史"></div>
+     <div id="hlist"></div>
+@@ -292,6 +297,7 @@
+   <div id="picker"><input id="q" placeholder="搜索对话名称" aria-label="搜索对话"><div id="hits"></div></div>
+   <div id="notice" role="status"></div>
+   <div id="held-list" class="held-list" hidden></div>
++  <div id="today-list" class="held-list" hidden></div>
+   <div id="log"></div>
+   <div id="ladder-line" class="ladder-line" hidden></div>
+   <div id="others" aria-live="polite"></div>
+@@ -341,7 +347,7 @@ window.setWidth = (next) => { width = next; layout(); };
+ // The desktop panel (the app says which): held by its header, the app moves the window with the pointer (`movePanel`).
+ window.setFloating = (on) => document.body.classList.toggle('floating', on);
+ document.querySelector('header').addEventListener('pointerdown', (e) => {
+-  if (e.button !== 0 || !document.body.classList.contains('floating') || e.target.closest('#todo, #hist, #fold')) return;
++  if (e.button !== 0 || !document.body.classList.contains('floating') || e.target.closest('#todo, #today, #hist, #fold')) return;
+   e.preventDefault();
+   native?.postMessage({ moveStart: true });
+ });
+@@ -595,7 +601,10 @@ window.showHistory = () => {
+   setTimeout(() => $('hq').focus(), 50);
+ };
+ function hideHistory() { document.body.classList.remove('history'); $('hask').classList.remove('show'); }
+-$('hist').onclick = () => (document.body.classList.contains('history') ? hideHistory() : window.showHistory());
++$('hist').onclick = () => {
++  if (document.body.classList.contains('history')) hideHistory();
++  else { showToday(false); showTodos(false); window.showHistory(); }
++};
+ $('hq').oninput = () => drawHistory();
+ $('hopen').onclick = () => native?.postMessage({ openFile: historyRoot });
+ $('hmove').onclick = () => native?.postMessage({ chooseFolder: historyRoot });
+@@ -986,11 +995,14 @@ function show(s) {
+ }
+ const empty = document.createElement('div'), emptyLine = document.createElement('div'), tryLine = document.createElement('div');
+ empty.className = 'empty'; emptyLine.textContent = '想让我做什么？直接说。'; tryLine.className = 'try';
+-const heldList = $('held-list'), todo = $('todo');
++const heldList = $('held-list'), todo = $('todo'), todayList = $('today-list'), today = $('today');
+ empty.append(emptyLine, tryLine);
+ let heldItems = [], recentlyPutDown = [], frontChatItems = [], panelChatItems = [], heldRendered = '';
++// Whether 今天有什么 is down. Kept here rather than read back off the page: the state decides, and the class only follows it.
++let todayOpen = false;
+ window.setHeldItems = (items, recent = [], inFront = []) => {
+   heldItems = items || []; recentlyPutDown = recent; frontChatItems = inFront; renderHeld();
++  if (todayOpen) renderToday();
+ };
+ function showHeld(s) { panelChatItems = s.held_here || []; renderHeld(); }
+ function renderHeld() {
+@@ -1668,11 +1680,87 @@ $('q').oninput = () => {
+ };
+ // 待办 in the header: a press drops the list down over the conversation; a press anywhere else, or esc, puts it away.
+ function showTodos(on) { heldList.classList.toggle('open', on); todo.setAttribute('aria-expanded', on); }
+-todo.onclick = () => { hideHistory(); showTodos(!heldList.classList.contains('open')); };
++// 今天有什么: the same drop-down pattern as 待办, read only from the held items the panel already has; no request goes out.
++function dueStamp(value) {
++  if (value == null) return null;
++  const n = Number(value);
++  if (!Number.isFinite(n)) return null;
++  return n > 1e12 ? n / 1000 : n;  // accept seconds or milliseconds
++}
++function renderToday() {
++  todayList.replaceChildren();
++  const now = new Date();
++  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
++  const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1);
++  const week = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][now.getDay()];
++  const dateLabel = `${now.getMonth() + 1}月${now.getDate()}日 ${week}`;
++  const title = document.createElement('h2'); title.textContent = '今天有什么';
++  const date = document.createElement('span'); date.className = 'held-when'; date.textContent = ` ${dateLabel}`;
++  title.append(date);
++  todayList.append(title);
++
++  // Overdue things come first, then what is due today, then what has no time set; future-dated days stay out of this list.
++  const timed = [], laterItems = [];
++  for (const item of heldItems) {
++    const stamp = dueStamp(item.due);
++    if (stamp == null) { laterItems.push(item); continue; }
++    const d = new Date(stamp * 1000);
++    if (d < dayStart) timed.push({ item, stamp, overdue: true });
++    else if (d < dayEnd) timed.push({ item, stamp, overdue: false });
++  }
++  timed.sort((a, b) => a.stamp - b.stamp);
++
++  const scroll = document.createElement('div'); scroll.className = 'held-scroll';
++  const rowFor = (item, whenText) => {
++    const row = document.createElement('div'); row.className = 'held-row';
++    const task = document.createElement('div'); task.className = 'held-task';
++    const line = document.createElement('div'); line.className = 'held-title'; line.textContent = item.text || ''; line.title = line.textContent;
++    const when = document.createElement('div'); when.className = 'held-when'; when.textContent = whenText;
++    task.append(line, when); row.append(task); scroll.append(row);
++  };
++  if (!timed.length && !laterItems.length) {
++    const emptyLine = document.createElement('div'); emptyLine.className = 'held-when'; emptyLine.textContent = '今天没有定下来的事。';
++    scroll.append(emptyLine);
++  } else {
++    for (const { item, overdue } of timed) {
++      const p = item.place || {};
++      const placeText = [p.app, p.title, p.chat].filter(Boolean).join(' · ');
++      const whenText = overdue
++        ? (item.due_display ? [item.due_display, placeText].filter(Boolean).join(' · ') : (placeText ? `已过期 · ${placeText}` : '已过期'))
++        : [item.due_display, placeText].filter(Boolean).join(' · ') || '今天';
++      rowFor(item, whenText);
++    }
++    for (const item of laterItems) rowFor(item, '合适的时候');
++  }
++  todayList.append(scroll);
++
++  const askLine = document.createElement('div'); askLine.className = 'today-ask';
++  const ask = document.createElement('button'); ask.type = 'button'; ask.textContent = '问问 Tako';
++  ask.onclick = () => {
++    showToday(false);
++    $('say').value = '今天有什么？';
++    $('f').requestSubmit();
++    $('say').focus();
++  };
++  askLine.append(ask);
++  todayList.append(askLine);
++}
++function showToday(on) {
++  todayOpen = on;
++  if (on) renderToday();
++  todayList.classList.toggle('open', on);
++  today.setAttribute('aria-expanded', on);
++  todayList.hidden = !on;
++  if (on) { showTodos(false); hideHistory(); }
++}
++todo.onclick = () => { hideHistory(); showToday(false); showTodos(!heldList.classList.contains('open')); };
++today.onclick = () => showToday(!todayOpen);
+ addEventListener('pointerdown', (e) => { if (!e.target.closest('#todo, #held-list')) showTodos(false); });
++addEventListener('pointerdown', (e) => { if (!e.target.closest('#today, #today-list')) showToday(false); });
+ addEventListener('keydown', (e) => {
+   if (e.key !== 'Escape' || !opened) return;
+-  if (heldList.classList.contains('open')) showTodos(false);
++  if (todayOpen) showToday(false);
++  else if (heldList.classList.contains('open')) showTodos(false);
+   else if (document.body.classList.contains('history')) hideHistory(); else window.setOpen(false);
+ });
+ layout();
