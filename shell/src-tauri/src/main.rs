@@ -112,17 +112,28 @@ fn sync_tray(app: &AppHandle) {
     }
 }
 
-/// Mark a window `WS_EX_NOACTIVATE`: clicking it does not activate it or yank
-/// focus away from whatever the person is using. Only the goo gets this: it is
-/// a thing you poke at and never type into. The panel must not have it — a
-/// window cannot both stay unactivated and hold the keyboard, so with this
-/// style on the panel the input box takes no keystrokes at all. The panel is
-/// where the person types; it activates like any other window.
+/// Dress the goo window: `WS_EX_NOACTIVATE` so a poke never yanks the keyboard
+/// away from what the person is doing, and `WS_EX_LAYERED` so the per-pixel
+/// alpha the page draws is what the desktop composites.
+///
+/// The layered bit is not cosmetic. Observed on a real machine: the goo window
+/// existed, `IsWindowVisible` was true, DWM did not cloak it, and `PrintWindow`
+/// found the body drawn in dark pixels — but the desktop showed only whatever
+/// was behind it, and `SetLayeredWindowAttributes` failed. A WebView2 whose
+/// page background is transparent paints into a window with no redirection
+/// surface of its own; without `WS_EX_LAYERED` there is nothing for DWM to
+/// composite and the window reads as empty. With the bit set and the window's
+/// own alpha at 255, the page's alpha channel decides what shows.
+///
+/// A changed ex-style only reaches the compositor after `SWP_FRAMECHANGED`;
+/// without it the window keeps being composited the old way.
 #[cfg(target_os = "windows")]
 fn no_activate(window: &tauri::WebviewWindow) {
-    use windows::Win32::Foundation::HWND as Hwnd58;
+    use windows::Win32::Foundation::{COLORREF, HWND as Hwnd58};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GWL_EXSTYLE, SetWindowLongPtrW, WS_EX_NOACTIVATE,
+        GetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, SetLayeredWindowAttributes,
+        SetWindowLongPtrW, SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_NOZORDER, WS_EX_LAYERED, WS_EX_NOACTIVATE,
     };
 
     if let Ok(hwnd) = window.hwnd() {
@@ -132,7 +143,21 @@ fn no_activate(window: &tauri::WebviewWindow) {
         let hwnd = Hwnd58(hwnd.0);
         unsafe {
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-            let _ = SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex | WS_EX_NOACTIVATE.0) as isize);
+            let _ = SetWindowLongPtrW(
+                hwnd,
+                GWL_EXSTYLE,
+                (ex | WS_EX_NOACTIVATE.0 | WS_EX_LAYERED.0) as isize,
+            );
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+            let _ = SetWindowPos(
+                hwnd,
+                Hwnd58::default(),
+                0,
+                0,
+                0,
+                0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
         }
     }
 }
