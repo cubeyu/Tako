@@ -1,1 +1,1169 @@
-/home/user/Doubao/chats/38460469826492418/Tako/Sources/brain/office.py
+"""An office agent the owner already uses (WorkBuddy, Qoder, 千问办公) as Tako's brain, on the login and credits it already has.
+
+Each ships a command-line agent that speaks ACP (Agent Client Protocol). `AcpRuntime` has the same methods as `CodexRuntime` and turns
+them into ACP, so everything above it goes on talking Codex: threads, turns, their events and the requests made of `on_request`.
+The agent's own tools are all switched off; the model gets Tako's tools over MCP (`tako_mcp.py`, which comes back here through a socket
+only this process can open) and Codex's command and file change as `codex_tools.py` does them. A session is a thread.
+Tako never reads their tokens. What the owner picked lives in `brain.json` (`brain.py`); whether its login is good is read from disk, at no cost.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import contextlib
+import json
+import mimetypes
+import os
+import re
+import secrets
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from collections import defaultdict, deque
+from pathlib import Path
+
+import brain
+import codex_tools
+from codex_runtime import RuntimeErrorCode
+from settings import CONFIG, HERE, OWNER, READ_ONLY_TOOLS, RUNTIME
+
+SESSIONS = RUNTIME / "office-sessions"  # The folder every session runs in, so the agent's own record of them can be found and cleared.
+HOME = Path.home()
+
+WORKBUDDY_APP = Path("/Applications/WorkBuddy.app")
+WORKBUDDY_CLI = WORKBUDDY_APP / "Contents/Resources/app.asar.unpacked/cli/bin/codebuddy"
+# The desktop app keeps its login here, and its command-line agent reads it from here too.
+_LOGIN_FILE = Path("Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info")
+WORKBUDDY_LOGIN = HOME / _LOGIN_FILE
+# What the desktop app does to that file (a new layout, a key only it holds) is its own business and changes with its versions. So the agent can
+# also be signed in on its own, by its own sign-in, in a home that is Tako's: it writes and reads that file itself and Tako never opens the tokens.
+WORKBUDDY_OWN = RUNTIME / "workbuddy-agent" / "home"
+WORKBUDDY_STATE = RUNTIME / "workbuddy-login.json"  # {"own": its own login is the one in use, "refused": when a turn was turned away for its login}
+WORKBUDDY_SIGN_IN = "WorkBuddy 要登录一次：点“登录一次”，在浏览器里确认，以后它升级了也不用再管。"
+# Every tool WorkBuddy's agent has of its own (2.137.1, and what 2.176.0 added). It has no way to switch them all off, only to refuse them
+# by name; anything newer that isn't named here still asks before it runs, and Tako refuses whatever isn't its own (`AcpRuntime.permission`).
+WORKBUDDY_TOOLS = ("Agent Read Write Edit Bash Glob Grep PowerShell EnterPlanMode ExitPlanMode TaskCreate TaskGet TaskUpdate TaskList WebFetch "
+                   "WebSearch TaskStop TaskOutput Skill AskUserQuestion StructuredOutput ToolSearch DeferExecuteTool SendMessage TeamCreate TeamDelete "
+                   "ImageGen VideoGen WeChatReply WeComReply ListMcpResources ReadMcpResource MessageColleague SpeakInChannel NotebookEdit "
+                   "ViewImage LibraryUpload DelegateTool Monitor AudioTranscribe").split()
+
+QODER_APP = Path("/Applications/Qoder CN.app")
+QWENWORK_APP = Path("/Applications/QwenWorkCN.app")
+QWENWORK_CLI = QWENWORK_APP / "Contents/Resources/bin/qoderclicn"
+QODER_HOME = HOME / ".qoder-cn"  # Qoder CN and 千问办公 share this login.
+
+# The only tool of their own Tako keeps: a web search answers questions and changes nothing. Their image and video makers, browsers,
+# messaging and shells stay off, as Codex's do (`prompts.BRAIN_CONFIG`).
+KEPT = ("WebSearch",)
+
+# Claude Code through its ACP adapter (`claude-agent-acp`), on the Claude login of this Mac's own `claude` command. Only for an owner who
+# names it in brain.json or config.json themselves: it is never found, offered or picked by itself, because Anthropic lets no other
+# app offer a Claude login (code.claude.com/docs/en/legal-and-compliance). The adapter reads Claude Code's own records under ~/.claude.
+CLAUDE_HOME = HOME / ".claude"
+# The adapter and its version are named here only: `python3 office.py install-claude` puts it in Tako's own folder, without the copy of
+# `claude` it would bring (the one this Mac has is used), and its path below holds no version, so a newer one needs no other change.
+DEFAULT_CLAUDE_ACP_PACKAGE = "@agentclientprotocol/claude-agent-acp@0.115.0"
+DEFAULT_CLAUDE_ACP_FOLDER = "claude-agent"
+DEFAULT_CLAUDE_ACP_ENTRY = "dist/index.js"
+# A tier, not a version: Claude Code takes "sonnet" or "opus" to mean the newest of each. brain.json's `model` changes it, a full name too.
+CLAUDE_MODEL = "sonnet"
+
+
+def _clean_text(value):
+    """A configured string that is plainly usable: no empty, no None, no bytes. Anything else is treated as unset."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text or None
+
+
+def _safe_rel_parts(text):
+    """The parts of a relative path that stays under its own root: no `..`, no absolute path, no backslash."""
+    parts = [part for part in text.replace("\\", "/").split("/") if part not in ("", ".")]
+    if not parts or any(part == ".." for part in parts) or text.startswith(("/", "\\")):
+        return None
+    return parts
+
+
+def _npm_module_name(spec):
+    """The package name an npm spec installs under: the scope and name, without the version (`@scope/name@v` → `@scope/name`)."""
+    if spec.startswith("@"):
+        return "@" + spec[1:].partition("@")[0].strip("/")
+    return spec.partition("@")[0].strip("/")
+
+
+def _claude_acp_settings(config, env, runtime=RUNTIME):
+    """What the owner chose for the Claude adapter, resolved from config.json with environment variables as a fallback.
+
+    A pure function: the same `config` dict and `env` mapping always give the same answer, so it can be checked without writing
+    config.json. An empty string, a non-string, or anything that climbs out of its folder (`..`, an absolute entry) is treated as
+    unset and falls back to the plain product; nothing here raises, and no path escapes Tako's own folder.
+    """
+    config = config if isinstance(config, dict) else {}
+    env = env if isinstance(env, dict) else {}
+
+    def pick(config_key, env_key, default):
+        value = config.get(config_key)
+        if not _clean_text(value):
+            value = env.get(env_key)
+        return _clean_text(value) or default
+
+    package = pick("claude_acp", "TAKO_CLAUDE_ACP", DEFAULT_CLAUDE_ACP_PACKAGE)
+    if any(part == ".." for part in package.replace("\\", "/").split("/")) or any(ch in package for ch in (" ", "\t", "\n", "\\")):
+        package = DEFAULT_CLAUDE_ACP_PACKAGE
+    module = _npm_module_name(package)
+
+    folder_text = pick("claude_acp_folder", "TAKO_CLAUDE_ACP_FOLDER", "")
+    folder_parts = _safe_rel_parts(folder_text) if folder_text else None
+    if folder_parts:
+        folder = Path(folder_text).expanduser()
+        if not folder.is_absolute():
+            folder = runtime / Path(*folder_parts)
+    else:
+        folder = runtime / DEFAULT_CLAUDE_ACP_FOLDER
+
+    entry_text = pick("claude_acp_entry", "TAKO_CLAUDE_ACP_ENTRY", DEFAULT_CLAUDE_ACP_ENTRY)
+    entry_parts = _safe_rel_parts(entry_text) or _safe_rel_parts(DEFAULT_CLAUDE_ACP_ENTRY)
+    entry = Path(*entry_parts)
+
+    return {"package": package, "module": module, "folder": folder, "entry": entry,
+            "path": folder / "node_modules" / module / entry}
+
+
+# Kept names, derived from the settings above rather than fixed here: the package spec, its install folder, and the adapter entry.
+_CLAUDE_ACP = _claude_acp_settings(CONFIG, os.environ, RUNTIME)
+CLAUDE_ACP_PACKAGE = _CLAUDE_ACP["package"]
+CLAUDE_ACP_FOLDER = _CLAUDE_ACP["folder"]
+CLAUDE_ACP = _CLAUDE_ACP["path"]
+# What would put the turn on another account or bill than the owner's own `claude` login: a key, a relay, or the variables a Claude Code
+# that started this Tako passes down to what it runs.
+CLAUDE_UNSET = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDECODE")
+
+
+def _claude_env():
+    """What the adapter and `claude` run with, taken away from this process's: a key, a relay, and anything a Claude Code above set."""
+    return {name: None for name in os.environ if name in CLAUDE_UNSET or name.startswith("CLAUDE_CODE_")} | {name: None for name in CLAUDE_UNSET}
+
+
+def sessions_folder():
+    """Its real name: the agent finds a session again only by the folder it was made in, and /var and /private/var are one folder by two names."""
+    SESSIONS.mkdir(parents=True, exist_ok=True)
+    return os.path.realpath(SESSIONS)
+
+
+def _newest(paths):
+    found = [p for p in paths if os.access(p, os.X_OK)]
+    return max(found, key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)] or [0], default=None)
+
+
+def _qoder_cli():
+    """Qoder CN's own copy first; the one inside 千问办公 is the same agent on the same login."""
+    return _newest((QODER_HOME / "bin/qoderclicn").glob("qoderclicn-*")) or (QWENWORK_CLI if os.access(QWENWORK_CLI, os.X_OK) else None)
+
+
+def _claude_cli():
+    """The `claude` command whose login the adapter uses: one on the PATH or in its usual places, else the copy the Claude app keeps."""
+    found = shutil.which("claude") or next((str(p) for p in (HOME / ".local/bin/claude", HOME / ".claude/local/claude", Path("/opt/homebrew/bin/claude"),
+                                                                Path("/usr/local/bin/claude")) if os.access(p, os.X_OK)), None)
+    if found:
+        return found
+    kept = [p for p in (HOME / "Library/Application Support/Claude/claude-code").glob("*/*/claude.app/Contents/MacOS/claude") if os.access(p, os.X_OK)]
+    return str(max(kept, key=lambda p: [int(n) for n in re.findall(r"\d+", p.parents[4].name)] or [0])) if kept else None
+
+
+def _node():
+    return shutil.which("node") or next((p for p in ("/opt/homebrew/bin/node", "/usr/local/bin/node") if os.access(p, os.X_OK)), None)
+
+
+AGENTS = {
+    "workbuddy": {"name": "WorkBuddy", "app": "WorkBuddy"},
+    "qoder": {"name": "Qoder", "app": "Qoder CN"},
+    "qwenwork": {"name": "千问办公", "app": "千问办公"},
+    # Takes its tools, system prompt and model with each session, in its own dialect of ACP's `_meta`; never in `installed()`: see CLAUDE_HOME.
+    "claude": {"name": "Claude", "app": "Claude Code", "model": CLAUDE_MODEL, "per_session": "claudeCode"},
+}
+
+
+def installed():
+    """The office agents on this Mac, in the order the panel offers them."""
+    found = []
+    if os.access(WORKBUDDY_CLI, os.R_OK) and os.access(WORKBUDDY_APP / "Contents/MacOS/Electron", os.X_OK):
+        found.append("workbuddy")
+    if _qoder_cli():
+        if QODER_APP.exists() or (QODER_HOME / "bin/qoderclicn").exists():
+            found.append("qoder")
+        if QWENWORK_APP.exists():
+            found.append("qwenwork")
+    return found
+
+
+def current():
+    """The office agent Tako uses instead of Codex, or None. Always on the model its own app is set to. A `cli` is only for the tests' stand-in."""
+    found = brain.current()
+    if found["kind"] != "acp" or found.get("agent") not in AGENTS:
+        return None
+    # An agent that takes a model takes the owner's own (a tier such as "sonnet", or a full name); the others are on the model their own app is set to.
+    known = AGENTS[found["agent"]]
+    model = {"model": str(found.get("model") or known["model"])} if "model" in known else {}
+    if model and found.get("light_model"):  # throwaway threads (greetings, notes, feedback) on a cheaper tier, as Codex's `light_model`
+        model["light_model"] = str(found["light_model"])
+    if found["agent"] == "claude" and found.get("effort") in ("low", "medium", "high", "xhigh", "max"):
+        model["effort"] = found["effort"]
+    return {**known, "id": found["agent"], **model, **({"cli": found["cli"]} if found.get("cli") else {})}
+
+
+def save(agent):
+    brain.save({"kind": "acp", "agent": agent})
+
+
+def forget():
+    brain.leave("acp")
+
+
+def _wb_state():
+    with contextlib.suppress(OSError, ValueError):
+        state = json.loads(WORKBUDDY_STATE.read_text(encoding="utf-8"))
+        if isinstance(state, dict):
+            return state
+    return {}
+
+
+def _wb_keep(**changes):
+    state = {**_wb_state(), **changes}
+    WORKBUDDY_STATE.parent.mkdir(parents=True, exist_ok=True)
+    temporary = WORKBUDDY_STATE.with_name(WORKBUDDY_STATE.name + ".tmp")
+    temporary.write_text(json.dumps({k: v for k, v in state.items() if v is not None}), encoding="utf-8")
+    os.chmod(temporary, 0o600)
+    os.replace(temporary, WORKBUDDY_STATE)
+
+
+def workbuddy_own():
+    """Whether WorkBuddy's agent runs on the login it made in Tako's own home rather than the one its desktop app keeps."""
+    return bool(_wb_state().get("own"))
+
+
+def refused(found):
+    """A turn was turned away for this agent's login, whatever the file looks like: it is not asked again on the same login, only signed in anew."""
+    if found["id"] == "workbuddy":
+        with contextlib.suppress(OSError):
+            _wb_keep(refused=time.time())
+
+
+def sign_in_action(found):
+    """What the panel's one button says when the agent's login is the thing in the way, or None for the ones that are signed in in their own app."""
+    return "登录一次" if found["id"] == "workbuddy" else None
+
+
+def _record_home(found):
+    """Find the same home for cleanup without locating an executable or preparing a login."""
+    if found.get("cli"):
+        return RUNTIME / "office-agent"
+    if found["id"] == "claude":
+        return CLAUDE_HOME
+    if found["id"] == "workbuddy":
+        return RUNTIME / "workbuddy-agent"
+    return QODER_HOME
+
+
+def command(found, *, tools, own=None):
+    """How to start the agent: (argv, environment, the folder it keeps its records in). `tools` False: none at all, not even a search."""
+    home = _record_home(found)
+    keep = KEPT if tools else ()
+    if found.get("cli"):  # A stand-in: told which agent it plays, nothing else.
+        return [found["cli"], "--acp", "--plays", found["id"], *(["--keep", *keep] if keep else [])], {}, home
+    if found["id"] == "claude":
+        # Its tools, model and system prompt go with each session (`session_meta`); here only which `claude` to run, on its own login.
+        acp = _claude_acp_settings(CONFIG, os.environ, RUNTIME)["path"]
+        env = _claude_env() | {"CLAUDE_CODE_EXECUTABLE": _claude_cli() or "claude", "CLAUDE_AGENT_ACP_PROTOCOL": "v1"}
+        # `--acp` means nothing to it; it is how Tako's watcher and `end_agents` know an agent of Tako's own.
+        return [_node() or "node", str(acp), "--acp"], env, home
+    if found["id"] == "workbuddy":
+        # Its own copy of node, as the desktop app runs it; a folder of Tako's own for its records, so nothing lands in the owner's WorkBuddy.
+        # WorkBuddy 5.11 ships one build of its agent, the desktop app's own, and that build only speaks ACP on stdin beside its
+        # local server (loopback, behind a password it makes up and keeps in `home`); started the old way it finds nothing to run.
+        desktop_only = (not (WORKBUDDY_CLI.parents[1] / "dist/codebuddy-headless.js").exists()
+                        and (WORKBUDDY_CLI.parents[1] / "dist/codebuddy-lite-wb.mjs").exists())
+        argv = [str(WORKBUDDY_APP / "Contents/MacOS/Electron"), str(WORKBUDDY_CLI), "--acp", *(["--serve"] if desktop_only else []),
+                "--setting-sources", "project", "--no-session-persistence", "--disallowedTools", *[t for t in WORKBUDDY_TOOLS if t not in keep]]
+        # Without the last of these its agent hides tools that come from outside behind a search the model has to know to make.
+        env = {"ELECTRON_RUN_AS_NODE": "1", "CODEBUDDY_CONFIG_DIR": str(home), "CODEBUDDY_DEFER_TOOL_LOADING": "false"}
+        if workbuddy_own() if own is None else own:
+            WORKBUDDY_OWN.mkdir(parents=True, exist_ok=True)
+            env["HOME"] = str(WORKBUDDY_OWN)  # where the agent looks for its login, and the only thing this changes for it
+        return argv, env | ({"CODEBUDDY_FORCE_LITE_WB_BUNDLE": "1"} if desktop_only else {}), home
+    cli = str(_qoder_cli() or QWENWORK_CLI)
+    return [cli, "--acp", "--setting-sources", "project", "--tools", *(keep or ("",))], {}, home
+
+
+def session_meta(found, system, tools):
+    """What a session is made with beyond ACP's own fields, for an agent that takes its tools, settings, model and system prompt per session (the
+    Agent SDK's options, under the agent's own key): none of its own tools but the web search, none of the owner's own settings, hooks, plugins
+    or instructions for it, and only Tako's MCP server."""
+    dialect = found.get("per_session")
+    if not dialect:
+        return {}
+    keep = list(KEPT) if tools else []
+    options = {"tools": keep, "allowedTools": keep + (["mcp__tako", *(f"mcp__{name}" for name in READ_ONLY_TOOLS)] if tools else []), "settingSources": [], "extraArgs": {"strict-mcp-config": None},
+               **({"model": found["model"] if tools else found.get("light_model") or found["model"]} if found.get("model") else {})}
+    if tools and found.get("effort") and dialect == "claudeCode":
+        options["effort"] = found["effort"]
+    return {"_meta": {dialect: {"options": options}, **({"systemPrompt": system} if system else {})}}
+
+
+def problem(found):
+    """What stands between this agent and a first answer, in the owner's words, or ''. Read from disk: nothing is sent anywhere."""
+    if found.get("cli"):
+        return "" if os.access(found["cli"], os.X_OK) else f"找不到 {found['name']}。"
+    if found["id"] == "claude":
+        cli = _claude_cli()
+        acp = _claude_acp_settings(CONFIG, os.environ, RUNTIME)["path"]
+        if not (cli and _node() and acp.exists()):
+            return "这台 Mac 上没找到 Claude Code 和它的 ACP 适配器。"
+        try:
+            said = subprocess.run([cli, "auth", "status"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20,
+                                  env=_environment(_claude_env())).stdout
+            logged_in = json.loads(said).get("loggedIn")
+        except (OSError, subprocess.SubprocessError, ValueError, AttributeError):
+            return ""  # No answer is no evidence of a missing login; the first turn will say.
+        return "" if logged_in else "Claude Code 还没登录。在终端里运行 claude auth login 登录一次，再点一次。"
+    if found["id"] == "workbuddy":
+        if "workbuddy" not in installed():
+            return "这台 Mac 上没找到 WorkBuddy。装好并登录后再选它。"
+        own = workbuddy_own()
+        login = WORKBUDDY_OWN / _LOGIN_FILE if own else WORKBUDDY_LOGIN
+        if not login.exists() or (not own and login.with_name(login.name + ".logged-out").exists()):
+            return WORKBUDDY_SIGN_IN
+        refused_at = float(_wb_state().get("refused") or 0)
+        with contextlib.suppress(OSError, ValueError, TypeError, KeyError, AttributeError):
+            auth = json.loads(login.read_text(encoding="utf-8"))["auth"]
+            if float(auth.get("refreshExpiresAt") or auth.get("expiresAt") or 0) / 1000 < time.time():
+                return "WorkBuddy 的登录过期了：点“登录一次”，在浏览器里确认一次就好。"
+            # Only what kind of thing the token is, never what it says: the desktop app can keep it in a form that only it can open
+            # (today an `$wbEncrypted` object where a string was), which no other process can use; whatever the form, that is told by not being text.
+            if not own and not isinstance(auth.get("accessToken"), str):
+                return WORKBUDDY_SIGN_IN
+        # A turn was turned away for this login whatever the file says. The desktop app writing it anew is the one thing that gives it another try;
+        # its own login only goes by signing in.
+        if refused_at and (own or login.stat().st_mtime <= refused_at):
+            return WORKBUDDY_SIGN_IN
+        return ""
+    cli = _qoder_cli()
+    if not cli:
+        return f"这台 Mac 上没找到 {found['name']}。装好并登录后再选它。"
+    try:
+        said = subprocess.run([str(cli), "status"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""  # A slow answer is no evidence of a missing login; the first turn will say.
+    if "Not logged in" in said or "Username" not in said:
+        return f"{found['name']} 还没登录。打开 {found['app']} 登录一次，再点一次。"
+    return ""
+
+
+def stale_login(found):
+    """The agent turned a turn away for its login. What to do about it, in one sentence."""
+    if found["id"] == "workbuddy":
+        return "WorkBuddy 的登录这边用不了了。点小章鱼打开面板，点“登录一次”，在浏览器里确认一次，然后再说一次。"
+    if found["id"] == "claude":
+        return "Claude Code 的登录过期了：在终端里运行 claude auth login 重新登录，然后再说一次。"
+    return f"{found['name']} 的登录过期了：打开 {found['app']} 重新登录，然后再说一次。"
+
+
+@contextlib.contextmanager
+def _record_directory(root, *parts):
+    """Open from / one component at a time. Never resolve a link, even above the agent's home."""
+    if not root.is_absolute() or ".." in root.parts:
+        raise PermissionError
+    with contextlib.ExitStack() as stack:
+        parent = None
+        for index, part in enumerate((*root.parts, *parts)):
+            fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            stack.callback(os.close, fd)
+            info = os.fstat(fd)
+            if index >= len(root.parts) - 1 and (info.st_uid != os.getuid() or info.st_mode & 0o022):
+                raise PermissionError
+            if index >= len(root.parts) and info.st_dev != os.fstat(parent).st_dev:
+                raise PermissionError
+            parent = fd
+        if sys.platform == "darwin":
+            # APFS may open a differently spelled directory. Check the descriptor without scanning sibling projects.
+            import fcntl
+            actual = fcntl.fcntl(parent, fcntl.F_GETPATH, bytes(1024)).split(b"\0", 1)[0]
+            if actual != os.fsencode(root.joinpath(*parts)):
+                raise PermissionError
+        yield parent
+
+
+def _record_info(parent, name):
+    entry = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    if entry.st_uid != os.getuid() or entry.st_dev != os.fstat(parent).st_dev or entry.st_mode & 0o022:
+        raise PermissionError
+    if not (stat.S_ISDIR(entry.st_mode) or (stat.S_ISREG(entry.st_mode) and entry.st_nlink == 1)):
+        raise PermissionError
+    return entry
+
+
+def _remove_record(parent, name, entry):
+    if stat.S_ISDIR(entry.st_mode):
+        child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+        try:
+            if not os.path.samestat(entry, os.fstat(child)):
+                raise PermissionError
+            for part in os.listdir(child):
+                _remove_record(child, part, _record_info(child, part))
+        finally:
+            os.close(child)
+    if not os.path.samestat(entry, _record_info(parent, name)):
+        raise PermissionError
+    remove = os.rmdir if stat.S_ISDIR(entry.st_mode) else os.unlink
+    remove(name, dir_fd=parent)
+
+
+def clear_records(found):
+    """Only this agent's project for the exact, existing working directory."""
+    if os.name == "nt":
+        return  # No office agent of the Mac's kind runs on Windows, and none of their records are here.
+    if not found or found.get("id") not in AGENTS or SESSIONS != RUNTIME / "office-sessions":
+        return
+    # sessions_folder() would create a missing directory and resolve links. Neither can prove ownership.
+    project = re.sub(r"[^A-Za-z0-9]", "-", str(SESSIONS))
+    destination = _record_directory(_record_home(found), "projects", project)
+    with contextlib.suppress(OSError), _record_directory(RUNTIME, SESSIONS.name), destination as folder:
+        names = set(os.listdir(folder))
+        for name in names:
+            with contextlib.suppress(OSError, RecursionError):
+                record = _record_info(folder, name)
+                if found["id"] == "claude":
+                    # Only the transcript identifies its companion directory. Leave unrelated files and orphans alone.
+                    if not stat.S_ISREG(record.st_mode) or not name.endswith(".jsonl"):
+                        continue
+                    session = name.removesuffix(".jsonl")
+                    if not re.fullmatch(r"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}", session):
+                        continue
+                    if session in names:
+                        tree = _record_info(folder, session)
+                        if not stat.S_ISDIR(tree.st_mode):
+                            continue
+                        _remove_record(folder, session, tree)
+                _remove_record(folder, name, record)
+
+
+SOCKET = RUNTIME / "office-tools.sock"
+RUNNING = RUNTIME / "office-agents.json"  # the agents this brain started: they don't go when it does (WorkBuddy's ignores its stdin closing)
+UNAUTHORIZED = ("authentication", "unauthorized", "401", "not logged in", "login", "登录")
+QUOTA = ("quota", "credit", "insufficient", "balance", "rate limit", "too many requests", "429", "积分", "额度", "余额", "限流")
+
+
+def _remember(pid, alive):
+    pids = set()
+    with contextlib.suppress(OSError, ValueError):
+        pids = set(json.loads(RUNNING.read_text(encoding="utf-8")))
+    pids = pids | {pid} if alive else pids - {pid}
+    with contextlib.suppress(OSError):
+        RUNNING.write_text(json.dumps(sorted(pids)), encoding="utf-8")
+
+
+def end_agents():
+    """Every agent a Tako on this Mac started and left behind (a crash, a kill), or the ones of this one as the app quits. Only an ACP agent with
+    Tako's own flags: a number that has since gone to another process is left alone."""
+    with contextlib.suppress(OSError, ValueError):
+        claude_folder = str(_claude_acp_settings(CONFIG, os.environ, RUNTIME)["folder"])
+        for pid in json.loads(RUNNING.read_text(encoding="utf-8")):
+            try:
+                command = subprocess.run(["ps", "-o", "command=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout
+            except (OSError, subprocess.SubprocessError):
+                continue
+            if "--acp" in command and ("--setting-sources" in command or "--plays" in command or claude_folder in command):
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(int(pid), 9)
+    with contextlib.suppress(OSError):
+        RUNNING.unlink()
+
+
+def failure_info(message):
+    """Codex's word for what went wrong, from what the agent said: the panel's sentence for it is in `turns.plain_failure`."""
+    said = str(message or "").lower()
+    if any(word in said for word in UNAUTHORIZED):
+        return "unauthorized"
+    if any(word in said for word in QUOTA):
+        return "usageLimitExceeded"
+    if any(word in said for word in ("econn", "network", "timed out", "timeout", "socket", "fetch failed", "502", "503", "504")):
+        return "httpConnectionFailed"
+    return "other"
+
+
+def mcp_content(result):
+    """Codex's tool answer (`Hands._reply`) as MCP content: words, and pictures as base64."""
+    content = []
+    for item in (result or {}).get("contentItems") or []:
+        if item.get("type") == "inputText":
+            content.append({"type": "text", "text": item.get("text") or ""})
+        elif item.get("type") == "inputImage" and str(item.get("imageUrl") or "").startswith("data:"):
+            head, _, data = item["imageUrl"].partition(",")
+            content.append({"type": "image", "data": data, "mimeType": head[5:].split(";")[0] or "image/jpeg"})
+    return {"content": content or [{"type": "text", "text": ""}], "isError": not (result or {}).get("success", True)}
+
+
+def _tool_name(update):
+    """Which tool an agent says it is calling: each keeps the name somewhere of its own in `_meta`."""
+    for key, value in (update.get("_meta") or {}).items():
+        found = value.get("toolName") if isinstance(value, dict) else value if key.endswith("toolName") else None
+        if found:
+            return str(found)
+    return str(update.get("title") or "")
+
+
+def ours(name):
+    return name.startswith("mcp__tako__") or "(tako" in name or name in KEPT or bool(looked_up(name))
+
+
+def looked_up(name):
+    """Which of the owner's read-only lookups (`read_only_tools`) a tool belongs to, or ''."""
+    return next((server for server in READ_ONLY_TOOLS if name.startswith(f"mcp__{server}__") or f"({server})" in name), "")
+
+
+def acp_servers(tools=READ_ONLY_TOOLS):
+    """The owner's read-only lookups as ACP stdio servers, beside Tako's own."""
+    return [{"name": name, "command": spec["command"], "args": spec["args"], "env": [{"name": k, "value": v} for k, v in spec["env"].items()]}
+            for name, spec in tools.items()]
+
+
+def _environment(changes):
+    """This process's environment with the agent's own changes: a None takes a variable away."""
+    return {k: v for k, v in {**os.environ, **changes}.items() if v is not None}
+
+
+class WorkBuddyLogin:
+    """WorkBuddy's own sign-in, run by its own agent (ACP `authenticate`) in Tako's home for it. The agent opens the browser, waits, and keeps
+    the login in its own way; nothing here reads it. Succeeds only when the agent says it is signed in, and from then on that login is the one in use."""
+    PATIENCE = 330  # its own wait for the browser is five minutes
+
+    def __init__(self, on_url=None):
+        self.on_url, self.process, self.failed, self.cancelled = on_url, None, "", False
+
+    def cancel(self):
+        self.cancelled = True
+        self._stop()
+
+    def _stop(self):
+        process = self.process
+        if process and process.poll() is None:
+            with contextlib.suppress(OSError):
+                os.killpg(process.pid, 9)
+
+    def run(self):
+        import queue
+        import threading
+        argv, env, _ = command({"id": "workbuddy"}, tools=False, own=True)
+        try:
+            self.process = process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
+                                                      env=_environment(env), cwd=str(WORKBUDDY_OWN), start_new_session=True)
+        except OSError:
+            self.failed = "WorkBuddy 没能启动起来。确认它装好了，再点一次。"
+            return False
+        _remember(process.pid, True)
+        lines = queue.Queue()
+
+        def read():
+            try:
+                with process.stdout:
+                    for line in process.stdout:
+                        lines.put(line)
+            finally:
+                lines.put(None)  # EOF can follow a successful initialize without an authenticate reply.
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        try:
+            for number, method, params in ((1, "initialize", {"protocolVersion": 1}), (2, "authenticate", {"methodId": "external"})):
+                process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params}) + "\n")
+                process.stdin.flush()
+            deadline = time.time() + self.PATIENCE
+            while time.time() < deadline and not self.cancelled:
+                try:
+                    line = lines.get(timeout=1)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    break
+                try:
+                    message = json.loads(line)
+                except ValueError:
+                    continue
+                if message.get("method") == "_codebuddy.ai/authUrl" and self.on_url:
+                    self.on_url(str((message.get("params") or {}).get("authUrl") or ""))
+                elif message.get("id") == 2:
+                    if message.get("result") is not None and (WORKBUDDY_OWN / _LOGIN_FILE).exists():
+                        _wb_keep(own=True, refused=None)
+                        return True
+                    break
+            if not self.cancelled:
+                self.failed = ("等了五分钟，浏览器那边没有完成。再点一次“登录一次”。" if time.time() >= deadline
+                               else "WorkBuddy 没能完成登录，再点一次试试。")
+            return False
+        except (OSError, ValueError):
+            self.failed = "WorkBuddy 没能完成登录，再点一次试试。"
+            return False
+        finally:
+            self._stop()  # normal cleanup is not a user cancellation
+            with contextlib.suppress(OSError):
+                process.stdin.close()
+            process.wait()
+            reader.join(timeout=1)
+            _remember(process.pid, False)
+
+
+class Agent:
+    """One running copy of the agent, with one system prompt. JSON-RPC over its stdin and stdout, one message a line."""
+
+    def __init__(self, runtime, argv, env):
+        self.runtime, self.argv, self.env = runtime, argv, env
+        self.process, self.reader, self.drain = None, None, None
+        self.pending, self.next_id = {}, 0
+        self.dead, self.capabilities, self.watch = False, {}, None
+        self.write_lock = asyncio.Lock()
+        self.sessions = set()
+        self.ready = None  # its start, which every thread asked for meanwhile waits on too
+        self.system, self.tools = None, False  # the system prompt and tools of its sessions, for an agent that takes them per session
+        self.last_said = b""  # the end of what it said on stderr, in memory only, to tell why it went
+
+    def why_gone(self):
+        """Codex's word for why the process went, when its last words say so; else that it went."""
+        kind = failure_info(self.last_said.decode(errors="replace"))
+        return kind if kind != "other" else "runtime_disconnected"
+
+    async def start(self):
+        SESSIONS.mkdir(parents=True, exist_ok=True)
+        try:
+            self.process = await asyncio.create_subprocess_exec(*self.argv, cwd=sessions_folder(), stdin=asyncio.subprocess.PIPE,
+                                                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                                                                limit=32 * 1024 * 1024, env=_environment(self.env), start_new_session=True)
+        except OSError as exc:
+            raise RuntimeErrorCode("agent_missing") from exc
+        _remember(self.process.pid, True)
+        # It doesn't go when its stdin closes, so something has to see that this brain went: a kill -9 runs nothing of ours.
+        agent = self.process.pid
+        self.watch = subprocess.Popen(["/bin/sh", "-c", f"while kill -0 {os.getpid()} 2>/dev/null && kill -0 {agent} 2>/dev/null; do sleep 2; done; "
+                                       f"ps -o command= -p {agent} | grep -q -- --acp && kill -9 -{agent} 2>/dev/null; exit 0"],
+                                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.reader = asyncio.create_task(self._read())
+        self.drain = asyncio.create_task(self._drain())
+        result = await self.request("initialize", {"protocolVersion": 1, "clientInfo": {"name": "tako", "title": "Tako", "version": "1"},
+                                                   "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False}}, timeout=90)
+        self.capabilities = (result or {}).get("agentCapabilities") or {}
+
+    async def _drain(self):
+        # What it says on stderr may name files or people: only its last lines stay, in memory, to sort a death into a kind; nothing is written.
+        while chunk := await self.process.stderr.read(8192):
+            self.last_said = (self.last_said + chunk)[-4096:]
+
+    async def send(self, message, *, before_write=None):
+        async with self.write_lock:
+            if self.dead:
+                raise RuntimeErrorCode("runtime_disconnected")
+            # Stop can arrive while another request owns the pipe. No await between this check and the write.
+            if before_write:
+                before_write()
+            try:
+                self.process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}, ensure_ascii=False).encode() + b"\n")
+                await self.process.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError) as exc:
+                raise RuntimeErrorCode("runtime_disconnected") from exc
+
+    async def request(self, method, params, timeout=60, *, before_write=None):
+        self.next_id += 1
+        ident = self.next_id
+        future = asyncio.get_running_loop().create_future()
+
+        def register():
+            if before_write:
+                before_write()
+            self.pending[ident] = future
+
+        try:
+            await self.send({"id": ident, "method": method, "params": params}, before_write=register)
+            return await (asyncio.wait_for(future, timeout) if timeout else future)
+        except asyncio.TimeoutError as exc:
+            raise RuntimeErrorCode("rpc_outcome_unknown") from exc
+        finally:
+            self.pending.pop(ident, None)
+
+    async def _read(self):
+        try:
+            while line := await self.process.stdout.readline():
+                with contextlib.suppress(ValueError):
+                    message = json.loads(line)
+                    if not isinstance(message, dict):
+                        continue
+                    if "method" in message and "id" in message:
+                        self.runtime.later(self._answer(message))
+                    elif "id" in message:
+                        future = self.pending.get(message["id"])
+                        if future and not future.done():
+                            if "error" in message:
+                                future.set_exception(AgentFailed((message["error"] or {}).get("message")))
+                            else:
+                                future.set_result(message.get("result"))
+                    elif message.get("method") == "session/update":
+                        await self.runtime.update(message.get("params") or {})
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass
+        finally:
+            self.dead = True
+            if self.drain:  # its last words, so the kind is known
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(asyncio.shield(self.drain), 1)
+            for future in list(self.pending.values()):
+                if not future.done():
+                    future.set_exception(RuntimeErrorCode("runtime_disconnected"))
+            await self.runtime.lost(self)
+
+    async def _answer(self, message):
+        method, params = message.get("method"), message.get("params") or {}
+        if method == "session/request_permission":
+            result = self.runtime.permission(params)
+        else:
+            # It was told this client reads no files and runs no terminal: it may ask for nothing else.
+            return await self.send({"id": message["id"], "error": {"code": -32601, "message": "not offered"}})
+        with contextlib.suppress(RuntimeErrorCode):
+            await self.send({"id": message["id"], "result": result})
+
+    async def close(self):
+        self.dead = True
+        if self.process and self.process.returncode is None:
+            with contextlib.suppress(ProcessLookupError, OSError):
+                os.killpg(self.process.pid, 15)
+            try:
+                await asyncio.wait_for(self.process.wait(), 3)
+            except asyncio.TimeoutError:
+                with contextlib.suppress(ProcessLookupError, OSError):
+                    os.killpg(self.process.pid, 9)
+                await self.process.wait()
+        if self.process:
+            _remember(self.process.pid, False)
+        if self.watch and self.watch.poll() is None:
+            self.watch.kill()
+        for task in (self.reader, self.drain):
+            if task:
+                task.cancel()
+
+
+class _Cancelled(Exception):
+    pass
+
+
+class AgentFailed(RuntimeErrorCode):
+    """The agent refused a turn and said why: kept as its words, sorted into Codex's kinds."""
+
+    def __init__(self, message):
+        super().__init__(failure_info(message))
+        self.message = str(message or "")
+
+    def __str__(self):
+        return self.message or self.code
+
+
+class AcpRuntime:
+    def __init__(self, found, *, on_request=None):
+        self.found, self.on_request = found, on_request
+        self.executable = ""  # Codex's tools look for each other next to it; nothing here needs that.
+        self.agents = {}  # (system prompt, has tools) -> Agent: one process for every brain and limb thread, one per kind of throwaway thread
+        self.session_agent = {}
+        self.turns, self.tools_of, self.tokens = {}, {}, {}  # session -> (turn id, its answer so far, its context); session -> tool list; token -> session
+        self._events = defaultdict(deque)
+        self._event_failures = {}
+        self._changed = asyncio.Condition()
+        self._accepted = defaultdict(set)
+        self._workers = set()
+        self.server = None
+        self.socket_path, self.socket_dir = SOCKET, None
+        self.closed, self.failure = True, None
+        self.last_gone = None  # the last process that went away, for why
+        self.owner = OWNER
+
+    # ---- the same methods as CodexRuntime ----
+    async def start(self):
+        if not self.closed:
+            raise RuntimeErrorCode("already_started")
+        if await asyncio.to_thread(problem, self.found):
+            raise RuntimeErrorCode("unauthorized")
+        await asyncio.to_thread(end_agents)
+        await asyncio.to_thread(clear_records, self.found)
+        if self.server:
+            await self._close_tools()
+        # Darwin's sun_path holds 104 bytes including the terminator. A long home
+        # can exceed this even when it contains fewer than 104 characters.
+        if len(os.fsencode(SOCKET)) >= 104:
+            self.socket_dir = tempfile.TemporaryDirectory(prefix="tako-acp-", dir="/tmp")
+            self.socket_path = Path(self.socket_dir.name) / SOCKET.name
+        else:
+            SOCKET.parent.mkdir(parents=True, exist_ok=True)
+            with contextlib.suppress(OSError):
+                SOCKET.unlink()
+        try:
+            self.server = await asyncio.start_unix_server(self._serve_tools, path=str(self.socket_path), limit=64 * 1024 * 1024)
+            os.chmod(self.socket_path, 0o600)
+        except BaseException:
+            await self._close_tools()
+            raise
+        self.closed = False
+        return {}
+
+    async def _agent(self, developer_instructions, tools):
+        """The running process for this system prompt, started once however many threads ask for it at the same moment."""
+        key = (developer_instructions or "", tools)
+        agent = self.agents.get(key)
+        if agent is None or agent.dead:
+            argv, env, _ = command(self.found, tools=tools)
+            per_session = bool(self.found.get("per_session"))
+            argv = [*argv, *(["--system-prompt", developer_instructions] if developer_instructions and not per_session else [])]
+            agent = self.agents[key] = Agent(self, argv, env)
+            agent.system, agent.tools = developer_instructions, tools
+            agent.ready = asyncio.ensure_future(agent.start())
+        try:
+            await asyncio.shield(agent.ready)
+        except BaseException:
+            if self.agents.get(key) is agent:
+                self.agents.pop(key, None)
+                await agent.close()
+            raise
+        return agent
+
+    async def start_thread(self, cwd, *, sandbox="read-only", approval_policy="on-request", dynamic_tools=None, developer_instructions=None,
+                           model=None, effort=None, config=None, base_instructions=None):
+        tools = bool(dynamic_tools)
+        for attempt in (1, 2):
+            # Nothing has gone to the model yet: a process that goes away while starting is started once more before anyone hears of it.
+            try:
+                agent = await self._agent(developer_instructions, tools)
+                session = await self._session(agent, dynamic_tools)
+                break
+            except RuntimeErrorCode as exc:
+                if exc.code not in ("runtime_disconnected", "agent_missing") or self.closed:
+                    raise  # not a start that failed, or Tako itself let the agents go (a new login, quitting)
+                if attempt == 2 or exc.code == "agent_missing":
+                    gone = self.last_gone.why_gone() if self.last_gone else "runtime_disconnected"
+                    raise RuntimeErrorCode("agent_wont_start" if gone == "runtime_disconnected" else gone) from exc
+        agent.sessions.add(session)
+        self.session_agent[session] = agent
+        return {"thread": {"id": session}}
+
+    async def _session(self, agent, dynamic_tools):
+        tools = bool(dynamic_tools)
+        token = secrets.token_urlsafe(18)
+        if tools:  # The agent lists them while the session is still being made.
+            self.tools_of[token] = [{"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"]} for t in dynamic_tools] + list(codex_tools.TOOLS)
+        servers = [{"name": "tako", "command": sys.executable, "args": ["-I", str(HERE / "tako_mcp.py")],
+                    "env": [{"name": "TAKO_TOOLS_SOCKET", "value": str(self.socket_path)}, {"name": "TAKO_TOOLS_TOKEN", "value": token}]}, *acp_servers()] if tools else []
+        try:
+            result = await agent.request("session/new", {"cwd": sessions_folder(), "mcpServers": servers,
+                                                          **session_meta(self.found, agent.system, agent.tools)}, timeout=120)
+        except BaseException:
+            self.tools_of.pop(token, None)
+            raise
+        session = result["sessionId"]
+        if tools:
+            self.tokens[token] = session
+        return session
+
+    async def start_turn(self, thread_id, text, *, execution_directory=None, writable=None, images=None, approval_policy="never", network=True):
+        agent = self.session_agent.get(thread_id)
+        if agent is None or agent.dead:
+            raise RuntimeErrorCode("thread_not_found")
+        if thread_id in self.turns:
+            raise RuntimeErrorCode("turn_start_requires_reconciliation")
+        turn = str(uuid.uuid4())
+        self.turns[thread_id] = {"id": turn, "text": "", "cwd": execution_directory, "writable": list(writable or []), "sent": False, "cancelled": False}
+        prompt = [{"type": "text", "text": text}]
+        for path in images or []:
+            with contextlib.suppress(OSError):
+                kind = mimetypes.guess_type(path)[0] or "image/png"
+                prompt.append({"type": "image", "mimeType": kind, "data": base64.b64encode(Path(path).read_bytes()).decode()})
+        self.emit(thread_id, "turn/started", turn={"id": turn, "status": "inProgress"})
+        self.later(self._prompt(agent, thread_id, turn, prompt))
+        return {"turn": {"id": turn, "status": "inProgress"}}
+
+    def _current_turn(self, agent, thread, turn):
+        current = self.turns.get(thread)
+        if not current or current["id"] != turn or self.session_agent.get(thread) is not agent:
+            raise _Cancelled()
+        return current
+
+    async def _prompt(self, agent, thread, turn, prompt):
+        def sending():
+            current = self._current_turn(agent, thread, turn)
+            if current["cancelled"]:
+                raise _Cancelled()
+            current["sent"] = True
+
+        error, status = None, "completed"
+        try:
+            result = await agent.request("session/prompt", {"sessionId": thread, "prompt": prompt}, timeout=None, before_write=sending)
+            stop = (result or {}).get("stopReason")
+            said = (self.turns.get(thread) or {}).get("text", "")
+            spent = (result or {}).get("usage")
+            if isinstance(spent, dict) and spent.get("totalTokens"):
+                # What the turn spent, as Codex reports it; `used` from the last update is how full the context is now.
+                cost = (self.turns.get(thread) or {}).get("cost")
+                self.emit(thread, "thread/tokenUsage/updated", turnId=turn, tokenUsage={
+                    "last": {"inputTokens": (self.turns.get(thread) or {}).get("used") or spent.get("inputTokens"),
+                             "cachedInputTokens": spent.get("cachedReadTokens"), "outputTokens": spent.get("outputTokens")},
+                    "total": {"totalTokens": spent["totalTokens"]}, **({"costUsd": cost} if cost is not None else {}),
+                    **({"limits": (self.turns.get(thread) or {})["limits"]} if (self.turns.get(thread) or {}).get("limits") else {})})
+            if stop == "cancelled":
+                status = "interrupted"
+            elif stop == "refusal" and not said.strip():
+                # WorkBuddy turns a turn away like this when its login needs refreshing, and says nothing else.
+                error = {"codexErrorInfo": "unauthorized", "message": ""}
+            if said.strip():
+                self.emit(thread, "item/completed", turnId=turn, item={"type": "agentMessage", "id": str(uuid.uuid4()), "text": said})
+        except _Cancelled:
+            status = "interrupted"
+        except AgentFailed as exc:
+            error = {"codexErrorInfo": exc.code, "message": exc.message}
+        except RuntimeErrorCode as exc:
+            if exc.code == "runtime_disconnected":
+                return  # `lost` has already told whoever waits on this thread.
+            error = {"codexErrorInfo": "unauthorized" if exc.code == "unauthorized" else "other", "message": exc.code}
+        finally:
+            if (self.turns.get(thread) or {}).get("id") == turn:
+                self.turns.pop(thread, None)
+        self.emit(thread, "turn/completed", turn={"id": turn, "status": "failed" if error else status, "error": error})
+
+    async def request(self, method, params=None, *, timeout=30):
+        params = params or {}
+        if method == "thread/compact/start":
+            # The agent keeps its own context short. A summary Tako asks for is done as soon as it is asked.
+            turn = str(uuid.uuid4())
+            self.emit(params.get("threadId"), "turn/started", turn={"id": turn})
+            self.emit(params.get("threadId"), "turn/completed", turn={"id": turn, "error": None})
+            return {}
+        # Words for a running turn (`turn/steer`) have nowhere to go in ACP: they wait for a turn of their own.
+        raise RuntimeErrorCode("unsupported")
+
+    async def interrupt(self, thread_id, turn_id):
+        agent, turn = self.session_agent.get(thread_id), self.turns.get(thread_id)
+        if not turn or turn["id"] != turn_id:
+            return {}
+        if not turn["sent"]:
+            turn["cancelled"] = True
+        elif agent and not agent.dead:
+            # ACP cancels a session, so a queued cancellation must never catch the next turn.
+            with contextlib.suppress(RuntimeErrorCode, _Cancelled):
+                await agent.send({"method": "session/cancel", "params": {"sessionId": thread_id}},
+                                 before_write=lambda: self._current_turn(agent, thread_id, turn_id))
+        return {}
+
+    async def let_go(self, thread_id):
+        """A thread is done: the agent forgets it, and its record of the session goes too if it can say so."""
+        agent = self.session_agent.pop(thread_id, None)
+        for token, session in list(self.tokens.items()):
+            if session == thread_id:
+                self.tokens.pop(token, None)
+                self.tools_of.pop(token, None)
+        self._accepted.pop(thread_id, None)
+        if agent and not agent.dead:
+            agent.sessions.discard(thread_id)
+            sessions = agent.capabilities.get("sessionCapabilities") or {}
+            for method in ("session/delete", "session/close"):
+                if method.split("/")[1] in sessions:
+                    with contextlib.suppress(RuntimeErrorCode, AgentFailed):
+                        await agent.request(method, {"sessionId": thread_id}, timeout=15)
+                    break
+        self._events.pop(thread_id, None)
+        self._event_failures.pop(thread_id, None)
+
+    def give_up(self, thread_id):
+        self._event_failures[thread_id] = "given_up"
+        self._events[thread_id].clear()
+        self.later(self._wake())
+
+    async def event(self, thread_id, *, timeout=120):
+        async def take():
+            async with self._changed:
+                while not self._events[thread_id]:
+                    if thread_id in self._event_failures:
+                        raise RuntimeErrorCode(self._event_failures[thread_id])
+                    if self.closed:
+                        raise RuntimeErrorCode(self.failure or "runtime_disconnected")
+                    await self._changed.wait()
+                return self._events[thread_id].popleft()
+        return await asyncio.wait_for(take(), timeout)
+
+    def discard_temporary_socket(self):
+        # Also used by the server just before os._exit, when finalizers won't run.
+        if self.socket_dir:
+            self.socket_dir.cleanup()
+
+    async def _close_tools(self):
+        try:
+            if self.server:
+                self.server.close()
+                with contextlib.suppress(Exception):
+                    await self.server.wait_closed()
+        finally:
+            if self.server:
+                self.server = None
+                with contextlib.suppress(OSError):
+                    self.socket_path.unlink()
+            self.discard_temporary_socket()
+            self.socket_path, self.socket_dir = SOCKET, None
+
+    async def close(self):
+        self.closed = True
+        try:
+            for agent in list(self.agents.values()):
+                await agent.close()
+        finally:
+            await self._close_tools()
+        self.agents.clear()
+        for task in list(self._workers):
+            task.cancel()
+        with contextlib.suppress(OSError):
+            await asyncio.to_thread(clear_records, self.found)
+        await self._wake()
+
+    # ---- what the agent says ----
+    async def update(self, params):
+        thread, update = params.get("sessionId"), params.get("update") or {}
+        kind = update.get("sessionUpdate")
+        turn = self.turns.get(thread)
+        if not turn:
+            return
+        if kind == "agent_message_chunk" and (update.get("content") or {}).get("type") == "text":
+            delta = update["content"].get("text") or ""
+            turn["text"] += delta
+            self.emit(thread, "item/agentMessage/delta", turnId=turn["id"], delta=delta)
+        elif kind == "tool_call":
+            # Tako's own tools say themselves where they arrive (`_call`); the agent's web search is shown as Codex shows one.
+            name = _tool_name(update)
+            if name in KEPT or "search" in str(update.get("kind") or "").lower():
+                query = (update.get("rawInput") or {}).get("query") or update.get("title") or ""
+                self.emit(thread, "item/started", turnId=turn["id"], item={"type": "webSearch", "id": update.get("toolCallId"), "query": str(query)})
+            elif looked_up(name):  # a lookup of the owner's shows as Codex shows an MCP call
+                self.emit(thread, "item/started", turnId=turn["id"], item={"type": "mcpToolCall", "id": update.get("toolCallId"),
+                                                                           "server": looked_up(name), "tool": name.split("__")[-1]})
+        elif kind == "usage_update" and update.get("used"):
+            if isinstance(update.get("cost"), dict) and update["cost"].get("amount") is not None:
+                turn["cost"] = update["cost"]["amount"]  # what the same turn would cost on the API, the only measure Claude Code gives
+            turn["used"] = update["used"]
+            windows = ((update.get("_meta") or {}).get("_claude/rateLimit") or {}).get("unifiedWindows") or {}
+            if windows:  # how much of the plan's own limits is used, as Claude Code is told it: numbers only
+                turn["limits"] = {name: (value or {}).get("utilization") for name, value in windows.items() if isinstance(value, dict)}
+            self.emit(thread, "thread/tokenUsage/updated", turnId=turn["id"], tokenUsage={"last": {"inputTokens": update["used"]}, "total": {"totalTokens": update["used"]}})
+
+    def permission(self, params):
+        """Its own tools are off; if one still asks, it is refused. Tako's tools decide inside themselves, so they are let through."""
+        name = _tool_name(params.get("toolCall") or {})
+        options = params.get("options") or []
+        if ours(name):
+            pick = next((o for o in options if o.get("kind") == "allow_once"), None) or next((o for o in options if o.get("kind", "").startswith("allow")), None)
+        else:
+            pick = next((o for o in options if o.get("kind", "").startswith("reject")), None)
+        return {"outcome": {"outcome": "selected", "optionId": pick["optionId"]}} if pick else {"outcome": {"outcome": "cancelled"}}
+
+    async def lost(self, agent):
+        """The process went away: whoever waits on one of its threads hears so, and a brain without its process starts again."""
+        self.last_gone = agent
+        for session in list(agent.sessions):
+            self._event_failures[session] = "runtime_disconnected"
+            self.turns.pop(session, None)
+        # Only threads it held are lost with it; one that went while starting had none, and is started again where it was asked for.
+        if agent.sessions and any(key[1] and value is agent for key, value in self.agents.items()):
+            self.closed, self.failure = True, "runtime_disconnected"
+        await self._wake()
+
+    # ---- what the tools need ----
+    def turn_context(self, thread):
+        return self.turns.get(thread) or {}
+
+    def accepted(self, thread):
+        return self._accepted[thread]
+
+    async def ask_owner(self, method, params):
+        try:
+            return ((await self.on_request(method, params)) or {}).get("decision")
+        except Exception:
+            return "decline"  # Never a yes when nobody could be asked.
+
+    def emit(self, thread, method, **params):
+        if not thread:
+            return
+        turn = self.turns.get(thread)
+        if method == "item/started" and turn and turn["text"].strip():
+            # What it said before a step is an aside, as Codex keeps it: only the words after the last step are the answer.
+            aside, turn["text"] = turn["text"], ""
+            self._events[thread].append({"method": "item/completed", "params": {"threadId": thread, "turnId": turn["id"], "item": {
+                "type": "agentMessage", "id": str(uuid.uuid4()), "text": aside, "phase": "commentary"}}})
+        self._events[thread].append({"method": method, "params": {"threadId": thread, **params}})
+        self.later(self._wake())
+
+    async def _wake(self):
+        async with self._changed:
+            self._changed.notify_all()
+
+    def later(self, coro):
+        task = asyncio.get_running_loop().create_task(coro)
+        self._workers.add(task)
+        task.add_done_callback(self._workers.discard)
+        return task
+
+    async def _call(self, thread, name, args):
+        turn = (self.turns.get(thread) or {}).get("id")
+        if name in codex_tools.NAMES:
+            text, ok = await codex_tools.run(self, thread, turn, name, args)
+            return {"content": [{"type": "text", "text": text}], "isError": not ok}
+        item = str(uuid.uuid4())
+        self.emit(thread, "item/started", turnId=turn, item={"type": "dynamicToolCall", "id": item, "tool": name, "arguments": args})
+        try:
+            result = await self.on_request("item/tool/call", {"threadId": thread, "turnId": turn, "callId": item, "tool": name, "arguments": args})
+        except Exception:
+            result = {"success": False, "contentItems": [{"type": "inputText", "text": "这个工具这次没有回应。"}]}
+        self.emit(thread, "item/completed", turnId=turn, item={"type": "dynamicToolCall", "id": item, "tool": name})
+        return mcp_content(result)
+
+    async def _serve_tools(self, reader, writer):
+        """`tako_mcp.py` asking, one question a connection: which tools this session has, or a call. Only a session's own token gets an answer."""
+        try:
+            asked = json.loads(await reader.readline())
+            token = str(asked.get("token") or "")
+            thread = self.tokens.get(token)
+            if asked.get("op") == "list" and token in self.tools_of:
+                answer = {"tools": self.tools_of[token]}
+            elif not thread:
+                answer = {"error": "这个会话没有工具。"}
+            else:
+                answer = await self._call(thread, str(asked.get("tool") or ""), asked.get("arguments") or {})
+            writer.write(json.dumps(answer, ensure_ascii=False).encode() + b"\n")
+            await writer.drain()
+        except (OSError, ValueError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+
+
+def install_claude():
+    """For an owner who wants Claude Code as the brain on this Mac: the adapter, in Tako's own folder. Nothing else is installed."""
+    chosen = _claude_acp_settings(CONFIG, os.environ, RUNTIME)
+    chosen["folder"].mkdir(parents=True, exist_ok=True)
+    npm = shutil.which("npm") or "/opt/homebrew/bin/npm"
+    subprocess.run([npm, "install", "--prefix", str(chosen["folder"]), "--omit=optional", "--no-fund", "--no-audit", chosen["package"]], check=True)
+
+
+def brain_runtime(on_request):
+    """Codex, unless the owner chose an office agent as the brain."""
+    found = current()
+    if found:
+        return AcpRuntime(found, on_request=on_request)
+    from first_run import find_codex
+    from codex_runtime import CodexRuntime
+    return CodexRuntime(find_codex() or "codex", on_request=on_request)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["install-claude"]:
+    install_claude()
