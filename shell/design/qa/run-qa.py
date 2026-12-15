@@ -653,7 +653,8 @@ def check_goo(pw, goo_only=False):
     # Z must not be drawn in sleeping under reduced motion (head top is y≈44; Z floats above)
     z_check = page.evaluate(
         r"""() => {
-          const c = document.querySelector('canvas'); const ctx = c.getContext('2d');
+          const c = document.querySelector('canvas');
+          const ctx = c.getContext('2d');
           const d = ctx.getImageData(0,0,c.width,c.height).data;
           let above = 0;
           for (let y = 0; y < 38; y++) for (let x = 0; x < c.width; x++) {
@@ -1011,7 +1012,7 @@ def check_prototype(pw):
           const css = [...document.styleSheets].flatMap(s => {
             try { return [...s.cssRules]; } catch (e) { return []; }
           }).map(r => r.cssText || '').join('\n');
-          const bleed = (css.match(/@keyframes bleed[\s\S]*?\{([\s\S]*?)\}\s*}/) || ['', ''])[1];
+          const bleed = (css.match(/@keyframes bleed[\s\S]*?\{([\s\S]*?)\}\s*\}/) || ['', ''])[1];
           return {
             blobRow: document.querySelectorAll('#thinking .blob-row').length,
             blotCount: iels.length,
