@@ -427,7 +427,7 @@ md.inline.State.prototype.scanDelims = function (start, canSplit) {
 };
 // markdown-it refuses paths it can't parse as URLs only for dangerous schemes; local paths stay as they are.
 const isImage = (path) => /\.(png|jpe?g|gif|webp|heic|heif|avif|bmp|tiff?)$/i.test(path);
-const isLocal = (href) => /^\/(|~\/|file:\/\/)/.test(href);
+const isLocal = (href) => /^(\/|~\/|file:\/\/)/.test(href);
 const localPath = (href) => decodeURI(href.replace(/^file:\/\//, ''));
 const fileUrl = (path) => `/file?path=${encodeURIComponent(path)}&t=${encodeURIComponent(token)}`;
 const toast = (button, text) => { const was = button.textContent; button.textContent = text; setTimeout(() => { button.textContent = was; }, 1400); };
