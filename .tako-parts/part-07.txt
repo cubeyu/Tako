@@ -1,0 +1,170 @@
+      "status": "pass",
+      "detail": "external: none",
+      "evidence": [],
+      "metric": {
+        "requests": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "console-clean",
+      "status": "pass",
+      "detail": "console: none",
+      "evidence": [],
+      "metric": {
+        "errors": []
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "bar-visible-800",
+      "status": "pass",
+      "detail": "#bar rect: {'x': 0, 'y': 754, 'width': 1030, 'height': 46}",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "bar": {
+          "x": 0,
+          "y": 754,
+          "width": 1030,
+          "height": 46
+        }
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "rail-no-truncation",
+      "status": "pass",
+      "detail": "rail geom {'sw': 249, 'cw': 249, 'sh': 800, 'ch': 800}（overflow-y:auto，纵向可滚动=否）; desc overflow rows []; iface overflow rows []",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "rail": {
+          "sw": 249,
+          "cw": 249,
+          "sh": 800,
+          "ch": 800
+        },
+        "desc_rows": [],
+        "iface_rows": [],
+        "vertical_scrollable": false
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "screenshot-1000",
+      "status": "pass",
+      "detail": "1280×1000 capture",
+      "evidence": [
+        "proto-1280x1000.png"
+      ],
+      "metric": null
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "goo-straddles-edge",
+      "status": "pass",
+      "detail": "goo center x=440.0, win right=440.0; overlap=90.0px, outside=90.0px",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "goo": {
+          "x": 350,
+          "r": 530,
+          "cx": 440
+        },
+        "win": {
+          "x": 60,
+          "r": 440
+        },
+        "overlap": 90,
+        "outside": 90
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "mock-leg-count-sync",
+      "status": "pass",
+      "detail": "原型内嵌章鱼腿组数=4（§3 新口径 4 腿；原型为独立占位稿，未随产品 goo.html 同步）",
+      "evidence": [],
+      "metric": {
+        "leg_count_source": 4,
+        "brief": 4
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "rail-first-screen-rows",
+      "status": "info",
+      "detail": "note rows visible in 800px first screen: 8/8",
+      "evidence": [
+        "proto-1280x800.png"
+      ],
+      "metric": {
+        "visible_rows": 8,
+        "total_rows": 8,
+        "rail_scroll_h": 800
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "panel-open-dblclick",
+      "status": "pass",
+      "detail": "panel visible=True, geom={'w': 359, 'sw': 359, 'left': 440, 'display': 'flex'}",
+      "evidence": [
+        "proto-panel-open.png"
+      ],
+      "metric": {
+        "w": 359,
+        "sw": 359,
+        "left": 440,
+        "display": "flex"
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "thinking-within-1.5s",
+      "status": "pass",
+      "detail": "thinking placeholder visible after 0.10s",
+      "evidence": [
+        "proto-thinking.png"
+      ],
+      "metric": {
+        "dt_s": 0.1
+      }
+    },
+    {
+      "page": "prototype/index.html",
+      "id": "thinking-placeholder-ink-blot",
+      "status": "pass",
+      "detail": "旧 .blob-row/throb 残留: 0/False；墨团数=3，尺寸互异=True，动画=['bleed', 'bleed', 'bleed']，时长=['1.6s', '1.6s', '1.6s']，含 translate=False，reduced-motion 规则=True",
+      "evidence": [
+        "proto-thinking.png"
+      ],
+      "metric": {
+        "blobRow": 0,
+        "blotCount": 3,
+        "sizes": [
+          {
+            "w": "46px",
+            "h": "22px",
+            "name": "bleed",
+            "dur": "1.6s",
+            "delay": "0s"
+          },
+          {
+            "w": "52px",
+            "h": "30px",
+            "name": "bleed",
+            "dur": "1.6s",
+            "delay": "0.25s"
+          },
+          {
+            "w": "38px",
+            "h": "18px",
+            "name": "bleed",
+            "dur": "1.6s",
+            "delay": "0.5s"
