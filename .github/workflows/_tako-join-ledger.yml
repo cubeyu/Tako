@@ -44,12 +44,7 @@ jobs:
       - name: The panel script still parses, and the new routes still pass
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import pathlib, re
-          html = pathlib.Path("Sources/brain/side.html").read_text(encoding="utf-8")
-          js = "\n".join(re.findall(r"<script>(.*?)</script>", html, re.S))
-          pathlib.Path("/tmp/side.js").write_text(js, encoding="utf-8")
-          PY
+          python3 -c "import re,pathlib;h=pathlib.Path('Sources/brain/side.html').read_text(encoding='utf-8');pathlib.Path('/tmp/side.js').write_text('\n'.join(re.findall('<script>(.*?)</script>',h,re.S)),encoding='utf-8')"
           node --check /tmp/side.js
           python3 tests/test_ledger_routes.py
 
