@@ -45,6 +45,10 @@ if ($LASTEXITCODE -ne 0) { throw "打包失败（PyInstaller 退出码 $LASTEXIT
 # 双击就能用：面板地址和“没有手”这两件事由 tako_entry.py 自己决定
 Copy-Item -LiteralPath (Join-Path $root 'docs\WINDOWS.md') -Destination (Join-Path $Dist 'Tako\Windows.md') -ErrorAction SilentlyContinue
 
+# `tako` in the package: the same exe under the name clients know, so an editor's ACP entry
+# or an assistant's MCP entry can say `command: tako.cmd`, `args: ["acp"]`.
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'tako.cmd') -Destination (Join-Path $Dist 'Tako\tako.cmd') -ErrorAction SilentlyContinue
+
 $zip = "$Dist.zip"
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -Path (Join-Path $Dist 'Tako') -DestinationPath $zip
