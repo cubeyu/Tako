@@ -1,0 +1,4 @@
+var a = "x double";
+var b = 'y single';
+var c = "back\nquote";
+// comment "q"
