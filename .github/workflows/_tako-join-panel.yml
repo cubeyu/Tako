@@ -2,7 +2,8 @@ name: _tako-join-panel
 
 # TEMPORARY join workflow. Restores office.py and side.html from a686f8b, applies the staged
 # patches, asserts both blobs byte for byte, lands them, then removes the parts. The connector
-# deletes this workflow once it has been seen to work.
+# deletes this workflow once it has been seen to work. (Second run: the office patch now
+# carries its non-ASCII text as real characters rather than JSON escapes.)
 
 on:
   push:

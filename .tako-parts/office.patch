@@ -33,7 +33,7 @@ index 08d63bf..854067e 100644
 +
 +
 +def _npm_module_name(spec):
-+    """The package name an npm spec installs under: the scope and name, without the version (`@scope/name@v` \u2192 `@scope/name`)."""
++    """The package name an npm spec installs under: the scope and name, without the version (`@scope/name@v` → `@scope/name`)."""
 +    if spec.startswith("@"):
 +        return "@" + spec[1:].partition("@")[0].strip("/")
 +    return spec.partition("@")[0].strip("/")
@@ -98,13 +98,13 @@ index 08d63bf..854067e 100644
          # Its own copy of node, as the desktop app runs it; a folder of Tako's own for its records, so nothing lands in the owner's WorkBuddy.
          # WorkBuddy 5.11 ships one build of its agent, the desktop app's own, and that build only speaks ACP on stdin beside its
 @@ -251,7 +320,8 @@ def problem(found):
-         return "" if os.access(found["cli"], os.X_OK) else f"\u627e\u4e0d\u5230 {found['name']}\u3002"
+         return "" if os.access(found["cli"], os.X_OK) else f"找不到 {found['name']}。"
      if found["id"] == "claude":
          cli = _claude_cli()
 -        if not (cli and _node() and CLAUDE_ACP.exists()):
 +        acp = _claude_acp_settings(CONFIG, os.environ, RUNTIME)["path"]
 +        if not (cli and _node() and acp.exists()):
-             return "\u8fd9\u53f0 Mac \u4e0a\u6ca1\u627e\u5230 Claude Code \u548c\u5b83\u7684 ACP \u9002\u914d\u5668\u3002"
+             return "这台 Mac 上没找到 Claude Code 和它的 ACP 适配器。"
          try:
              said = subprocess.run([cli, "auth", "status"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20,
 @@ -400,12 +470,13 @@ def end_agents():
