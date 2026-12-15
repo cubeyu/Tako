@@ -585,5 +585,136 @@ class AcpTest(unittest.TestCase):
         self.assertEqual(h.proc.returncode, 0)
 
 
+    # 17. 一次画圈动作：先一条 tool_call（in_progress），做完再一条 tool_call_update（completed），
+    #     两条同一个 toolCallId，标题写清在哪个窗口做什么。
+    def test_17_hand_point_pair(self):
+        FakeDoor.states["job-1"] = [
+            {"ok": True, "id": "job-1", "state": "working", "hands": [
+                {"id": "point-1", "action": "point", "window": "Keynote",
+                 "status": "in_progress", "note": "标「提交」"}]},
+            {"ok": True, "id": "job-1", "state": "done", "answer": "标好了", "hands": [
+                {"id": "point-1", "action": "point", "window": "Keynote",
+                 "status": "completed", "note": "标「提交」"}]},
+        ]
+        h, _ = self._start()
+        try:
+            sid = self._new_session(h, 2)
+            h.send({"jsonrpc": "2.0", "id": 3, "method": "session/prompt",
+                    "params": {"sessionId": sid, "prompt": [{"type": "text", "text": "标一下提交按钮"}]}})
+            reply, updates = h.run_until_reply(3)
+            self.assertEqual(reply["result"]["stopReason"], "end_turn")
+            calls = [u["params"]["update"] for u in updates
+                     if u.get("method") == "session/update"
+                     and u["params"]["update"].get("toolCallId") == f"{sid}:hand-point-1"]
+            opened = [c for c in calls if c["sessionUpdate"] == "tool_call"]
+            settled = [c for c in calls if c["sessionUpdate"] == "tool_call_update"]
+            self.assertEqual(len(opened), 1)
+            self.assertEqual(len(settled), 1)
+            self.assertEqual(opened[0]["status"], "in_progress")
+            self.assertIn("在窗口上画圈", opened[0]["title"])
+            self.assertIn("Keynote", opened[0]["title"])
+            self.assertIn("提交", opened[0]["title"])
+            self.assertEqual(settled[0]["status"], "completed")
+        finally:
+            h.close()
+
+    # 18. 画圈失败：tool_call 和 tool_call_update 都落 failed，message 带可读原因，
+    #     原因分类成找不到窗口这一类。
+    def test_18_hand_failed_with_reason(self):
+        reason = "这段字不在这个窗口里，没有标"
+        FakeDoor.states["job-1"] = [
+            {"ok": True, "id": "job-1", "state": "done", "answer": "没标到", "hands": [
+                {"id": "point-1", "action": "point", "window": "Keynote",
+                 "status": "failed", "reason": reason}]},
+        ]
+        h, _ = self._start()
+        try:
+            sid = self._new_session(h, 2)
+            h.send({"jsonrpc": "2.0", "id": 3, "method": "session/prompt",
+                    "params": {"sessionId": sid, "prompt": [{"type": "text", "text": "标一下提交按钮"}]}})
+            reply, updates = h.run_until_reply(3)
+            self.assertEqual(reply["result"]["stopReason"], "end_turn")
+            calls = [u["params"]["update"] for u in updates
+                     if u.get("method") == "session/update"
+                     and u["params"]["update"].get("toolCallId") == f"{sid}:hand-point-1"]
+            opened = [c for c in calls if c["sessionUpdate"] == "tool_call"]
+            settled = [c for c in calls if c["sessionUpdate"] == "tool_call_update"]
+            self.assertEqual(len(opened), 1)
+            self.assertEqual(len(settled), 1)
+            for call in (opened[0], settled[0]):
+                self.assertEqual(call["status"], "failed")
+                self.assertIn(reason, call["message"])
+                self.assertEqual(call["_meta"]["failureKind"], "not_found")
+            self.assertIn("Keynote", opened[0]["title"])
+        finally:
+            h.close()
+
+    # 19. 等窗口到前台超时：wait_front 动作落 failed，原因写成超时，编辑器看得懂等了多久没等到。
+    def test_19_wait_front_timeout(self):
+        reason = "等了很久 Keynote 都没到前台，超时了"
+        FakeDoor.states["job-1"] = [
+            {"ok": True, "id": "job-1", "state": "done", "answer": "没做成", "hands": [
+                {"id": "wait-1", "action": "wait_front", "window": "Keynote",
+                 "status": "failed", "reason": reason}]},
+        ]
+        h, _ = self._start()
+        try:
+            sid = self._new_session(h, 2)
+            h.send({"jsonrpc": "2.0", "id": 3, "method": "session/prompt",
+                    "params": {"sessionId": sid, "prompt": [{"type": "text", "text": "切过去再填"}]}})
+            reply, updates = h.run_until_reply(3)
+            self.assertEqual(reply["result"]["stopReason"], "end_turn")
+            calls = [u["params"]["update"] for u in updates
+                     if u.get("method") == "session/update"
+                     and u["params"]["update"].get("toolCallId") == f"{sid}:hand-wait-1"]
+            opened = [c for c in calls if c["sessionUpdate"] == "tool_call"]
+            settled = [c for c in calls if c["sessionUpdate"] == "tool_call_update"]
+            self.assertEqual(len(opened), 1)
+            self.assertEqual(len(settled), 1)
+            self.assertEqual(opened[0]["status"], "failed")
+            self.assertIn("等窗口到前台", opened[0]["title"])
+            self.assertIn("Keynote", opened[0]["title"])
+            self.assertEqual(settled[0]["status"], "failed")
+            self.assertIn(reason, settled[0]["message"])
+            self.assertEqual(settled[0]["_meta"]["failureKind"], "timeout")
+        finally:
+            h.close()
+
+    # 20. 找窗口、提层两个动作各自成一对：标题说清动作和窗口，completed 收尾。
+    def test_20_resolve_and_bring_forward(self):
+        FakeDoor.states["job-1"] = [
+            {"ok": True, "id": "job-1", "state": "working", "hands": [
+                {"id": "resolve-1", "action": "resolve", "window": "Keynote", "status": "in_progress"},
+                {"id": "front-1", "action": "bring_forward", "window": "Keynote", "status": "in_progress"}]},
+            {"ok": True, "id": "job-1", "state": "done", "answer": "在前面了", "hands": [
+                {"id": "resolve-1", "action": "resolve", "window": "Keynote", "status": "completed"},
+                {"id": "front-1", "action": "bring_forward", "window": "Keynote", "status": "completed"}]},
+        ]
+        h, _ = self._start()
+        try:
+            sid = self._new_session(h, 2)
+            h.send({"jsonrpc": "2.0", "id": 3, "method": "session/prompt",
+                    "params": {"sessionId": sid, "prompt": [{"type": "text", "text": "把 Keynote 提到前面"}]}})
+            reply, updates = h.run_until_reply(3)
+            self.assertEqual(reply["result"]["stopReason"], "end_turn")
+
+            def hand(call_id):
+                return [u["params"]["update"] for u in updates
+                        if u.get("method") == "session/update"
+                        and u["params"]["update"].get("toolCallId") == f"{sid}:hand-{call_id}"]
+
+            for call_id, label in (("resolve-1", "找窗口"), ("front-1", "把窗口提到最上层")):
+                calls = hand(call_id)
+                opened = [c for c in calls if c["sessionUpdate"] == "tool_call"]
+                settled = [c for c in calls if c["sessionUpdate"] == "tool_call_update"]
+                self.assertEqual(len(opened), 1)
+                self.assertEqual(len(settled), 1)
+                self.assertIn(label, opened[0]["title"])
+                self.assertIn("Keynote", opened[0]["title"])
+                self.assertEqual(settled[0]["status"], "completed")
+        finally:
+            h.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
