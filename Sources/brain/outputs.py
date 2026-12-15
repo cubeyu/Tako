@@ -15,7 +15,10 @@ from pathlib import Path
 
 import settings
 from file_access import protected_denial
-from settings import BACKUPS, RUNTIME, WORK, ZONE
+from settings import BACKUPS, RUNTIME, WORK, ZONE, WINDOWS
+
+# Pictures the model can be shown; documents need a renderer, which the Windows preview build does not carry.
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic"}
 
 PRODUCTS = "产出文件"
 RECORDS = "对话记录"
@@ -41,7 +44,8 @@ def file_pictures(path, first=1, count=6):
     source = Path(path).expanduser()
     if not source.is_file():
         raise FileNotFoundError(path)
-    tools = f"{os.environ.get('PATH', '')}:/opt/homebrew/bin:/usr/local/bin:/Applications/LibreOffice.app/Contents/MacOS"
+    tools = (os.environ.get("PATH", "") if WINDOWS else
+             f"{os.environ.get('PATH', '')}:/opt/homebrew/bin:/usr/local/bin:/Applications/LibreOffice.app/Contents/MacOS")
     def run(*command):
         result = subprocess.run(command, capture_output=True, timeout=90, check=False)
         detail = (result.stdout + result.stderr).decode(errors="replace")
@@ -59,6 +63,10 @@ def file_pictures(path, first=1, count=6):
         if pdf and poppler:
             run(poppler, "-jpeg", "-r", "80", "-f", str(first), "-l", str(first + count - 1), str(pdf), str(work / "page"))
             pages = sorted(work.glob("page*.jpg"))
+        elif WINDOWS:
+            # No Quick Look or sips on Windows: read pictures through Pillow if the packaged build carries it,
+            # falling back to PowerShell's System.Drawing. An unreadable file comes back as an empty list, never an exception.
+            pages = _windows_picture_pages(source, work)
         else:  # Quick Look comes with every Mac, and shows the first page only.
             run("/usr/bin/qlmanage", "-t", "-s", "1200", "-o", str(work), str(source))
             pages = []
@@ -68,6 +76,36 @@ def file_pictures(path, first=1, count=6):
         return [base64.b64encode(page.read_bytes()).decode() for page in pages if page.is_file()]
 
 
+def _windows_picture_pages(source, work):
+    """One picture as a JPEG on Windows: Pillow if packaged, else PowerShell System.Drawing. [] when neither can read this file."""
+    if source.suffix.lower() not in IMAGE_SUFFIXES:
+        return []
+    try:
+        from PIL import Image
+    except ImportError:
+        Image = None
+    if Image is not None:
+        try:
+            with Image.open(source) as picture:
+                picture = picture.convert("RGB")
+                picture.thumbnail((1600, 1600))
+                out = work / f"{source.stem}.jpg"
+                picture.save(out, "JPEG", quality=80)
+            return [out] if out.is_file() else []
+        except (OSError, ValueError, TypeError):
+            return []
+    out = work / f"{source.stem}.jpg"
+    try:
+        escaped = str(source).replace("'", "''")
+        ps = ("Add-Type -AssemblyName System.Drawing; "
+              f"$img = [System.Drawing.Image]::FromFile('{escaped}'); "
+              f"$img.Save('{out}', [System.Drawing.Imaging.ImageFormat]::Jpeg); $img.Dispose()")
+        result = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=30, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [out] if result.returncode == 0 and out.is_file() else []
+
+
 LIGHT_PICTURE_BYTES = 400_000  # A picture handed over above this goes to the model as a smaller copy.
 
 
@@ -75,9 +113,12 @@ def light_picture(path, work):
     """What the model looks at, not what it works with: a phone poster or screenshot is often a few MB of PNG, and every request
     of the turn uploads it again, so on a slow uplink it never arrives. A JPEG at the size the model sees anyway carries the same."""
     source = Path(path)
+    if not work or source.stat().st_size <= LIGHT_PICTURE_BYTES:
+        return str(source)
+    if WINDOWS:
+        light = _windows_light_copy(source, work)
+        return str(light) if light else str(source)
     with contextlib.suppress(OSError, subprocess.SubprocessError):
-        if os.name == "nt" or not work or source.stat().st_size <= LIGHT_PICTURE_BYTES:
-            return str(source)
         with tempfile.NamedTemporaryFile(dir=work, prefix="看图-", suffix=".jpg", delete=False) as copy:
             light = Path(copy.name)
         keep = False
@@ -95,10 +136,49 @@ def light_picture(path, work):
     return str(source)
 
 
+def _windows_light_copy(source, work):
+    """A smaller JPEG copy for the request on Windows: Pillow if packaged, else PowerShell System.Drawing. None when neither works."""
+    try:
+        from PIL import Image
+    except ImportError:
+        Image = None
+    if Image is not None:
+        with tempfile.NamedTemporaryFile(dir=work, prefix="看图-", suffix=".jpg", delete=False) as copy:
+            light = Path(copy.name)
+        try:
+            with Image.open(source) as picture:
+                picture = picture.convert("RGB")
+                picture.thumbnail((1600, 1600))
+                picture.save(light, "JPEG", quality=80)
+            if 0 < light.stat().st_size < source.stat().st_size:
+                return light
+            light.unlink(missing_ok=True)
+        except (OSError, ValueError, TypeError):
+            light.unlink(missing_ok=True)
+        return None
+    with tempfile.NamedTemporaryFile(dir=work, prefix="看图-", suffix=".jpg", delete=False) as copy:
+        light = Path(copy.name)
+    try:
+        escaped = str(source).replace("'", "''")
+        ps = ("Add-Type -AssemblyName System.Drawing; "
+              f"$img = [System.Drawing.Image]::FromFile('{escaped}'); "
+              f"$img.Save('{light}', [System.Drawing.Imaging.ImageFormat]::Jpeg); $img.Dispose()")
+        result = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=30, check=False)
+        if result.returncode == 0 and 0 < light.stat().st_size < source.stat().st_size:
+            return light
+        light.unlink(missing_ok=True)
+    except (OSError, subprocess.SubprocessError):
+        light.unlink(missing_ok=True)
+    return None
+
+
 def file_in_title(title):
     """A window that only names its document: WPS doesn't hold a Word file open, so no process can say where it is. WeChat's folder first, then Spotlight, and only when one file fits."""
     name = Path(str(title or "").replace("[只读]", "").strip()).name
     if not re.fullmatch(r".+\.(docx?|xlsx?|pptx?|pdf|csv|txt|md|key|numbers|pages)", name, re.I):
+        return None
+    if WINDOWS:
+        # Spotlight (mdfind) and the Mac's WeChat container do not exist here; this preview build has no window resolver either.
         return None
     wechat = Path.home() / "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files"
     found = sorted(wechat.glob(f"*/msg/file/*/{glob.escape(name)}"), key=lambda path: path.stat().st_mtime)
