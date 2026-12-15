@@ -511,7 +511,7 @@ def check_goo(pw, goo_only=False):
                        tail: energy.slice(-5).reduce((a,b)=>a+b,0)/5,
                        energy });
           }
-          requestAnimation frame(frame);
+          requestAnimationFrame(frame);
         })
         """
         return page.evaluate(sample_js)
