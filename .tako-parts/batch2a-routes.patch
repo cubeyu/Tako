@@ -1,0 +1,107 @@
+diff --git a/Sources/brain/routes.py b/Sources/brain/routes.py
+index e5320dc..49a8ecf 100644
+--- a/Sources/brain/routes.py
++++ b/Sources/brain/routes.py
+@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ from pathlib import Path
+ from urllib.parse import parse_qs, urlparse
+ 
++import ledger
+ import records
+ import wechat_reader as reader
+ from settings import DINGTALK, HAS_WECHAT, HERE, INBOX, RUNTIME, local_today
+@@ -51,6 +52,14 @@ def _timeline_save(state):
+         os.replace(spare, TIMELINE_STATE)
+ 
+ 
++# ---- the task ledger's doors: reads for the panel, the smallest writes for the app ----
++# GET /ledger/today feeds "今天有什么", /ledger/tasks and /ledger/waiting answer the two lists behind
++# it; POST /ledger/open, /ledger/update and /ledger/finish are the only ways a task moves.
++# The ledger has no producer yet: no code in Tako opens a task on its own, so on a fresh machine
++# these doors answer with empty lists and the panel shows an empty day rather than a staged one.
++# Input is never repaired on the way through: `ledger` raises ValueError for anything it will not
++# keep (an unknown field, a bad status, a due_at that is not ISO-8601, an id that is not there),
++# and that comes back as 400 with the reason, in the same words the ledger used.
+ def serve(companion, token, port, agent_token=None):
+     page = (HERE / "side.html").read_bytes().replace(b"TOKEN", token.encode())
+     renderer = (HERE / "vendor" / "markdown-it.min.js").read_bytes()
+@@ -95,6 +104,53 @@ def serve(companion, token, port, agent_token=None):
+                 return self.reply({"ok": False, "error": "Tako 那边没有回应，过一会儿再试"}, code=504)
+             self.reply({"error": "bad_request"}, code=400)
+ 
++        def ledger_door(self, path, query, body):
++            """The ledger's three reads and three writes. `body` is None on a GET, a dict on a POST.
++
++            Every refusal is the ledger's own ValueError, said back in its own words with a 400: a
++            request that would have changed something silently is the one failure worth being loud about.
++            """
++            try:
++                if body is None:
++                    if path == "/ledger/today":
++                        # `due` is today or already past, soonest first; `waiting` is the owner's turn only.
++                        # `producer` says plainly that nothing writes tasks yet, so an empty day is the truth.
++                        return self.reply({"date": local_today(), "producer": None, **ledger.today()})
++                    if path == "/ledger/tasks":
++                        status = query.get("status", [""])[0].strip() or None
++                        return self.reply({"tasks": ledger.tasks(status=status)})
++                    if path == "/ledger/waiting":
++                        return self.reply({"for_owner": ledger.waiting_for_owner(), "on_others": ledger.waiting_on_others()})
++                    return self.reply({"ok": False, "error": "not_found"}, code=404)
++                if path == "/ledger/open":
++                    unknown = sorted(set(body) - set(ledger.EDITABLE))
++                    if unknown:
++                        raise ValueError(f"unknown ledger fields: {', '.join(unknown)}")
++                    if "status" in body:
++                        raise ValueError("a new task starts open; /ledger/update changes a status")
++                    if not str(body.get("what") or "").strip():
++                        raise ValueError("what must not be empty")
++                    return self.reply({"ok": True, "task": ledger.open_task(**body)})
++                if path == "/ledger/update":
++                    unknown = sorted(set(body) - set(ledger.EDITABLE) - {"id"})
++                    if unknown:
++                        raise ValueError(f"unknown ledger fields: {', '.join(unknown)}")
++                    task_id = str(body.get("id") or "").strip()
++                    if not task_id:
++                        raise ValueError("id is required")
++                    return self.reply({"ok": True, "task": ledger.update(task_id, **{key: body[key] for key in ledger.EDITABLE if key in body})})
++                if path == "/ledger/finish":
++                    unknown = sorted(set(body) - {"id", "evidence"})
++                    if unknown:
++                        raise ValueError(f"unknown ledger fields: {', '.join(unknown)}")
++                    task_id = str(body.get("id") or "").strip()
++                    if not task_id:
++                        raise ValueError("id is required")
++                    return self.reply({"ok": True, "task": ledger.finish(task_id, evidence=str(body.get("evidence") or ""))})
++            except ValueError as exc:
++                return self.reply({"ok": False, "error": str(exc)}, code=400)
++            return self.reply({"ok": False, "error": "not_found"}, code=404)
++
+         def do_GET(self):
+             url = urlparse(self.path)
+             query = parse_qs(url.query)
+@@ -117,6 +173,8 @@ def serve(companion, token, port, agent_token=None):
+                     "items": [],  # task-level capture has not been wired up yet; rows land here later.
+                     "next_cursor": None,
+                 })
++            if url.path.startswith("/ledger/"):
++                return self.ledger_door(url.path, query, None)
+             if url.path == "/chats":
+                 return self.reply(reader.find_chats(query.get("q", [""])[0])[:12] if HAS_WECHAT else [])
+             if url.path == "/feedback":
+@@ -157,6 +215,16 @@ def serve(companion, token, port, agent_token=None):
+                 return self.agent(url, body if isinstance(body, dict) else {})
+             if not self.allowed(parse_qs(url.query)):
+                 return self.reply({"error": "forbidden"}, code=403)
++            if url.path.startswith("/ledger/"):
++                # These read their own body: a body that is not a JSON object is the caller's mistake, and
++                # the ledger door answers it in words instead of dropping the connection.
++                try:
++                    body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
++                except ValueError as exc:
++                    return self.reply({"ok": False, "error": f"body is not JSON: {exc}"}, code=400)
++                if not isinstance(body, dict):
++                    return self.reply({"ok": False, "error": "body must be a JSON object"}, code=400)
++                return self.ledger_door(url.path, parse_qs(url.query), body)
+             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+             if url.path == "/native/arrival":
+                 watcher = getattr(companion, "_back_watch", None)
