@@ -13,6 +13,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAIN = ROOT / "Sources/brain"
@@ -111,6 +112,20 @@ class TheOwnersWordsAboutPaths(unittest.TestCase):
         folder.mkdir(parents=True)
         named = guards.named_paths(f"把这个月的发票放到 {folder}里。")
         self.assertIn(os.path.realpath(folder), named)
+
+
+class ProviderCheckWithoutCurl(unittest.TestCase):
+    def test_missing_curl_says_so_not_a_network_error(self):
+        # No curl at all on this computer (PATH has none, and the Mac's /usr/bin/curl does not exist either): the panel
+        # must say curl is missing, not that the address can't be reached. Kept here so this error can never be swallowed back into a network message.
+        import provider
+
+        with mock.patch.object(provider.shutil, "which", return_value=None), mock.patch("pathlib.Path.exists", return_value=False):
+            message, models = provider.check("deepseek", "any-key", "https://api.deepseek.com/v1")
+
+        self.assertEqual(models, [])
+        self.assertIn("找不到 curl", message)
+        self.assertNotIn("连不上", message)
 
 
 if __name__ == "__main__":
