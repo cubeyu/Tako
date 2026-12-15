@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import contextlib
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
 import brain
-from settings import CONFIG, LIGHT_MODEL, MODEL
+from settings import CONFIG, LIGHT_MODEL, MODEL, WINDOWS
 ENV = "TAKO_PROVIDER_KEY"
 # All of them answer OpenAI's Responses API, which is all Codex speaks. `page` is where the owner makes a key.
 # DeepSeek and Qwen were run through Tako's scenes; Kimi and GLM only by their documentation until someone with a key tries.
@@ -109,19 +110,32 @@ def address(base_url):
     return url
 
 
+def _curl_path():
+    """Where curl lives: first whatever the PATH knows, then the Mac's own /usr/bin/curl. Windows has no /usr/bin, so a missing PATH curl means there is none."""
+    found = shutil.which("curl")
+    if found:
+        return found
+    if not WINDOWS and Path("/usr/bin/curl").exists():
+        return "/usr/bin/curl"
+    return None
+
+
 def _curl(url, key, body=None):
     """Through the system's curl: it trusts what this Mac trusts (a proxy's certificate in the Keychain), as Codex does and Python's own SSL doesn't.
-    The key goes in on stdin, never in an argument another process could see. Returns (status, body); status 0 when nothing answered."""
-    command = ["/usr/bin/curl", "-sS", "--max-time", "15", "-H", "@-", "-w", "\n%{http_code}", url]
+    The key goes in on stdin, never in an argument another process could see. Returns (status, body, missing_curl); status 0 when nothing answered."""
+    curl = _curl_path()
+    if curl is None:
+        return 0, "", True
+    command = [curl, "-sS", "--max-time", "15", "-H", "@-", "-w", "\n%{http_code}", url]
     if body is not None:
         command[5:5] = ["-X", "POST", "--data", body]
     headers = f"Authorization: Bearer {key}\n" + ("Content-Type: application/json\n" if body is not None else "")
     try:
         done = subprocess.run(command, input=headers, capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
-        return 0, ""
+        return 0, "", False
     text, _, code = done.stdout.rpartition("\n")
-    return (int(code) if code.isdigit() else 0), text
+    return (int(code) if code.isdigit() else 0), text, False
 
 
 def check(service, key, base_url="", model=""):
@@ -132,7 +146,9 @@ def check(service, key, base_url="", model=""):
     root = known["base_url"] if known else address(base_url)
     if not root:
         return "先填中转站或服务商的地址。", []
-    code, body = _curl(f"{root}/models", key)
+    code, body, missing_curl = _curl(f"{root}/models", key)
+    if missing_curl:
+        return "这台电脑上找不到 curl，装一个或改用系统自带的。", []
     if not code:
         return f"连不上{' ' * name[0].isascii()}{name}，检查地址和网络后再试。", []
     if code in (401, 403):
@@ -146,7 +162,9 @@ def check(service, key, base_url="", model=""):
     if known and names and wanted not in names:
         return f"这个 key 用不了 {wanted}，先在 {name} 的控制台开通它。", names
     if not known:
-        answered, _ = _curl(f"{root}/responses", key, "{}")
+        answered, _, missing_curl = _curl(f"{root}/responses", key, "{}")
+        if missing_curl:
+            return "这台电脑上找不到 curl，装一个或改用系统自带的。", names
         if answered in (0, 404, 405, 501):
             return "这个地址不支持 Responses 接口，Tako 用的 Codex 只认它。换一个支持 Responses 的中转站或服务商。", names
         if not wanted:
