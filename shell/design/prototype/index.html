@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tako · 桌面组合原型</title>
+<style>
+  /* ---- token：与 side.html / BRIEF 第二节同一份，不自创 ---- */
+  :root {
+    --goo: #111112;
+    --paper: #fbfbfa;
+    --bar: #fbfbfa;
+    --ink: #161617;
+    --muted: #77777a;
+    --line: #e7e7e5;
+    --card: #f1f1ef;
+    --btn: #111112;
+    --btn-ink: #ffffff;
+    --accent: #b53a2c;
+    --bar-h: 52px;
+    --w: 360px;
+    --corner: 11px;
+    /* 桌面稿自己的环境色（不在 BRIEF token 内，只给假窗口和桌面打底） */
+    --desk: #e8e8e4;
+    --win: #f6f6f4;
+    --win-bar: #efefec;
+    --rail: #fbfbfa;
+  }
+  html[data-skin="dark"] {    --paper: #1c1c1e;
+    --bar: #232325;
+    --ink: #eeeef0;
+    --muted: #909092;
+    --line: #3e3e40;
+    --card: #313133;
+    --btn: #ececee;
+    --btn-ink: #111112;
+    --err-ink: #e06a5c;
+    --desk: #131315;
+    --win: #252527;
+    --win-bar: #2c2c2f;
+    --rail: #1c1c1e;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    font: 13px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    color: var(--ink); background: var(--desk);
+    overflow: hidden; user-select: none;
+  }
+  .mono { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+
+  /* ---- 整体：舞台 + 右侧注释栏 ---- */
+  #shell { display: flex; width: 1280px; height: 800px; }
+  #stage { position: relative; width: 1030px; height: 800px; background: var(--desk); overflow: hidden; }
+  #rail {
+    flex: none; width: 250px; height: 800px; min-height: 0; background: var(--rail);
+    border-left: 1px solid var(--line); padding: 12px 12px; overflow-y: auto; overflow-x: hidden;
+  }
+  #rail h1 { margin: 0 0 3px; font-size: 13px; font-weight: 650; }
+  #rail .sub { color: var(--muted); font-size: 11px; line-height: 1.4; margin-bottom: 6px; }
+  .note-row { border-top: 1px solid var(--line); padding: 6px 0; }
+  .note-row .t { font-weight: 600; margin-bottom: 2px; font-size: 12px; }
+  .note-row .d { color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .note-row .iface { margin-top: 2px; color: var(--ink); font-size: 11px; line-height: 1.4; }
+  .note-row .iface.mono { font-size: 10.5px; }
+  .note-row .iface b { font-weight: 600; }
+
+  /* ---- 假窗口：真 DOM，不是截图 ---- */
+  .win {
+    position: absolute; background: var(--win); border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 1px 4px rgba(0,0,0,.08);
+  }
+  .win .titlebar {
+    flex: none; height: 34px; background: var(--win-bar); border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 8px; padding: 0 12px; cursor: grab;
+  }
+  .win .titlebar:active { cursor: grabbing; }
+  .win .titlebar .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); opacity: .5; }
+  .win .titlebar .title { font-size: 12px; font-weight: 600; }
+  .win .body { flex: 1; padding: 12px; overflow: hidden; }
+  .win .msg { font-size: 12px; padding: 6px 10px; border-radius: 9px; background: var(--card); margin-bottom: 8px; max-width: 78%; }
+  .win .msg.me { margin-left: auto; background: var(--btn); color: var(--btn-ink); }
+  .win .row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-size: 12px; border-bottom: 1px solid var(--line); }
+  .win .row:last-child { border-bottom: 0; }
+  .win .row .ic { width: 14px; height: 14px; border-radius: 4px; background: var(--card); flex: none; }
+
+  /* ---- 章鱼：180×180 透明画布 ---- */
+  #goo { position: absolute; width: 180px; height: 180px; z-index: 30; cursor: grab; touch-action: none; }
+  #goo.grabbed { cursor: grabbing; }
+  #goo canvas { display: block; width: 180px; height: 180px; background: transparent; }
+
+  /* ---- 面板：360 宽，52 顶栏，11 圆角，贴被黏窗口右边缘 ---- */
+  #panel {
+    position: absolute; width: var(--w); height: 520px; z-index: 20; display: none;
+    flex-direction: column; background: var(--paper); border: 1px solid var(--line); border-left: 0;
+    border-radius: 0 var(--corner) var(--corner) 0; overflow: hidden;
+    box-shadow: 4px 0 18px rgba(0,0,0,.14); will-change: transform;
+    transform-origin: var(--ox, 0px) var(--oy, 50%);
+  }
+  #panel.open { display: flex; animation: grow .32s linear; }
+  #panel.closing { display: flex; animation: shrink .22s cubic-bezier(.5, 0, .9, .5) forwards; }
+  @keyframes grow {
+    0%   { transform: scale(.05, .04); border-radius: 999px; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+    58%  { transform: scale(1.035, .975); border-radius: var(--corner); animation-timing-function: ease-in-out; }
+    80%  { transform: scale(.99, 1.012); }
+    100% { transform: none; }
+  }
+  @keyframes shrink {
+    0%   { transform: none; }
+    25%  { transform: scale(1.02, .985); border-radius: var(--corner); }
+    100% { transform: scale(.05, .04); border-radius: 999px; }
+  }
+  #panel header {
+    height: var(--bar-h); flex: none; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line);
+    background: var(--bar); font-weight: 600; font-size: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  #panel #who { flex: 1; min-width: 0; }
+  #panel #tick { font-weight: 400; color: var(--muted); font-size: 11px; white-space: nowrap; }
+  #panel #fold { flex: none; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+  #panel #fold:hover { background: var(--card); color: var(--ink); }
+  #log { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  #log .intro { font-size: 12px; color: var(--muted); }
+  .promise { background: var(--card); border-radius: 10px; padding: 9px 11px; font-size: 12px; }
+  .promise .ph { font-weight: 650; margin-bottom: 3px; }
+  .promise-mask { display: none; font-size: 12px; color: var(--muted); }
+  body.quiet .promise-body { display: none; }
+  body.quiet .promise-mask { display: block; }
+  /* 在想：一团慢慢洇开的墨，不跳点（表现同 panel/panel-card.html） */
+  .thinking { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 10px 2px 10px 30px; }
+  .ink-blot { position: relative; width: 120px; height: 34px; }
+  .ink-blot i {
+    position: absolute; display: block; border-radius: 50%;
+    background: var(--card);
+    animation: bleed 1.6s ease-in-out infinite;
+  }
+  .ink-blot i:nth-child(1) { left: 0;    top: 6px;  width: 46px; height: 22px; }
+  .ink-blot i:nth-child(2) { left: 34px; top: 2px;  width: 52px; height: 30px; animation-delay: .25s; }
+  .ink-blot i:nth-child(3) { left: 74px; top: 8px;  width: 38px; height: 18px; animation-delay: .5s; }
+  @keyframes bleed {
+    0%, 100% { transform: scale(.92, .95); opacity: .55; }
+    50%      { transform: scale(1.06, 1.04); opacity: .95; }
+  }
+  .thinking .say { font-size: 12px; color: var(--muted); }
+  .result { font-size: 12px; padding-left: 10px; border-left: 2px solid var(--ink); }
+  .oops-line { font-size: 12px; color: var(--err-ink, var(--accent)); }
+  .hidden { display: none !important; }
+  .actions { flex: none; display: flex; gap: 8px; padding: 0 14px 10px; }
+  .actions button { border: 0; border-radius: 8px; font: inherit; font-size: 12px; padding: 6px 12px; cursor: pointer; }
+  .actions .main { background: var(--btn); color: var(--btn-ink); }
+  .actions .ghost { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .actions button:disabled { opacity: .5; cursor: default; }
+  #panel .composer { flex: none; margin: 2px 10px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); padding: 9px 12px; font-size: 12px; color: var(--muted); }
+  /* 右边缘收起握条 */
+  #grip { position: absolute; top: 0; bottom: 0; right: 0; width: 10px; z-index: 21; cursor: ew-resize; display: none; }
+  #grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 36px; margin-top: -18px; border-radius: 3px; background: var(--line); }
+  #grip:hover::after { background: var(--muted); }
+
+  /* ---- 底部控制条 ---- */
+  #bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 46px; z-index: 40;
+    background: var(--paper); border-top: 1px solid var(--line);
+    display: flex; align-items: center; gap: 14px; padding: 0 16px;
+  }
+  #bar .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #bar .seg button { border: 0; background: var(--paper); color: var(--muted); font: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer; }
+  #bar .seg button.on { background: var(--btn); color: var(--btn-ink); }
+  #bar .toggle { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 8px; font: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer; }
+  #bar .toggle.on { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--muted); }
+  #bar .dev { margin-left: auto; color: var(--muted); font-size: 11px; }
+
+  button:focus-visible { outline: 2px solid var(--btn); outline-offset: -1px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #panel.open, #panel.closing { animation-duration: .01s !important; }
+    .ink-blot i { animation: none; opacity: .8; }
+  }
+</style>
+</head>
+<body data-skin="light" data-quiet="off">
+
+<div id="shell">
+  <div id="stage">
+    <!-- 假窗口 1：聊天窗（章鱼默认贴在它的右边缘中部） -->
+    <div class="win" id="win-chat" style="left:60px; top:90px; width:380px; height:420px;">
+      <div class="titlebar"><span class="dot"></span><span class="title">聊天 · 工作群</span></div>
+      <div class="body">
+        <div class="msg">把上周那几份整理一下</div>
+        <div class="msg me">好，我先列条目</div>
+        <div class="msg">记得带上文件名</div>
+      </div>
+    </div>
+
+    <!-- 假窗口 2：资源管理器 -->
+    <div class="win" id="win-files" style="left:560px; top:150px; width:300px; height:300px;">
+      <div class="titlebar"><span class="dot"></span><span class="title">资源管理器 · 文档</span></div>
+      <div class="body">
+        <div class="row"><span class="ic"></span><span>清单.txt</span></div>
+        <div class="row"><span class="ic"></span><span>截图</span></div>
+        <div class="row"><span class="ic"></span><span>备注.md</span></div>
+      </div>
+    </div>
+
+    <!-- 假窗口 3：便签 -->
+    <div class="win" id="win-notes" style="left:180px; top:560px; width:300px; height:150px;">
+      <div class="titlebar"><span class="dot"></span><span class="title">便签</span></div>
+      <div class="body"><div class="msg">待办：回消息、归档、备份</div></div>
+    </div>
+
+    <!-- 章鱼本体 -->
+    <div id="goo" title="Tako"><canvas id="goo-canvas"></canvas></div>
+
+    <!-- 面板 -->
+    <aside id="panel" aria-label="Tako 面板">
+      <header>
+        <span id="who">Tako</span>
+        <span id="tick"></span>
+        <button id="fold" type="button" aria-label="收起">—</button>
+      </header>
+      <div id="log">
+        <div class="intro" id="intro">我贴着这个窗口，能看见标题，不翻里面的内容。</div>
+        <div class="promise" id="promise">
+          <div class="ph">先说清楚</div>
+          <div class="promise-body">这个版本没有手：我不替你动鼠标和键盘；哪一步要占用鼠标，我会先问你一声。</div>
+          <div class="promise-mask">安静模式：承诺文字已收起。</div>
+        </div>
+        <div class="thinking hidden" id="thinking">
+          <div class="ink-blot" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="say">在想</div>
+        </div>
+        <div class="result hidden" id="result"></div>
+        <div class="oops-line hidden" id="oopsLine">这一步被挡住了，没有填进去。</div>
+      </div>
+      <div class="actions">
+        <button class="main" id="doSomething" type="button">让它做点什么</button>
+        <button class="ghost" id="doReject" type="button">被拒绝</button>
+      </div>
+      <div class="composer">跟 Tako 说…（稿内只读）</div>
+    </aside>
+    <div id="grip" aria-label="右边缘收起"></div>
+
+    <!-- 底部控制条 -->
+    <div id="bar">
+      <div class="seg" role="group" aria-label="皮">
+        <button type="button" id="skinLight" class="on">浅色皮</button>
+        <button type="button" id="skinDark">深色皮</button>
+      </div>
+      <button type="button" class="toggle" id="quietToggle">安静模式</button>
+      <button type="button" class="toggle on" id="motionToggle">播放动效</button>
+      <span class="dev">这是开发稿 · 动作由页面模拟，不连壳内真实逻辑</span>
+    </div>
+  </div>
+
+  <!-- 右侧注释：每处交互对应 BRIEF 第四节状态与 Rust 侧接口 -->
+  <aside id="rail">
+    <h1>组合原型说明</h1>
+    <div class="sub">1280×800 桌面稿 · 章鱼 180×180 透明窗 · 面板 360 / 52 / 11</div>
+
+    <div class="note-row">
+      <div class="t">贴边 · idle</div>
+      <div class="d">黏在当前窗口右缘中部，压住边线一半；拖窗口时跟着走。</div>
+      <div class="iface mono"><b>stuck_window()</b> · 面板随窗口位移</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">按住拖拽 · grabbed</div>
+      <div class="d">腿拖尾、嘴变小 o；头放大 12%。页面不收 mousemove，系统接管。</div>
+      <div class="iface mono">invoke(<b>"drag_start"</b>)</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">松手落在窗口 · landed(true)</div>
+      <div class="d">弹一次起落，重新贴住目标窗口。</div>
+      <div class="iface mono">tako.landed(<b>true</b>) → stuck_to(Some)</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">松手落在桌面 · landed(false)</div>
+      <div class="d">先停在原地；单击回最近窗口。</div>
+      <div class="iface mono">tako.landed(<b>false</b>) → stuck_to(None)</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">双击 · 打开面板</div>
+      <div class="d">从章鱼位置长出 0.05→1.035→1，0.32s；单击不开。</div>
+      <div class="iface mono">invoke(<b>"open_panel"</b>)</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">收起面板</div>
+      <div class="d">双击或点右缘握条，缩回 0.22s。</div>
+      <div class="iface mono">setOpen(<b>false</b>)</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">thinking / happy / oops</div>
+      <div class="d">瞳孔略收 / 眯眼大笑 / 皱眉；脸只有墨与白，红只留面板字上。</div>
+      <div class="iface">纯页面绘制，不走 Rust 接口</div>
+    </div>
+
+    <div class="note-row">
+      <div class="t">控制条开关</div>
+      <div class="d">深浅皮、安静模式、暂停动效：稿内演示，壳内无接口。</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var stage = document.getElementById("stage");
+  var gooEl = document.getElementById("goo");
+  var canvas = document.getElementById("goo-canvas");
+  var panel = document.getElementById("panel");
+  var grip = document.getElementById("grip");
+  var tick = document.getElementById("tick");
+
+  /* ---------- token / 几何（BRIEF 第二、三节） ---------- */
+  var INK = "#111112";
+  var GLOSS = "rgba(255,255,255,0.62)";
+  var SHADOW = "rgba(0,0,0,0.14)";
+  var FACE = "#f4f4f5";
+  var C = { x: 90, y: 88 }, R = 44;
+  // 四条短胖腿：f = k − 1.5（k=0..3），不是旧的六扇区角度（BRIEF §3 / goo.html 现值）
+  var ARM_ANGLES = [-1.5, -0.5, 0.5, 1.5];
+
+  var dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = 180 * dpr;
+  canvas.height = 180 * dpr;
+  var ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  /* ---------- 状态 ---------- */
+  var S = {
+    face: "idle",          // idle | thinking | happy | oops | grabbed
+    stuckTo: null,         // 贴住的假窗口元素；null = 在桌面
+    head: { x: 0, y: 0 },  // 头心在舞台坐标系
+    grabbed: false,
+    justDragged: false,
+    panelOpen: false,
+    motionPaused: false,
+    reduced: false
+  };
+
+  var windows = Array.prototype.slice.call(document.querySelectorAll(".win"));
+  var rects = {};
+  windows.forEach(function (w) {
+    rects[w.id] = {
+      get: function () {
+        return { left: w.offsetLeft, top: w.offsetTop, right: w.offsetLeft + w.offsetWidth, bottom: w.offsetTop + w.offsetHeight, width: w.offsetWidth, height: w.offsetHeight, el: w };
+      }
+    };
+  });
+
+  function anchorOf(w) {
+    var r = rects[w.id].get();
+    return { x: r.right, y: r.top + r.height / 2 };
+  }
+
+  function placeGoo() {
+    gooEl.style.left = (S.head.x - 90) + "px";
+    gooEl.style.top = (S.head.y - 88) + "px";
+  }
+
+  /* ---------- 四条腿 + 裙边蹼（几何照 goo.html / BRIEF §3，表情仍按本稿状态切换） ---------- */
+  var legs = ARM_ANGLES.map(function (f, k) {
+    var target = legTarget(k, 0, 0, 0, C.x, C.y);
+    return { f: f, k: k, target: target, cur: target.map(function (p) { return { x: p.x, y: p.y }; }) };
+  });
+  var bounce = { x: 0, y: 0, vy: 0, scale: 1, vs: 0 };
+  var breathPhase = Math.random() * Math.PI * 2;
+  var blinkStart = -10, nextBlink = 2.5 + Math.random() * 3;
+
+  // 各状态腿摆幅（对齐 goo.html STATES.sway）；本稿没有 working，不画侧须。
+  function swayFor(face) {
+    if (face === "grabbed") return 0.22;
+    if (face === "thinking") return 0.08;
+    if (face === "happy") return 0.14;
+    if (face === "oops") return 0.10;
+    return 0.12;
+  }
+
+  // 一条腿的髋 / 膝 / 脚：脚垂在 cy+1.24R、cx±0.476R，只从身下露出约 0.24R。
+  function legTarget(k, t, swayAmp, flatten, ox, oy) {
+    var f = k - 1.5;
+    var side = f > 0 ? 1 : -1;
+    var wiggle = S.reduced ? 0 : Math.sin(t * 9 + k * 1.7) * R * 0.14;
+    var sway = side * swayAmp * R * 0.15;
+    var hip = { x: ox + f * 0.256 * R, y: oy + 0.62 * R };
+    var foot = { x: ox + f * 0.476 * R + wiggle + sway, y: oy + 1.24 * R };
+    var knee = { x: (hip.x + foot.x) / 2 + f * 0.08 * R, y: (hip.y + foot.y) / 2 };
+    return [hip, knee, foot];
+  }
+
+  function easeJoint(cur, target, k, damping, dt) {
+    cur.vx = (cur.vx || 0) + ((target.x - cur.x) * k - (cur.vx || 0) * damping) * dt;
+    cur.vy = (cur.vy || 0) + ((target.y - cur.y) * k - (cur.vy || 0) * damping) * dt;
+    cur.x += cur.vx * dt;
+    cur.y += cur.vy * dt;
+  }
+
+  // 腿半宽：根 0.30R → 腰 0.16R → 尖 0.10R，短胖裙边，不是蜘蛛细棒。
+  function legWidth(s) {
+    var w0 = R * 0.30, waist = R * 0.16, w1 = R * 0.10;
+    if (s < 0.5) return w0 + (waist - w0) * Math.pow(s * 2, 0.55);
+    return waist + (w1 - waist) * Math.pow((s - 0.5) * 2, 1.8);
+  }
+
+  // 一条锥度腿过关节，末端一枚同半径圆头脚垫。
+  function drawArm(pts) {
+    var n = pts.length, left = [], right = [];
+    for (var i = 0; i < n; i++) {
+      var p = pts[i], prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+      var dx = next.x - prev.x, dy = next.y - prev.y, len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      var nx = -dy, ny = dx;
+      var w = legWidth(i / (n - 1));
+      left.push({ x: p.x + nx * w, y: p.y + ny * w });
+      right.push({ x: p.x - nx * w, y: p.y - ny * w });
+    }
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (var j = 1; j < n; j++) ctx.lineTo(left[j].x, left[j].y);
+    for (var k = n - 1; k >= 0; k--) ctx.lineTo(right[k].x, right[k].y);
+    ctx.closePath();
+    ctx.fillStyle = INK;
+    ctx.fill();
+    var tip = pts[n - 1], w1 = R * 0.10;
+    ctx.beginPath();
+    ctx.ellipse(tip.x, tip.y, w1, w1, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 裙边蹼：身体之下、腿之上，把四条腿并进一片下摆。中心 cy+0.86R，0.52R × 0.34R。
+  function drawWeb(ox, oy, sx, sy) {
+    ctx.beginPath();
+    ctx.ellipse(ox, oy + R * 0.86 * sy, R * 0.52 * sx, R * 0.34 * sy, 0, 0, Math.PI * 2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+
+  // 相邻腿关节间距近时圆头线段桥接封孔；内邻对 (0,1)/(2,3) 脚底再补一枚小椭圆，不漏背景。
+  function drawBridges(legs) {
+    var touching = R * 0.28 + 5.2, minGap = R * 0.06;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = INK;
+    for (var a = 0; a < legs.length; a++) {
+      for (var b = a + 1; b < legs.length; b++) {
+        for (var j = 1; j <= 2; j++) {
+          var pa = legs[a].cur[j], pb = legs[b].cur[j];
+          var d = Math.hypot(pa.x - pb.x, pa.y - pb.y);
+          if (d < touching && d > minGap) {
+            ctx.beginPath();
+            ctx.moveTo(pa.x, pa.y);
+            ctx.lineTo(pb.x, pb.y);
+            ctx.lineWidth = R * 0.18;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+    var pairs = [[0, 1], [2, 3]];
+    ctx.fillStyle = INK;
+    for (var pi = 0; pi < pairs.length; pi++) {
+      var A = legs[pairs[pi][0]].cur, B = legs[pairs[pi][1]].cur;
+      var mx = (A[1].x + A[2].x + B[1].x + B[2].x) / 4;
+      var my = (A[1].y + A[2].y + B[1].y + B[2].y) / 4;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, R * 0.17, R * 0.20, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawHighlight(ox, oy, r) {
+    var a0 = Math.PI * 1.25, a1 = Math.PI * 1.40, steps = 12;
+    var outer = [], inner = [];
+    for (var s = 0; s <= steps; s++) {
+      var u = s / steps, a = a0 + (a1 - a0) * u;
+      var thick = r * 0.11 * Math.sin(u * Math.PI);
+      var ro = r * 0.86, ri = ro - thick;
+      outer.push({ x: ox + Math.cos(a) * ro, y: oy + Math.sin(a) * ro });
+      inner.push({ x: ox + Math.cos(a) * ri, y: oy + Math.sin(a) * ri });
+    }
+    ctx.beginPath();
+    ctx.moveTo(outer[0].x, outer[0].y);
+    for (var i = 1; i < outer.length; i++) ctx.lineTo(outer[i].x, outer[i].y);
+    for (var j = inner.length - 1; j >= 0; j--) ctx.lineTo(inner[j].x, inner[j].y);
+    ctx.closePath();
+    ctx.fillStyle = GLOSS;
+    ctx.fill();
+  }
+
+  function drawEye(ex, ey, rx, ry, lid) {
+    ry = Math.max(0.7, ry * lid);
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = FACE; ctx.fill();
+    var pr = rx * 0.5;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey + ry * 0.07, pr, pr, 0, 0, Math.PI * 2);
+    ctx.fillStyle = INK; ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(ex - pr * 0.32, ey + ry * 0.07 - pr * 0.36, pr * 0.27, pr * 0.27, 0, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+  }
+
+  function drawClosedEye(ex, ey, r) {
+    ctx.beginPath();
+    ctx.arc(ex, ey + r * 0.05, r * 0.55, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.strokeStyle = FACE; ctx.lineWidth = 1.8; ctx.lineCap = "round"; ctx.stroke();
+  }
+
+  function drawFace(ox, oy, r, lid) {
+    var l = { x: ox - r * 0.33, y: oy - r * 0.02 };
+    var rr = { x: ox + r * 0.33, y: oy + r * 0.05 };
+    var f = S.face;
+
+    if (f === "happy") {
+      drawClosedEye(l.x, l.y, r);
+      drawClosedEye(rr.x, rr.y, r);
+      // 大张口笑
+      ctx.beginPath();
+      ctx.ellipse(ox, oy + r * 0.38, r * 0.16, r * 0.13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fill();
+      return;
+    }
+
+    var pupilShrink = f === "thinking" ? 0.82 : 1;
+    drawEye(l.x, l.y, r * 0.30 * pupilShrink, r * 0.37 * pupilShrink, lid);
+    drawEye(rr.x, rr.y, r * 0.25 * pupilShrink, r * 0.32 * pupilShrink, lid);
+
+    ctx.lineCap = "round";
+    if (f === "grabbed") {
+      // 小 o
+      ctx.beginPath();
+      ctx.ellipse(ox, oy + r * 0.34, r * 0.08, r * 0.10, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1.2; ctx.stroke();
+    } else if (f === "thinking") {
+      ctx.beginPath();
+      ctx.moveTo(ox - r * 0.10, oy + r * 0.30);
+      ctx.quadraticCurveTo(ox, oy + r * 0.39, ox + r * 0.10, oy + r * 0.30);
+      ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1; ctx.stroke();
+    } else if (f === "oops") {
+      // 皱眉：脸只有墨与白，红色记号只留在面板那行字上
+      ctx.beginPath();
+      ctx.moveTo(ox - r * 0.10, oy + r * 0.36);
+      ctx.quadraticCurveTo(ox, oy + r * 0.26, ox + r * 0.10, oy + r * 0.36);
+      ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = 1.2; ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(ox - r * 0.12, oy + r * 0.30);
+      ctx.quadraticCurveTo(ox, oy + r * 0.42, ox + r * 0.12, oy + r * 0.30);
+      ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+  }
+
+  var frame = { last: 0, raf: null };
+
+  function draw(now) {
+    var t = now / 1000;
+    var dt = Math.min(0.05, frame.last ? t - frame.last : 0.016);
+    frame.last = t;
+
+    var breath = S.reduced ? 1 : 1 + 0.02 * Math.sin(t * 1.5 + breathPhase);
+    bounce.vy += ((0 - bounce.y) * 70 - bounce.vy * 16) * dt;
+    bounce.y += bounce.vy * dt;
+    bounce.vs += ((1 - bounce.scale) * 70 - bounce.vs * 16) * dt;
+    bounce.scale += bounce.vs * dt;
+    var scale = breath * bounce.scale * (S.face === "grabbed" ? 1.12 : 1);
+
+    var ox = C.x + bounce.x, oy = C.y + bounce.y;
+
+    ctx.clearRect(0, 0, 180, 180);
+
+    ctx.beginPath();
+    ctx.ellipse(C.x, C.y + R * 0.95, R * 0.85, 5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = SHADOW; ctx.fill();
+
+    var swayAmp = swayFor(S.face);
+    for (var a = 0; a < legs.length; a++) {
+      var leg = legs[a];
+      leg.target = legTarget(leg.k, t, swayAmp, 0, ox, oy);
+      for (var j = 0; j < leg.cur.length; j++) easeJoint(leg.cur[j], leg.target[j], 60, 12, dt);
+      drawArm(leg.cur);
+    }
+
+    // 桥接封孔，再用裙边蹼把四条腿并进身体；头画在蹼之上。
+    drawBridges(legs);
+    drawWeb(ox, oy, scale, scale);
+
+    ctx.save();
+    ctx.translate(ox, oy); ctx.scale(scale, scale); ctx.translate(-ox, -oy);
+    ctx.beginPath();
+    ctx.arc(ox, oy, R, 0, Math.PI * 2);
+    ctx.fillStyle = INK; ctx.fill();
+    ctx.restore();
+
+    var lid = 1;
+    if (!S.reduced) {
+      if (t > nextBlink) { blinkStart = t; nextBlink = t + 2.5 + Math.random() * 3; }
+      var bu = (t - blinkStart) / 0.14;
+      if (bu >= 0 && bu <= 1) lid = 1 - Math.sin(Math.PI * bu) * 0.85;
+    }
+
+    drawHighlight(ox, oy, R * scale);
+    drawFace(ox, oy, R * scale, lid);
+  }
+
+  function loop(now) {
+    if (S.motionPaused || S.reduced) { frame.raf = null; return; }
+    draw(now);
+    frame.raf = requestAnimationFrame(loop);
+  }
+  function startLoop() { if (!frame.raf && !S.motionPaused && !S.reduced) frame.raf = requestAnimationFrame(loop); }
+  function stopLoop() { if (frame.raf) { cancelAnimationFrame(frame.raf); frame.raf = null; } }
+
+  /* 落地弹跳：true / false 都弹一次，不累积 */
+  function landed(stuck) {
+    bounce.vy = -1.6; bounce.vs = -0.16;
+    if (!S.motionPaused && !S.reduced) startLoop();
+  }
+
+  /* ---------- 窗口拖动：章鱼与面板跟着被黏窗口走 ---------- */
+  windows.forEach(function (w) {
+    var bar = w.querySelector(".titlebar");
+    var dragging = false, dx = 0, dy = 0;
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      dragging = true;
+      dx = e.clientX - stage.offsetLeft - w.offsetLeft;
+      dy = e.clientY - stage.offsetTop - w.offsetTop;
+      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    bar.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var x = e.clientX - stage.offsetLeft - dx;
+      var y = e.clientY - stage.offsetTop - dy;
+      x = Math.max(0, Math.min(stage.offsetWidth - w.offsetWidth, x));
+      y = Math.max(0, Math.min(stage.offsetHeight - w.offsetHeight, y));
+      w.style.left = x + "px";
+      w.style.top = y + "px";
+      followStuck();
+    });
+    bar.addEventListener("pointerup", function () { dragging = false; });
+  });
+
+  function followStuck() {
+    if (S.stuckTo) {
+      var a = anchorOf(S.stuckTo);
+      S.head.x = a.x; S.head.y = a.y;
+      placeGoo();
+      if (S.panelOpen) positionPanel();
+    }
+  }
+
+  /* ---------- 章鱼拖拽：稿里由光标位置驱动（真实壳由 startDragging 接管） ---------- */
+  var gooDrag = { on: false, moved: false, sx: 0, sy: 0 };
+
+  function stagePoint(e) {
+    return { x: e.clientX - stage.offsetLeft, y: e.clientY - stage.offsetTop };
+  }
+
+  gooEl.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    gooDrag.on = true; gooDrag.moved = false;
+    var p = stagePoint(e);
+    gooDrag.sx = p.x - S.head.x; gooDrag.sy = p.y - S.head.y;
+    S.grabbed = true; S.face = "grabbed";
+    gooEl.classList.add("grabbed");
+    try { gooEl.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+    startLoop();
+  });
+
+  gooEl.addEventListener("pointermove", function (e) {
+    if (!gooDrag.on) return;
+    var p = stagePoint(e);
+    S.head.x = p.x - gooDrag.sx;
+    S.head.y = p.y - gooDrag.sy;
+    gooDrag.moved = true;
+    placeGoo();
+  });
+
+  gooEl.addEventListener("pointerup", function (e) {
+    if (!gooDrag.on) return;
+    gooDrag.on = false;
+    S.grabbed = false;
+    gooEl.classList.remove("grabbed");
+    S.justDragged = gooDrag.moved;
+
+    var p = stagePoint(e);
+    var hit = null;
+    windows.forEach(function (w) {
+      var r = rects[w.id].get();
+      if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) hit = w;
+    });
+
+    if (hit) {
+      S.stuckTo = hit;
+      var a = anchorOf(hit);
+      S.head.x = a.x; S.head.y = a.y;
+      placeGoo();
+      landed(true);
+      S.face = "idle";
+      tick.textContent = "贴在 " + hit.querySelector(".titlebar .title").textContent;
+      if (S.panelOpen) positionPanel();
+    } else {
+      // 落在桌面：先待在原地
+      S.stuckTo = null;
+      landed(false);
+      S.face = "idle";
+      tick.textContent = "在桌面";
+    }
+  });
+
+  /* 落在桌面后：单击一次回到最近窗口；拖拽松手产生的那次 click 不触发 */
+  gooEl.addEventListener("click", function () {
+    if (S.justDragged) { S.justDragged = false; return; }
+    if (S.stuckTo) return;
+    var nearest = null, best = Infinity;
+    windows.forEach(function (w) {
+      var r = rects[w.id].get();
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var d = Math.hypot(cx - S.head.x, cy - S.head.y);
+      if (d < best) { best = d; nearest = w; }
+    });
+    if (nearest) {
+      S.stuckTo = nearest;
+      var a = anchorOf(nearest);
+      S.head.x = a.x; S.head.y = a.y;
+      placeGoo();
+      landed(true);
+      tick.textContent = "贴在 " + nearest.querySelector(".titlebar .title").textContent;
+      if (S.panelOpen) positionPanel();
+    }
+  });
+
+  /* ---------- 面板：双击长出 / 收起 ---------- */
+  function positionPanel() {
+    var panelH = 520;
+    var top = Math.max(8, Math.min(stage.offsetHeight - panelH - 46, S.head.y - panelH / 2));
+    var w = S.stuckTo ? rects[S.stuckTo.id].get() : null;
+    var placeLeft = true;
+    var left;
+    if (w) {
+      if (w.right + 360 <= stage.offsetWidth) left = w.right;
+      else { left = w.left - 360; placeLeft = false; }
+    } else {
+      left = Math.min(S.head.x + 90, stage.offsetWidth - 360);
+    }
+    panel.style.left = left + "px";
+    panel.style.top = top + "px";
+    panel.style.borderLeft = placeLeft ? "0" : "1px solid var(--line)";
+    panel.style.borderRight = placeLeft ? "1px solid var(--line)" : "0";
+    panel.style.borderRadius = placeLeft ? "0 var(--corner) var(--corner) 0" : "var(--corner) 0 0 var(--corner)";
+
+    // 长出原点：章鱼头心相对面板的位置（clamp 到面板内，语义同 side.html setOrigin）
+    var ox = Math.max(0, Math.min(360, S.head.x - left));
+    var oy = Math.max(0, Math.min(panelH, S.head.y - top));
+    panel.style.setProperty("--ox", ox + "px");
+    panel.style.setProperty("--oy", oy + "px");
+    grip.style.top = top + "px";
+    grip.style.height = panelH + "px";
+    grip.style.left = placeLeft ? "auto" : "0";
+    grip.style.right = placeLeft ? "0" : "auto";
+  }
+
+  function openPanel() {
+    if (S.panelOpen) return;
+    S.panelOpen = true;
+    positionPanel();
+    panel.classList.remove("closing");
+    panel.classList.add("open");
+    grip.style.display = "block";
+  }
+
+  function closePanel() {
+    if (!S.panelOpen) return;
+    S.panelOpen = false;
+    panel.classList.remove("open");
+    // 重新触发 shrink 动画
+    void panel.offsetWidth;
+    panel.classList.add("closing");
+    grip.style.display = "none";
+    window.setTimeout(function () {
+      if (!S.panelOpen) panel.classList.remove("closing");
+    }, 230);
+  }
+
+  gooEl.addEventListener("dblclick", function (e) {
+    e.preventDefault();
+    if (S.panelOpen) closePanel(); else openPanel();
+  });
+  document.getElementById("fold").addEventListener("click", closePanel);
+  grip.addEventListener("click", closePanel);
+
+  /* ---------- 面板演示：thinking → happy / oops ---------- */
+  var thinkingEl = document.getElementById("thinking");
+  var resultEl = document.getElementById("result");
+  var oopsEl = document.getElementById("oopsLine");
+  var doBtn = document.getElementById("doSomething");
+  var rejectBtn = document.getElementById("doReject");
+  var timers = [];
+
+  function after(ms, fn) { timers.push(window.setTimeout(fn, ms)); }
+
+  doBtn.addEventListener("click", function () {
+    if (S.face === "thinking") return;
+    thinkingEl.classList.remove("hidden");
+    resultEl.classList.add("hidden");
+    oopsEl.classList.add("hidden");
+    doBtn.disabled = true; rejectBtn.disabled = true;
+    S.face = "thinking";
+    startLoop();
+
+    after(1500, function () {
+      thinkingEl.classList.add("hidden");
+      resultEl.textContent = "已记下：把这几条待办整理成清单，文件名一并带上。";
+      resultEl.classList.remove("hidden");
+      S.face = "happy";
+      after(1000, function () {
+        S.face = "idle";
+        doBtn.disabled = false; rejectBtn.disabled = false;
+      });
+    });
+  });
+
+  rejectBtn.addEventListener("click", function () {
+    if (S.face === "thinking") return;
+    oopsEl.classList.remove("hidden");
+    S.face = "oops";
+    after(1200, function () {
+      S.face = "idle";
+      oopsEl.classList.add("hidden");
+    });
+  });
+
+  /* ---------- 控制条 ---------- */
+  var skinLight = document.getElementById("skinLight");
+  var skinDark = document.getElementById("skinDark");
+  var quietToggle = document.getElementById("quietToggle");
+  var motionToggle = document.getElementById("motionToggle");
+
+  function setSkin(dark) {
+    document.documentElement.dataset.skin = dark ? "dark" : "light";
+    document.body.dataset.skin = document.documentElement.dataset.skin;
+    skinLight.classList.toggle("on", !dark);
+    skinDark.classList.toggle("on", dark);
+  }
+  skinLight.addEventListener("click", function () { setSkin(false); });
+  skinDark.addEventListener("click", function () { setSkin(true); });
+
+  quietToggle.addEventListener("click", function () {
+    var on = document.body.dataset.quiet !== "on";
+    document.body.dataset.quiet = on ? "on" : "off";
+    document.body.classList.toggle("quiet", on);
+    quietToggle.classList.toggle("on", on);
+  });
+
+  motionToggle.addEventListener("click", function () {
+    S.motionPaused = !S.motionPaused;
+    motionToggle.classList.toggle("on", !S.motionPaused);
+    motionToggle.textContent = S.motionPaused ? "暂停动效" : "播放动效";
+    if (S.motionPaused) stopLoop(); else { frame.last = 0; startLoop(); }
+  });
+
+  /* ---------- 减少动效 ---------- */
+  var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+  function applyReduced() {
+    S.reduced = mq.matches;
+    if (S.reduced) stopLoop(); else startLoop();
+  }
+  if (mq.addEventListener) mq.addEventListener("change", applyReduced);
+  applyReduced();
+
+  /* ---------- 初始：贴住聊天窗 ---------- */
+  S.stuckTo = document.getElementById("win-chat");
+  var a0 = anchorOf(S.stuckTo);
+  S.head.x = a0.x; S.head.y = a0.y;
+  placeGoo();
+  tick.textContent = "贴在 聊天 · 工作群";
+
+  /* 首帧静态绘制，避免空白 */
+  draw(0);
+})();
+</script>
+</body>
+</html>
