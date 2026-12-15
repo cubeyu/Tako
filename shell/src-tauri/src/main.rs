@@ -199,7 +199,7 @@ fn main() {
                 // alive. "1" would short-circuit to noHands.
                 .env("TAKO_NO_HANDS", "")
                 .stdout(Stdio::piped())
-                .stderr(Stdio::null());
+                .stderr(Stdio::piped());
 
             #[cfg(target_os = "windows")]
             {
@@ -210,14 +210,29 @@ fn main() {
 
             let mut child = cmd.spawn()?;
             let stdout = child.stdout.take();
+            let stderr = child.stderr.take();
             if let Ok(mut slot) = BRAIN.lock() {
                 *slot = Some(child);
             }
 
+            // The brain's own errors (argparse rejection, traceback) go to stderr; pipe it
+            // through and echo one line per message instead of throwing it away, so a brain
+            // that dies on the way up leaves a reason instead of the panel hanging on
+            // "正在启动 Tako…" with no way to tell why.
+            if let Some(stderr) = stderr {
+                std::thread::spawn(move || {
+                    for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                        eprintln!("Tako brain: {line}");
+                    }
+                });
+            }
+
             if let (Some(stdout), Some(window)) = (stdout, app.get_webview_window("panel")) {
                 std::thread::spawn(move || {
+                    let mut got_url = false;
                     for line in BufReader::new(stdout).lines().map_while(Result::ok) {
                         if let Some(url) = url_in(&line).and_then(|url| Url::parse(url).ok()) {
+                            got_url = true;
                             let _ = window.navigate(url.clone());
                             if let Some((base, token)) = split_url(&url) {
                                 goo::connected(base.clone(), token.clone());
@@ -225,6 +240,16 @@ fn main() {
                             }
                             break;
                         }
+                    }
+                    // Stdout hit EOF without ever giving a URL: the child started and then
+                    // died before it could listen. Say so aloud with whatever exit status we
+                    // can read, instead of leaving the panel stuck on the loading state.
+                    if !got_url {
+                        let status = BRAIN
+                            .lock()
+                            .ok()
+                            .and_then(|mut slot| slot.as_mut().and_then(|c| c.try_wait().ok()));
+                        eprintln!("Tako brain exited before it gave a URL: status={status:?}");
                     }
                 });
             }

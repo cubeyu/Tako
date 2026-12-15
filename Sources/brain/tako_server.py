@@ -378,6 +378,7 @@ async def main():
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--with-app", action="store_true", help="跟着 app 走：标准输入一关就退出")
     parser.add_argument("--open-browser", action="store_true", help="没有原生 app 的电脑（Windows 预览版）：在默认浏览器里打开面板")
+    parser.add_argument("--no-browser", action="store_true", help="与 --open-browser 相反：不开浏览器；由 Windows 壳传入。默认本来就不自动开，所以这里不需要额外分支")
     args = parser.parse_args()
     RUNTIME.mkdir(parents=True, exist_ok=True)
     # Once, from before the records, and Tako's own leftovers. Never holds the start up: whatever can't be done now is tried next time.
