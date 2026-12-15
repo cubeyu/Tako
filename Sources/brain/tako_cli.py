@@ -7,11 +7,13 @@
   tako windows
   tako history [--days 7] [--find 关键词]
   tako memory
+  tako mcp
   tako acp
 
 It reads the door Tako writes when it starts (agent.json in Tako's own folder). Only the standard library, any python3 from 3.8.
 Exit codes: 0 done, 1 failed or refused, 3 still going (asked not to wait, or waited long enough), 4 stopped.
 `tako acp` speaks ACP (JSON-RPC 2.0) over stdio: stdout holds only protocol frames, every log line or hint goes to stderr.
+`tako mcp` speaks JSON-RPC 2.0 over stdio too: stdout holds only protocol frames, every log line or hint goes to stderr.
 """
 from __future__ import annotations
 
@@ -161,9 +163,14 @@ def main():
     history = sub.add_parser("history", help="看 Tako 的历史")
     history.add_argument("--days", type=int, default=7, help="最近几天，默认 7")
     history.add_argument("--find", default="", help="只看说过这些字的")
+    sub.add_parser("mcp", help="以 stdio JSON-RPC 开一个外向 MCP server（Claude Desktop / Cursor / Trae 这类客户端挂接）")
     sub.add_parser("acp", help="以 stdio JSON-RPC 开一个 ACP agent 服务端（Zed 这类讲 Agent Client Protocol 的编辑器挂接）")
     args = parser.parse_args()
 
+    if args.command == "mcp":
+        # stdio MCP: stdout stays protocol-only; the server module owns it end to end.
+        from tako_mcp_server import main as mcp_main
+        return mcp_main()
     if args.command == "acp":
         # stdio ACP: same one-frame-per-line rules, the ACP module owns stdio end to end.
         from tako_acp import main as acp_main

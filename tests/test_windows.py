@@ -4,6 +4,7 @@ Run: python tests/test_windows.py. The scenes that need an app beside the brain 
 test_guards.py; this file holds the part neither of them can: the preview build's own promises, and the few that must hold on both.
 """
 import atexit
+import importlib
 import json
 import os
 import pathlib
@@ -37,6 +38,10 @@ class WhereItsOwnThingsLive(unittest.TestCase):
         self.assertEqual(settings.default_runtime(), pathlib.Path(local) / "Tako")
 
     def test_a_home_of_its_own_is_never_the_owners_folder(self):
+        # Another suite in the same run may have imported settings with its own TAKO_HOME first; this
+        # file's folder is the one that has to win when the whole tests/ folder runs together.
+        os.environ["TAKO_HOME"] = _home
+        importlib.reload(settings)
         self.assertEqual(settings.RUNTIME, pathlib.Path(_home))
 
 
