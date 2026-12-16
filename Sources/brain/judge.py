@@ -7,12 +7,18 @@ question data and the pure helpers that turn messages into a state and answers i
 """
 from __future__ import annotations
 
+import intents as intent_spectrum
+
 # Appended to every question: the background material a turn carries is context, not an off-topic
 # digression the answer should be penalized for (jev's standing note on each question).
 BACKGROUND_NOTE = "Background material given alongside is context, not an off-topic digression: do not penalize the answer for it."
 
 # `true_intent`: what the other person actually wants.
+# Legacy six options, retained for callers that still reference INTENT_OPTIONS or saved old answers.
 INTENT_OPTIONS = ("confirm_you_care", "vent_anger", "request_action", "seek_explanation", "casual_chat", "close_topic")
+
+# Current `true_intent` choices: the full coarse intent spectrum ported from WechatVibe (generic-v12).
+TRUE_INTENT_OPTIONS = tuple(entry["id"] for entry in intent_spectrum.INTENTS)
 
 # `best_action`: the action type that fits best.
 ACTION_OPTIONS = ("check_history", "apologize", "give_commitment", "explain", "acknowledge", "say_less", "make_plan")
@@ -43,6 +49,8 @@ CHOICE_LABELS = {
     "seek_explanation": "想要一个解释",
     "casual_chat": "随便聊聊",
     "close_topic": "想收尾结束话题",
+    # true_intent coarse spectrum (WechatVibe generic-v12): id -> upstream zh label.
+    **{entry["id"]: entry["zh"] for entry in intent_spectrum.INTENTS},
     # best_action
     "check_history": "先翻一下来龙去脉",
     "apologize": "先道歉",
@@ -71,7 +79,7 @@ JUDGE_QUESTIONS = (
     {
         "id": "true_intent",
         "type": "choice",
-        "options": INTENT_OPTIONS,
+        "options": TRUE_INTENT_OPTIONS,
         "instructions": "What does the other person actually want in this moment? Pick the closest option.",
     },
     {
