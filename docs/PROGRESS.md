@@ -2,10 +2,15 @@
 
 > 每次构建心跳自动更新本文件。最后的更新时间和证据都写在最上面。
 
-## 2026-12-16 20:40 CST
+## 2026-12-16 21:33 CST
 
-- 修 `shell/src-tauri/src/main.rs` 的 raw string 截断：`PANEL_SHIM` 用 `r#"…"#` 包裹，但字符串体里有 `closest("#fold")`，`"#` 正好是结束标记，rustc 在 73 行把它当成字符串结束，后面变成裸 token，报 `expected ';', found '")) {'`。改成 `r##"…"##` 收住。这是 run 65（`49795451247`）和 run 66（`49796501879`）连续两条红的唯一根因。
-- 已通过 sync 通道推送，等本轮 CI。
+- CI 转绿：run 69（`49807724525`，head `864b001c`，来自 sync 提交 `e6c062f`）**success**，13:27:47 → 13:31:01，`Build` / `Upload the shell` / `Put it where people download it` 全绿，`error[E…]` 一条没有。上一轮的红（run 68 `49799223318`、run 65 `49795451247`）根因都已落地：`hands::serve(handle.clone(), …)` 解 E0382，`PANEL_SHIM` 改 `r##"…"##` 解 raw string 截断。
+- 新包已发布：`Tako-win-x64.zip` **15,128,358 B**，`Last-Modified Wed, 16 Dec 2026 13:30:56 GMT`（上一包 15,141,188 B / 12:17:04 GMT）。release API 的 `size` 与 HEAD 的 `content-length` 一致。
+- Claude Code runtime 探测完成（VIBEBOOK，claude **2.1.348**）：`-p` / `--output-format stream-json` / `--input-format stream-json` / `--resume <id>` / `--session-id <uuid>` 全部支持；stream-json 实测 schema：
+  - `{"type":"system","subtype":"init"}`：`session_id`、`cwd`、`tools[]`、`mcp_servers`、`model`、`permissionMode`、`apiKeySource`、`claude_code_version`
+  - `{"type":"assistant"}`：`message.{id,model,role,content[],stop_reason,usage}`、`session_id`、`uuid`、`parent_tool_use_id`、`is_api_error_message`
+  - `{"type":"result"}`：`subtype`、`is_error`、`result`（正文）、`session_id`、`num_turns`、`total_cost_usd`、`usage`、`api_error`、`terminal_reason`
+- 但 Claude 上游在本机不可用，详见「进行中」。
 
 ## 已完成
 
@@ -21,14 +26,21 @@
 
 ## 进行中
 
-- CI 转绿 → 出新包 → 装机验证。
+- **Claude Code 当第二条 runtime：卡在出网，不是代码。** 三种走法全在同一处失败：
+  1. 裸 `claude -p "reply with OK" --output-format stream-json --verbose` → `result.api_error="no_credential"`，`result.result="Not logged in · Please run /login"`（本机 `~/.claude` 有配置，但没有 `.credentials.json`）。
+  2. 加 `ANTHROPIC_API_KEY`（`LOOM_CLAUDE_API_KEY`，64 字符）→ `API Error: Request blocked before it reached Anthropic's API (HTTP 403)`，`api.anthropic.com` 直连也是 403（区域不支持）。
+  3. 经 `bili claude`（billion-context 代理，`127.0.0.1:18787` MITM）→ 同一条 403。
+  - 机器上没有可用代理：`ProxyEnable=0`、`ProxyServer=127.0.0.1:17890` 但该端口无监听；7890/1080/10808 均无监听。
+  - 解法只有两条：区域内可用的 HTTPS 代理，或一个 Anthropic Messages 兼容的中转站（`ANTHROPIC_BASE_URL` + key）。拿到任一条，`claude -p` 当天就能出回复，再落 `Sources/brain/claude_runtime.py`。
+- **Claude 已有通路，需先定路线**：`office.py` 的 `AcpRuntime` + `@agentclientprotocol/claude-agent-acp@0.115.0`（`python3 office.py install-claude`）本来就能把 Claude Code 当大脑，用的是本机 `claude` 的登录。新写 `claude_runtime.py`（`claude -p` stream-json 常驻或每轮 `--resume`）与它功能重叠，两条都受同一个上游限制。先定“扩 ACP 那条”还是“另立 stream-json 那条”，再动代码。
 - 面板缩回章鱼体内（`fold_panel` 已接，`#fold` 的点击绑定刚加上，待真机验证）。
+- 章鱼真机可见性：新包里 `WS_EX_LAYERED` 已在（`exstyle=0x080C0118`、`SetLayeredWindowAttributes` 返回 True、`DwmGetWindowAttribute(DWMWA_CLOAKED)=0`），但桌面截图在章鱼矩形处仍只读到背景；在活句柄上摘掉 `WS_EX_LAYERED` 会立刻变成 180×180 不透明白块。说明 WebView2 的页面没把内容交到合成器，下一步验 `ICoreWebView2Controller2::SetDefaultBackgroundColor(A=0)`。
 
 ## 待办（按用户定的优先级）
 
 1. **本地网关接入**：`http://127.0.0.1:3425/v1` 只讲 Chat Completions。代码侧已回退探测，待新包验证是否还报红字。
 2. **模式/形态收尾**：`splat` 腿收不干净；`peek` 是 180px 窗口近似，真还原要全屏透明 overlay。
-3. **Agent 提供方扩展**：当前上游模型只有一条通道——Codex app-server（JSON-RPC over stdio），靠 `-c model_providers.tako.*` 接任意 OpenAI 兼容服务。要接 Claude Code / Trae / 豆包工作需要加 runtime adapter，不是改 base URL 能解决的。
+3. **Agent 提供方扩展**：Codex app-server 一条、ACP（Claude Code / Trae / 豆包工作里能讲 ACP 的）一条、`claude -p` stream-json 一条待定。Trae 与豆包工作没有对外 runtime 接口，不做。
 4. 时间线 recorder 五个后端文件只在本地，未推远端，产物里仍是桩；`runner.rs::tick()` 还是 `TODO(wire)`。
 5. `first_run.py` / `outputs.py` / `codex_tools.py` 里还有 macOS 写死路径（`/usr/bin/curl`、`qlmanage`、`sips`、`mdfind`、`/bin/zsh`）。
 
@@ -36,4 +48,5 @@
 
 - `VERSION` 固定在 `0.3.20`，刻意不 bump（绕开 macOS 签名发布钩子）。
 - `wire_api = "chat"` 是否被当前 Codex 版本接受，未在真机验证。
-- `api.github.com` 在构建机上被限速，CI 日志只能经 VIBEBOOK 取。
+- `api.github.com` 在构建机上被限速，CI 日志只能经 VIBEBOOK 取（`gh-proxy.com` 前缀）。
+- `claude` CLI 当前装在 Doubao 沙箱自带的 node 前缀下（`…\sandbox_runtime\bases\…\node\node_modules\@anthropic-ai\claude-code`），不在 `%APPDATA%\npm`，`where claude` 找不到；要当 Tako 的 runtime 必须装到稳定位置或把绝对路径写进配置。
