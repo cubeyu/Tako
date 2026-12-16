@@ -14,8 +14,9 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{Manager, PhysicalPosition};
-use windows::Win32::Foundation::POINT;
+use tauri::{Manager, PhysicalPosition, PhysicalSize};
+use windows::Win32::Foundation::{HWND as Hwnd58, POINT};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
@@ -84,5 +85,51 @@ pub fn open_panel(app: tauri::AppHandle) {
         let _ = panel.show();
         let _ = panel.unminimize();
         let _ = panel.set_focus();
+    }
+}
+
+/// The page tells us how wide its card wants to be (`{wanted: width}`, in the page's own pixels) and the window
+/// follows it: a card the person widened with the grip used to be drawn in a window that stayed 420 pixels, so the
+/// right edge was cut off and whole sentences lost their tail. `width` is in CSS pixels and the window is sized in
+/// physical ones, so it goes through the window's own scale; 280..712 is the page's own range, and a card that asks
+/// for more than the work area has left keeps its right edge on screen.
+#[tauri::command]
+pub fn panel_width(window: tauri::WebviewWindow, width: f64) {
+    if !width.is_finite() || width < 1.0 {
+        return;
+    }
+    let scale = ui_scale(&window);
+    let min = (280.0 * scale).round() as i32;
+    let max = (712.0 * scale).round() as i32;
+    let mut want = ((width * scale).round() as i32).clamp(min, max);
+    let Ok(size) = window.outer_size() else {
+        return;
+    };
+    if let Ok(at) = window.outer_position() {
+        let (_, _, right, _) = crate::goo::work_area();
+        want = want.min((right - at.x).max(min));
+    }
+    if want > 0 && want as u32 != size.width {
+        let _ = window.set_size(PhysicalSize::new(want as u32, size.height));
+    }
+    // The window followed the page, so the panel goes back against the edge of the window it was parked on:
+    // left where it was, it would keep its old left edge and stand a gap away from that window.
+    crate::goo::refit_panel(&window, want);
+}
+
+/// How many physical pixels one of this window's own pixels is worth (96 dpi = 1.0). The page speaks CSS pixels and
+/// the window is sized in physical ones; on a machine at 125% those are not the same number, and a layout sized for
+/// one inside a window sized for the other loses its right edge.
+pub fn ui_scale(window: &tauri::WebviewWindow) -> f64 {
+    let Ok(hwnd) = window.hwnd() else {
+        return 1.0;
+    };
+    // `window.hwnd()` hands back the HWND tauri's own `windows` crate builds; this shell links 0.58, whose newtype
+    // is the same raw pointer underneath.
+    let dpi = unsafe { GetDpiForWindow(Hwnd58(hwnd.0)) };
+    if dpi == 0 {
+        1.0
+    } else {
+        dpi as f64 / 96.0
     }
 }

@@ -2,6 +2,13 @@
 
 > 每次构建心跳自动更新本文件。最后的更新时间和证据都写在最上面。
 
+## 2026-12-16 22:05 CST
+
+- 面板右侧被裁（用户截图 `b30qskubVZ`：卡片里“DeepSeek、通义千问、Kimi、智谱等，粘贴就…”在窗口右缘断掉）。两层根因都已修：
+  1. `shell/src-tauri/src/goo.rs::place_panel` 把 420 当成**物理像素**设窗口（`PhysicalSize::new(420, …)`）。在 125% 缩放下这个窗口只有 336 CSS px，而 `side.html` 的卡片是 360 CSS px → 右缘被切掉 24 px，句子的尾巴就没了。改成按 `GetDpiForWindow` 换算的 420 **点**（`bridge::ui_scale`）。
+  2. `shell/src-tauri/src/main.rs` 的 `PANEL_SHIM` 把 `{open:next, wanted:width}` 这条消息丢掉了，窗口永远停在出生尺寸，用 grip 拖宽也不会变。现在 `wanted` 转给新命令 `bridge::panel_width`：按 DPI 换算、夹在页面的 280..712、按工作区右缘收；改完尺寸再调 `goo::refit_panel` 把面板贴回被吸附窗口的边，否则它保留旧左缘、和窗口之间留一道缝。
+- `goo.rs` 里 `landed` 走的 state：`notify_landed(app, true)` → `window.tako.landed(true)`（`goo.rs:417-421`）→ `goo-5-main.js:179` 的 `landed(stuck)` 只置 `attached = true`，**没有调用 `setState`**。三条触手不是状态，是 `attachMix` 驱动的 `drawGrip()`（`goo-5-main.js:35` 缓动、`:90` 绘制）。所以“吸附后伸触手”是一条独立绘制路径，改成 puddle 要在 `landed()` 里换状态并让这条绘制路径换输入；`goo-2-body.js` 的 `STATES.puddle` 数值未动。
+
 ## 2026-12-16 21:33 CST
 
 - CI 转绿：run 69（`49807724525`，head `864b001c`，来自 sync 提交 `e6c062f`）**success**，13:27:47 → 13:31:01，`Build` / `Upload the shell` / `Put it where people download it` 全绿，`error[E…]` 一条没有。上一轮的红（run 68 `49799223318`、run 65 `49795451247`）根因都已落地：`hands::serve(handle.clone(), …)` 解 E0382，`PANEL_SHIM` 改 `r##"…"##` 解 raw string 截断。

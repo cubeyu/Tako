@@ -55,12 +55,22 @@ const PANEL_SHIM: &str = r##"
       }
     } catch (e) { /* no bridge yet */ }
   }
+  function invokeWith(cmd, args) {
+    try {
+      if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
+        window.__TAURI_INTERNALS__.invoke(cmd, args);
+      }
+    } catch (e) { /* no bridge yet */ }
+  }
   function postMessage(msg) {
     try {
       if (msg && msg.moveStart) { invoke("drag_start"); }
       // Folding the panel away is not only a CSS class: the window has to go with it. A transparent
       // window left standing there is exactly what keeps swallowing clicks meant for what's behind it.
       if (msg && msg.open === false) { invoke("fold_panel"); }
+      // The page knows how wide its card is and says so in its own pixels; the window follows it, so the
+      // card's right edge is never cut off by a window that stayed the width it was born.
+      if (msg && typeof msg.wanted === "number") { invokeWith("panel_width", { width: Math.round(msg.wanted) }); }
     } catch (e) { /* no bridge yet */ }
   }
   window.webkit = window.webkit || {};
@@ -193,7 +203,7 @@ fn no_activate(window: &tauri::WebviewWindow) {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel, bridge::fold_panel])
+        .invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel, bridge::fold_panel, bridge::panel_width])
         .on_page_load(|webview, payload| {
             if webview.label() != "panel" {
                 return;

@@ -89,7 +89,7 @@ pub fn connected(base: String, token: String) {
 }
 
 /// The primary monitor's work area: (left, top, right, bottom), excluding the taskbar.
-fn work_area() -> (i32, i32, i32, i32) {
+pub(crate) fn work_area() -> (i32, i32, i32, i32) {
     let mut rect = RECT::default();
     let area = unsafe {
         SystemParametersInfoW(
@@ -293,17 +293,6 @@ fn stick(app: &AppHandle, hwnd: HWND, side: i32) {
         .to_string(),
     );
     notify_landed(app, true);
-    attach_dir(app, side);
-}
-
-/// Tell the page which side the held window lies on. `side > 0` means the drop landed on the right
-/// half, so the goo parks at `rect.right` and the window is behind its left shoulder; `side < 0` is the
-/// mirror. The pressed toes have to face the window, or they read as limbs waving at nothing.
-fn attach_dir(app: &AppHandle, side: i32) {
-    if let Some(window) = app.get_webview_window("goo") {
-        let dir = if side > 0 { -1 } else { 1 };
-        let _ = window.eval(format!("window.tako && window.tako.attach({dir})"));
-    }
 }
 
 /// The panel sits on the window's other side, as tall as the window: the body holds one edge, the
@@ -322,15 +311,48 @@ fn open_beside(app: &AppHandle, hwnd: HWND, side: i32) {
 
 /// Park the panel against the held window: 420 wide, as tall as the window but never taller than the
 /// work area, flush with its top, and always on the side the body is not using.
+///
+/// 420 is the page's own width in CSS pixels (the card plus the grip), so the window has to be that many
+/// points and not that many pixels: at 125% scaling a 420-pixel window is 336 CSS pixels wide, the card is
+/// 360, and its right edge — the tail of every sentence — was cut off.
 fn place_panel(panel: &WebviewWindow, rect: RECT, side: i32) {
-    const PANEL_W: i32 = 420;
-    let (left, top, right, bottom) = work_area();
-    let want_h = (rect.bottom - rect.top).clamp(360, (bottom - top).max(360));
-    let want_x = if side > 0 { rect.left - PANEL_W } else { rect.right };
-    let x = want_x.clamp(left, (right - PANEL_W).max(left));
-    let y = rect.top.clamp(top, (bottom - want_h).max(top));
-    let _ = panel.set_size(PhysicalSize::new(PANEL_W as u32, want_h as u32));
+    const PANEL_W: f64 = 420.0;
+    let panel_w = ((PANEL_W * crate::bridge::ui_scale(panel)).round() as i32).max(280);
+    let want_h = panel_height(rect);
+    let _ = panel.set_size(PhysicalSize::new(panel_w as u32, want_h));
+    let (x, y) = panel_origin(rect, side, panel_w, want_h);
     let _ = panel.set_position(PhysicalPosition::new(x, y));
+}
+
+/// The page says how wide it is (or the person drags its grip): the window has already followed that width, and
+/// the panel goes back against the held window's edge with it — otherwise it keeps the left edge it was parked
+/// with and opens a gap between itself and the window it is standing beside.
+pub(crate) fn refit_panel(panel: &WebviewWindow, width: i32) {
+    let Some(stuck) = crate::bridge::stuck_window() else {
+        return;
+    };
+    let side = STUCK_SIDE.lock().map(|g| *g).unwrap_or(1);
+    let Ok(rect) = frame_rect(HWND(stuck as *mut c_void)) else {
+        return;
+    };
+    let want_h = panel_height(rect);
+    let (x, y) = panel_origin(rect, side, width.max(280), want_h);
+    let _ = panel.set_position(PhysicalPosition::new(x, y));
+}
+
+/// As tall as the held window, but never taller than the work area.
+fn panel_height(rect: RECT) -> i32 {
+    let (_, top, _, bottom) = work_area();
+    (rect.bottom - rect.top).clamp(360, (bottom - top).max(360))
+}
+
+/// Where a `width`-wide panel goes: flush against the side of `rect` the body is not on, inside the work area.
+fn panel_origin(rect: RECT, side: i32, width: i32, height: i32) -> (i32, i32) {
+    let (left, top, right, bottom) = work_area();
+    let want_x = if side > 0 { rect.left - width } else { rect.right };
+    let x = want_x.clamp(left, (right - width).max(left));
+    let y = rect.top.clamp(top, (bottom - height).max(top));
+    (x, y)
 }
 
 /// Peel off: free the local hold, tell the brain the body is on the desktop, play the landing bounce.
