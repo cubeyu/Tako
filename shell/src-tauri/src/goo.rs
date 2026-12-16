@@ -136,33 +136,42 @@ fn cursor_in_self(app: &AppHandle) -> bool {
 
 /// Press → release detection. Only a press that began on the goo counts as a drag; a press elsewhere is left alone.
 fn mouse_loop(app: AppHandle) {
+    // The goo never takes the mouse at all: the window keeps `ignore_cursor_events(true)` for its whole
+    // life, so the 180×180 square is air to everything underneath it. That is the only arrangement that
+    // survives the complaint that started this — "it swallows every click in that corner". Dragging is
+    // read straight from the button and the pointer instead, and needs Control held, because dragging is
+    // the only thing that has to reach the body. A plain click is never ours, not even on the body.
     let mut was_down = false;
-    let mut pressed_on_self = false;
-    let mut clickable = false;
+    let mut dragging = false;
+    let mut grab_dx = 0;
+    let mut grab_dy = 0;
 
     loop {
-        // Clicks always pass through, except while Control is held over the body. Taking the mouse back
-        // merely because the pointer was on the body made that 180×180 corner a trap: a click meant for
-        // the window underneath activated Tako instead (foreground went to the goo window in testing).
-        // Holding Control is the one gesture that asks for the goo itself, so nothing is lost.
-        let inside = cursor_in_self(&app);
+        let mut point = POINT::default();
+        let has_point = unsafe { GetCursorPos(&mut point) }.is_ok();
+        let inside = has_point && cursor_in_self(&app);
         let control = (unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } as u16) & 0x8000 != 0;
-        let want = inside && control;
-        if want != clickable {
-            clickable = want;
-            if let Some(window) = app.get_webview_window("goo") {
-                let _ = window.set_ignore_cursor_events(!want);
-            }
-        }
-
         let down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16) & 0x8000 != 0;
 
-        if down && !was_down {
-            pressed_on_self = clickable;
-        } else if !down && was_down && pressed_on_self {
-            // A release still on the body is a tap, not a drop: it must not change what is held.
-            if !cursor_in_self(&app) {
-                resolve_landing(&app);
+        if down && !was_down && inside && control {
+            if let Some(window) = app.get_webview_window("goo") {
+                if let Ok(pos) = window.outer_position() {
+                    grab_dx = point.x - pos.x;
+                    grab_dy = point.y - pos.y;
+                    dragging = true;
+                }
+            }
+        } else if !down && was_down && dragging {
+            // Released: whatever is under the pointer now is the window to hold. The pointer may sit on
+            // the body itself, and it still resolves correctly because the body is not there for hit
+            // testing — `WindowFromPoint` looks straight past it.
+            dragging = false;
+            resolve_landing(&app);
+        }
+
+        if dragging && down {
+            if let Some(window) = app.get_webview_window("goo") {
+                let _ = window.set_position(PhysicalPosition::new(point.x - grab_dx, point.y - grab_dy));
             }
         }
 
