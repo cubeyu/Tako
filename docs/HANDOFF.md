@@ -135,7 +135,8 @@ cd /tmp/tk && zip -r /tmp/bundle.zip shell/src-tauri/src/goo.rs shell/src-tauri/
 | 脚本 | 干什么 | 怎么用 |
 | --- | --- | --- |
 | `fetch-and-verify.ps1` | 下载 + 解包 + 列窗口 | `-Tag 78` |
-| `stuck77.ps1` | **最可靠的真机吸附测试**：找 200–360 的方形窗口、取中心、按住 Ctrl + 按下左键、16 步插值移动、松手、读 AFTER、截图 | `-Tag X` |
+| `drag83.ps1` | **当前的真机拖动/吸附测试**：找 120–400 的方形窗口、取 88/180 处的体心、**不按任何修饰键**直接按下左键、20 步插值移动、松手、读 AFTER、整屏截图 + 面板裁剪 | `-Tag X -Out <dir> -TX 1200 -TY 400` |
+| `stuck77.ps1` | 旧版吸附脚本，按住 Ctrl 才拖得动；它筛 200–360 的方窗，对 270 的窗口能过，对 180 的会漏 | `-Tag X` |
 | `shot-dpi.ps1` | 声明 DPI 感知后截物理全屏（2560×1440） | `-Tag X` |
 | `probe-win.ps1` | 列某 pid 的全部窗口（hwnd / rect / class / visible / exstyle） | `-Pid 1234` |
 | `verify-edge.ps1` / `verify-edge2.ps1` | 验屏幕边缘 clamp：`park_in_workarea` 与吸附后 x+width 是否 ≤ 2560 | `-Tag X` |
@@ -184,9 +185,18 @@ cd /tmp/tk && zip -r /tmp/bundle.zip shell/src-tauri/src/goo.rs shell/src-tauri/
 | `goo-5-main.js` | 主循环 `frame()`、`attachMix` 缓动、`window.tako` 对外接口 | 状态切换 |
 | `goo.html` | 180×180 透明底、按序引脚本 | 加载 |
 
+**拖动的硬纪律（2026-12-17 定，别再试错）**：
+
+- 章鱼方窗**全程** `set_ignore_cursor_events(true)`，一次都不切换。它是"空气"，点下去直接落到底下的应用，也不会丢 `WS_EX_NOACTIVATE`。
+- 拖动**不靠窗口消息**，靠 `mouse_loop` 每 30 ms 读 `GetCursorPos` + `GetAsyncKeyState(VK_LBUTTON)`；`down && !was_down && cursor_in_self()` 就起拖，`set_position` 跟手。
+- 反面证据（都真机验过，别再走）：
+  - 沿用"只在光标进体内时才 `set_ignore_cursor_events(false)`"：会临时给窗口鼠标，`resolve_landing` 的 `WindowFromPoint` 就打到章鱼自己，`eligible` 判自己 → 永远不吸附；而且这次调用会重写 exstyle 并**丢掉 `WS_EX_NOACTIVATE`**（实测 `0x080C0138 → 0x000C0138`）。
+  - 沿用"必须按 Ctrl 才拖"：用户不知道要按，观感就是"拖不动"。
+- 现读数：`%TEMP%\tako-drag.log` 每 5 秒一行 `tick inside=… control=… down=… dragging=… rect=…`，`rect` 是 `outer_position + outer_size` 的真实物理值（270×270 @150%）。拖不动时先看这个文件，再看 `inside` 是不是一直 false。
+
 **吸附链路（完整，别记错）**：
 
-1. 鼠标在章鱼上按下 + 按住 Ctrl 起拖（壳侧 `resolve_landing()`：`down && !was_down && inside && control`）。
+1. 鼠标在章鱼方窗里按下就起拖，**不用按 Ctrl**（壳侧 `mouse_loop()`：`down && !was_down && inside`）；松手时 `resolve_landing()` 用 `WindowFromPoint` 取下层窗口，命中就 `stick`，否则 `peel`。
 2. 松手：`GetAncestor(WindowFromPoint(point), GA_ROOT)` 拿到真窗口，`eligible` 则按落点在窗口左半还是右半定 `side`，调 `stick(app, hwnd, side)`。
 3. `stick()` 把章鱼贴到窗口边；末尾调 `attach_dir(app, side)` → `window.eval("window.tako.attach(±1)")`。
 4. 页面侧 `attach(dir)` 只做两件事：置 `attached = true`、写 `attachDir = ±1`。**它不调 `setState`**。
@@ -228,7 +238,7 @@ python3 /tmp/goocheck.py   # 输出 /tmp/goocheck/free.png、/tmp/goocheck/right
 | 章鱼可见 | 全屏截图里能找到，`visible=True` | `shot-dpi.ps1` + `probe-win.ps1` |
 | 不吃点击（穿透） | 光标落在章鱼中心，`WindowFromPoint` 返回**别的** hwnd | `stuck77.ps1` 打的 `hitpid != self` |
 | 透明底干净 | 章鱼周围没有黑框/白框 | 截图特写 |
-| 能拖 | Ctrl + 按住拖动，位置真的变 | 前后 `outer_position` 都打出来 |
+| 能拖 | 在章鱼身上按住左键直接拖，位置真的变 | 前后 `outer_position` 都打出来；`%TEMP%\tako-drag.log` 每 5 秒一行 `inside/control/down/dragging/rect` |
 | 能吸附 | 松手后章鱼贴到目标窗口那条边 | `AFTER goo <x>,<y> 270x270` |
 | 吸附形态是「一滩泥」 | 宽扁、有裙边、**没有触手** | 特写 PNG |
 | 不出屏 | 吸附后 `x + width ≤ 2560` 且 `x ≥ 0` | `verify-edge*.ps1` |
