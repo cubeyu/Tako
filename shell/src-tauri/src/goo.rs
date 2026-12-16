@@ -425,8 +425,14 @@ fn follow_loop(app: AppHandle) {
                 peel(&app);
             } else if let Ok(rect) = frame_rect(hwnd) {
                 let side = STUCK_SIDE.lock().map(|g| *g).unwrap_or(1);
-                let x = if side > 0 { rect.right } else { rect.left - GOO_SIZE };
-                let y = ((rect.top + rect.bottom) / 2) - GOO_SIZE / 2;
+                // Clamped to the work area: a window whose left edge is under 180 px from the screen
+                // edge used to park the body at a negative x, so half of it sat off-screen and only a
+                // sliver was drawn. Now it stops at the screen edge and stays whole.
+                let (wl, wt, wr, wb) = work_area();
+                let x = (if side > 0 { rect.right } else { rect.left - GOO_SIZE })
+                    .clamp(wl, (wr - GOO_SIZE).max(wl));
+                let y = (((rect.top + rect.bottom) / 2) - GOO_SIZE / 2)
+                    .clamp(wt, (wb - GOO_SIZE).max(wt));
                 if let Some(window) = app.get_webview_window("goo") {
                     let _ = window.set_position(PhysicalPosition::new(x, y));
                 }
