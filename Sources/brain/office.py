@@ -1156,10 +1156,21 @@ def install_claude():
 
 
 def brain_runtime(on_request):
-    """Codex, unless the owner chose an office agent as the brain."""
+    """Codex, unless the owner chose an office agent or asked for the Claude CLI.
+
+    `CONFIG["runtime"]` is the switch: absent or "codex" is the path this file has always taken, and
+    nothing about it changes. Only when it says "claude" is `claude_runtime` imported at all, so a brain
+    frozen without the Claude CLI still starts, and the default brain gains no new import, no new
+    process and no new way to fail. The CLI is a different transport from the ACP adapter above
+    (`AcpRuntime`): this one speaks `claude -p --output-format stream-json` over its own stdin/stdout.
+    """
     found = current()
     if found:
         return AcpRuntime(found, on_request=on_request)
+    if str(CONFIG.get("runtime") or "").strip().lower() == "claude":
+        from claude_runtime import ClaudeRuntime, find_claude
+        # No CLI on this machine is the same answer Codex gives: agent_missing, raised by start().
+        return ClaudeRuntime(find_claude() or "claude", on_request=on_request)
     from first_run import find_codex
     from codex_runtime import CodexRuntime
     return CodexRuntime(find_codex() or "codex", on_request=on_request)
