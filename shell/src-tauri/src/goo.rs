@@ -171,7 +171,6 @@ fn mouse_loop(app: AppHandle) {
     let mut dragging = false;
     let mut grab_dx = 0;
     let mut grab_dy = 0;
-    let mut taking = false;
     let mut last_note = std::time::Instant::now();
 
     loop {
@@ -181,16 +180,12 @@ fn mouse_loop(app: AppHandle) {
         let control = (unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } as u16) & 0x8000 != 0;
         let down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16) & 0x8000 != 0;
 
-        // Take the mouse only while the pointer is inside the square, so a press that lands there reaches this
-        // window instead of the app behind it; everywhere else the square stays air.
-        let want_take = inside || dragging;
-        if want_take != taking {
-            if let Some(window) = app.get_webview_window("goo") {
-                let _ = window.set_ignore_cursor_events(!want_take);
-            }
-            taking = want_take;
-        }
-
+        // The window never takes the mouse: it stays click-through for its whole life, so a click on the
+        // square reaches the app behind it and the goo never steals focus. The drag therefore cannot come
+        // from window messages at all — it is read from the global button state above, which is why this
+        // works while the square is air. Handing the square the mouse instead (an earlier attempt) broke
+        // both of the things that matter: the drop test then hit the goo itself and resolved to "no window",
+        // so it never stuck, and taking the mouse cost the window its no-activate style.
         if last_note.elapsed().as_secs() >= 5 {
             last_note = std::time::Instant::now();
             let rect = self_rect(&app)
