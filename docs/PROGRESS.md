@@ -4,6 +4,21 @@
 >
 > **接手先读 [`HANDOFF.md`](./HANDOFF.md)**：两台机器怎么切、一轮心跳的七步命令、推送通道、坐标与缩放约定、形态代码地图、每条验收怎么判、PowerShell 五个坑、不许碰的清单，都在那里。本文件只记「这一轮变了什么」，不重复命令。
 
+## 2026-12-17 04:42 CST
+
+- **构建（连推五次，全绿）**：`Windows shell` run 81（`49884042992`，head `8652cf2f`，父 `402fbb18`「panel: let the page size its own window」）success `19:24:53 → 19:28:08 GMT`；run 82（`49887184749`，`6f9012d5`，父 `40611a93`「panel: be born at the page's own width (365)」）success `19:40:02 → 19:43:14`；run 83（`49887438109`，`53402706`，父 `e97ce21f`）success `19:41:13 → 19:45:39`；run 84（`49894960942`，`62006588`，父 `bbd67080`）success `20:17:13 → 20:19:56`；**run 85（`49897708651`，`911bf58a`，父 `45976760`）success `20:30:36 → 20:33:20 GMT`**。对应 `sync assets` run 20–24 全 success。
+- **包**：`Tako-win-x64.zip` **15,146,346 B / Wed, 16 Dec 2026 20:33:15 GMT**（run 85）。release API 的 `size`（15,146,346）与 HEAD `content-length` 一致。
+- **本轮改了什么（同一件事的三次迭代，都是「拖不动」打出来的）**：
+  1. run 83（`e97ce21f`）：光标进体内时 `set_ignore_cursor_events(false)` 让窗口接管鼠标 → **拖不动**。
+  2. run 84（`bbd67080`）：改成方窗内任意位置按下即起拖，并每 5 s 写 `%TEMP%\tako-drag.log` → **能拖，但松手不吸附**。
+  3. run 85（`45976760`）：删掉接管鼠标那套，方窗**全程**穿透；起拖条件去掉 `control` → `down && !was_down && inside`。**拖动与吸附同时成立，不用按 Ctrl。**
+- **两条反面证据（真机验过，已写进 HANDOFF §6「拖动的硬纪律」）**：① 窗口一旦接管鼠标，松手时 `WindowFromPoint` 打到章鱼自己，`eligible` 判自己 → 永远不吸附；② `set_ignore_cursor_events(false/true)` 会重写 exstyle 并丢掉 `WS_EX_NOACTIVATE`（实测 `0x080C0138 → 0x000C0138`）。
+- **main 上核对（本轮按 `contents` + `Accept: application/vnd.github.raw` 直读 `shell/src-tauri/src/goo.rs`，22,643 B）**：`set_ignore_cursor_events(true)` 只剩起窗那一处（:70），没有切换；`:200` 为 `if down && !was_down && inside {`（无 `control`）；`drag_log()`(:157) 落 `std::env::temp_dir()/tako-drag.log`，行格式 `tick inside=… control=… down=… dragging=… rect=…`，与文档一致。
+- **真机读数（VIBEBOOK，run 85 产物）**：拖动前 goo `2272,1035`；**不按 Ctrl** 拖到 `(1200,400)` 松手 → goo `302,205`（吸附成立，side=-1）、panel `1988,198 548x540 vis=True exstyle=0x00040118`；goo exstyle 全程 `0x080C0138`（NOACTIVATE 保住）。截图 `pkg-r85\D85-full.png`、`pkg-r85\D85-panel.png`；脚本 `drag83.ps1 -Tag X -Out <dir> -TX 1200 -TY 400`（不按 Ctrl）；`stuck77.ps1` 降级为旧版（需 Ctrl）。
+- **issue / PR**：open issue **0**、open PR **0**，空跑。
+- **结论**：验收表里「能拖」「能吸附」两条在 run 85 上第一次同时成立，且不需要修饰键。本轮只改文档（`docs/HANDOFF.md`：§4 脚本表、§6 第 1 步、新增「拖动的硬纪律」；`docs/PROGRESS.md`：本节），**没动代码、没走 sync、不产生新构建**。
+- **遗留**：① 面板「点击不通」——panel 出现在 `1988,198` 但能否点、点 `#fold` 能否缩回，仍未验（HANDOFF §10 第 3/4 条）；② 下轮遇到「拖不动」先看 `%TEMP%\tako-drag.log` 的 `rect` / `inside` / `down` 三列，别再猜；③ 「吸附形态是一滩泥」仍不合格；④ 其余同 HANDOFF §10。
+
 ## 2026-12-17 00:10 CST
 
 - **构建**：run 79（`49840356484`，head `e62c0fda`）success，`16:01:18 → 16:03:35 GMT`（`sync assets` run 18，输入 `2e7aa82e`）。包 `Tako-win-x64.zip` **15,145,887 B / Wed, 16 Dec 2026 16:03:30 GMT**（上一包 15,147,824 B / 15:33:38 GMT）。release API 的 `size` 与 HEAD `content-length` 一致。**注意：本段本身就是一次 sync 推送（`docs/PROGRESS.md` + `docs/HANDOFF.md`），它必然再触发一次 shell 构建；代码未动，新包应与 run 79 等价（判据看 exe 字节数，不看 zip 大小），下一轮顺手核掉即可。**
