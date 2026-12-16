@@ -105,11 +105,30 @@ pub(crate) fn work_area() -> (i32, i32, i32, i32) {
     }
 }
 
+/// The body's window is 180 *points*, which is 270 physical px on a 150% screen. Everything this
+/// module measures — `work_area`, `outer_position`, a stuck window's frame — comes back in physical
+/// px, so a clamp has to use the body's physical size. It used the raw 180, which let the last 90 px
+/// hang off the edge of a scaled display and made "the goo is half off-screen" look like a capture
+/// artefact. Asking the window is exact, the DPI factor is only the fallback.
+fn goo_box(window: &WebviewWindow) -> (i32, i32) {
+    match window.outer_size() {
+        Ok(size) => ((size.width as i32).max(1), (size.height as i32).max(1)),
+        Err(_) => {
+            let scaled = (GOO_SIZE as f64 * crate::bridge::ui_scale(window)).round() as i32;
+            (scaled.max(1), scaled.max(1))
+        }
+    }
+}
+
 /// Put the goo in the lower part of the primary monitor's work area, 12 px off the right edge.
 fn park_in_workarea(window: &WebviewWindow) {
     let (left, top, right, bottom) = work_area();
-    let x = (right - EDGE - GOO_SIZE).clamp(left, right - GOO_SIZE);
-    let y = (bottom - EDGE - GOO_SIZE - 30).clamp(top, bottom - GOO_SIZE);
+    let scale = crate::bridge::ui_scale(window);
+    let (w, h) = goo_box(window);
+    let edge = (EDGE as f64 * scale).round() as i32;
+    let lift = (30.0 * scale).round() as i32;
+    let x = (right - edge - w).clamp(left, (right - w).max(left));
+    let y = (bottom - edge - h - lift).clamp(top, (bottom - h).max(top));
     let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
@@ -329,7 +348,7 @@ fn open_beside(app: &AppHandle, hwnd: HWND, side: i32) {
 fn place_panel(panel: &WebviewWindow, rect: RECT, side: i32) {
     const PANEL_W: f64 = 420.0;
     let panel_w = ((PANEL_W * crate::bridge::ui_scale(panel)).round() as i32).max(280);
-    let want_h = panel_height(rect);
+    let want_h = panel_height(panel, rect);
     let _ = panel.set_size(PhysicalSize::new(panel_w as u32, want_h as u32));
     let (x, y) = panel_origin(rect, side, panel_w, want_h);
     let _ = panel.set_position(PhysicalPosition::new(x, y));
@@ -346,15 +365,17 @@ pub(crate) fn refit_panel(panel: &WebviewWindow, width: i32) {
     let Ok(rect) = frame_rect(HWND(stuck as *mut c_void)) else {
         return;
     };
-    let want_h = panel_height(rect);
+    let want_h = panel_height(panel, rect);
     let (x, y) = panel_origin(rect, side, width.max(280), want_h);
     let _ = panel.set_position(PhysicalPosition::new(x, y));
 }
 
-/// As tall as the held window, but never taller than the work area.
-fn panel_height(rect: RECT) -> i32 {
+/// As tall as the held window, but never taller than the work area, and never shorter than the 360 points
+/// the page needs — converted, because the frame and the work area are physical.
+fn panel_height(panel: &WebviewWindow, rect: RECT) -> i32 {
     let (_, top, _, bottom) = work_area();
-    (rect.bottom - rect.top).clamp(360, (bottom - top).max(360))
+    let floor = (360.0 * crate::bridge::ui_scale(panel)).round() as i32;
+    (rect.bottom - rect.top).clamp(floor.max(1), (bottom - top).max(floor.max(1)))
 }
 
 /// Where a `width`-wide panel goes: flush against the side of `rect` the body is not on, inside the work area.
@@ -429,11 +450,15 @@ fn follow_loop(app: AppHandle) {
                 // edge used to park the body at a negative x, so half of it sat off-screen and only a
                 // sliver was drawn. Now it stops at the screen edge and stays whole.
                 let (wl, wt, wr, wb) = work_area();
-                let x = (if side > 0 { rect.right } else { rect.left - GOO_SIZE })
-                    .clamp(wl, (wr - GOO_SIZE).max(wl));
-                let y = (((rect.top + rect.bottom) / 2) - GOO_SIZE / 2)
-                    .clamp(wt, (wb - GOO_SIZE).max(wt));
                 if let Some(window) = app.get_webview_window("goo") {
+                    // Physical end to end: the frame came back in physical px, so the body's own box
+                    // has to be physical too, or the clamp stops short and leaves it hanging over
+                    // the edge on a 125%/150% display.
+                    let (w, h) = goo_box(&window);
+                    let x = (if side > 0 { rect.right } else { rect.left - w })
+                        .clamp(wl, (wr - w).max(wl));
+                    let y = (((rect.top + rect.bottom) / 2) - h / 2)
+                        .clamp(wt, (wb - h).max(wt));
                     let _ = window.set_position(PhysicalPosition::new(x, y));
                 }
                 // The panel travels with the window too: drag the window and both follow it.

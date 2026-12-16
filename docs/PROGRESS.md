@@ -2,6 +2,14 @@
 
 > 每次构建心跳自动更新本文件。最后的更新时间和证据都写在最上面。
 
+## 2026-12-16 23:15 CST
+
+- **构建状态**：`Windows shell` run 76（`49824146891`，head `aa80d349`，即 sync 提交；其父为 `fe2b1ced`「goo: the press into the frame mirrors with the side the window is on」）**success**，`14:48:03 → 14:51:31 GMT`；上一个 run 75（`49822633163`，`298226ba`，父 `19104f4f`）同样 success。本轮唯一的红是 run 73（`49818945256`，`4486b85`）：`goo.rs:322` E0308，`PhysicalSize::new(panel_w as u32, want_h)` 两侧类型不一致；补 `want_h as u32` 成 `f4e5aae` 后 run 74（`49819571121`）转绿。
+- **包基线**：`Tako-win-x64.zip` **15,131,847 B / Wed, 16 Dec 2026 14:51:31 GMT**，即 run 76 产物；release API 的 `size` 与 HEAD `content-length` 一致。包内 `Tako-win\tako-shell.exe` 是壳，`Tako-win\brain\Tako.exe` 是启动器，两者不要混。
+- **issue / PR**：open issue **0**、open PR **0**，没有可分诊到 `shell/src-tauri` 的缺陷，本轮不开 PR、不 merge，也不动 main 上的既有实现去"顺手修"。
+- **goo 坐标单位核实：结论是先前有一半的"出屏"来自真实的单位错误，不能只归因于截图坐标系**。坐标空间本身是对的——`work_area()` 走 `SystemParametersInfoW(SPI_GETWORKAREA)`、`outer_position` / `outer_size` / `frame_rect` 返回物理像素，`set_position(PhysicalPosition)` 也是物理像素。错的是**夹取时用的尺寸**：`GOO_SIZE = 180` 是页面点数，而 goo 窗口在 `tauri.conf.json` 里就是 180 **逻辑**点，150% 缩放下实际 270 物理像素；`follow_loop` 与 `park_in_workarea` 却拿 180 当物理宽度 clamp，`wr - 180` 只能保证右边 180 像素在屏内，剩下 90 像素依旧出屏，`side < 0` 时 `rect.left - 180` 也会让身体多压进窗口 90 像素。已加 `goo_box()`（优先读 `outer_size()` 真值，读不到才回退 `GOO_SIZE × ui_scale`）供两处 clamp 复用，`EDGE` 与 30 的边距一并按 scale 换算；同类问题还有 `panel_height` 的 360 下限（物理值少乘了 scale），改成点数换算。旁证：实测面板 `630×1368` 正好是 420×1.5 / 912×1.5，且 `1930 + 630 = 2560` 等于屏幕物理宽，说明 150% 与物理坐标空间都已对得上，错的只有 goo 这一侧。
+- **Claude Code runtime**：新增 `Sources/brain/claude_runtime.py`（376 行，只用标准库），接口与 `codex_runtime.py` 逐项对齐（`find_claude` / `start` / `request` / `start_thread` / `start_turn` / `interrupt` / `let_go` / `give_up` / `close`，属性 `closed` / `failure`），事件名沿用 `thread/started` / `item/completed` / `turn/completed`，三类 stream-json 字段按 `claude-probe.jsonl` 逐字对齐；`py_compile` 通过、导入无副作用、无硬编码 key、导入期无网络请求。**未接线**：`office.py` 的开关位与调用点未动，真实对话仍卡 Anthropic 区域封锁（`no_credential` / HTTP 403 unsupported region），验收等出网方案。
+- VERSION 未动，仍 **0.3.20**。
 ## 2026-12-16 22:05 CST
 
 - 面板右侧被裁（用户截图 `b30qskubVZ`：卡片里“DeepSeek、通义千问、Kimi、智谱等，粘贴就…”在窗口右缘断掉）。两层根因都已修：
