@@ -22,6 +22,17 @@ mod hands;
 mod recorder;
 mod timeline;
 
+// The recorder's own files still speak of `crate::capture`, `crate::api` and the
+// rest, the way they did while this directory sat outside the crate and was not
+// compiled at all. `mod recorder;` is live now — the tray reads its state and the
+// timeline posts through it — so those names are re-exported here once, at the
+// root where `crate::` resolves, instead of rewriting every `use` inside it.
+#[allow(unused_imports)]
+pub(crate) use crate::recorder::{
+    api, bitblt, capture, device, dxgi, encode, event, phash, policy, runner, sqlite, store, text,
+    wgc,
+};
+
 static BRAIN: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Tray item handles, kept so the labels and the check can be redrawn from the brain's state.

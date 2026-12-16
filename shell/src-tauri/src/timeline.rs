@@ -7,7 +7,7 @@
 
 use std::sync::Mutex;
 
-use recorder::policy::Indicator;
+use crate::recorder::policy::Indicator;
 use serde::Deserialize;
 
 /// The brain answers here, with this token. `None` before `connected`: nothing to post to.
