@@ -37,22 +37,40 @@
     idle:      { eye: "open",  pupil: "normal",    mouth: "smile",      sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0 },
     glance:    { eye: "open",  pupil: "normal",    mouth: "smile",      sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0 },
     nibble:    { eye: "open",  pupil: "normal",    mouth: "nibble",     sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0 },
-    grabbed:   { eye: "open",  pupil: "normal",    mouth: "smallO",     sx: 1.12, sy: 1.12, cy: 0,     breathAmp: 0.010, breathSpeed: 1.5, armReach: 0, sway: 0.22, flatten: 0 },
+    // Caught: it is pulled up taut rather than simply bigger, the pupils shrink, breath stops almost.
+    grabbed:   { eye: "open",  pupil: "constrict", mouth: "smallO",     sx: 0.98, sy: 1.30, cy: -0.06, breathAmp: 0.008, breathSpeed: 1.5, armReach: 0, sway: 0.30, flatten: 0 },
     landing:   { eye: "open",  pupil: "normal",    mouth: "smile",      sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0 },
     thinking:  { eye: "open",  pupil: "constrict", mouth: "smallSmile", sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.015, breathSpeed: 1.2, armReach: 0, sway: 0.08, flatten: 0 },
     speaking:  { eye: "open",  pupil: "normal",    mouth: "speaking",   sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0 },
-    working:   { eye: "open",  pupil: "normal",    mouth: "press",      sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.015, breathSpeed: 1.2, armReach: 1, sway: 0.08, flatten: 0 },
+    // Reaching for the pointer: the strands have to cover real distance, so armReach is well past 1.
+    working:   { eye: "open",  pupil: "normal",    mouth: "press",      sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.015, breathSpeed: 1.2, armReach: 1.9, sway: 0.08, flatten: 0 },
     happy:     { eye: "happy", pupil: "none",     mouth: "openBig",    sx: 1.06, sy: 1.06, cy: 0,     breathAmp: 0.025, breathSpeed: 1.8, armReach: 0, sway: 0.14, flatten: 0 },
     oops:      { eye: "open",  pupil: "normal",    mouth: "frown",      sx: 0.96, sy: 0.98, cy: 0,     breathAmp: 0.012, breathSpeed: 1.1, armReach: 0, sway: 0.10, flatten: 0 },
     sleeping:  { eye: "sleep", pupil: "none",     mouth: "dot",         sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.040, breathSpeed: 1.1, armReach: 0, sway: 0.04, flatten: 0 },
-    dizzy:     { eye: "open",  pupil: "spiral",    mouth: "wave",       sx: 1.02, sy: 1.02, cy: 0,     breathAmp: 0.015, breathSpeed: 2.0, armReach: 0, sway: 0.16, flatten: 0 },
-    puddle:    { eye: "open",  pupil: "normal",    mouth: "puddleLine", sx: 1.22, sy: 0.55, cy: 0.10,  breathAmp: 0.010, breathSpeed: 1.0, armReach: 0, sway: 0.06, flatten: 1 },
+    // Seeing stars: the body staggers side to side (the sinusoid is in frame), sway turned up to match.
+    dizzy:     { eye: "open",  pupil: "spiral",    mouth: "wave",       sx: 1.02, sy: 1.02, cy: 0,     breathAmp: 0.015, breathSpeed: 2.0, armReach: 0, sway: 0.30, flatten: 0 },
+    // Given up on the day: spread out rather than merely squashed — wider than the body is tall.
+    puddle:    { eye: "open",  pupil: "normal",    mouth: "puddleLine", sx: 1.34, sy: 0.54, cy: 0.16,  breathAmp: 0.008, breathSpeed: 0.9, armReach: 0, sway: 0.04, flatten: 1.6 },
     guilty:    { eye: "open",  pupil: "normal",    mouth: "guilty",     sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.018, breathSpeed: 1.3, armReach: 0, sway: 0.10, flatten: 0 },
+    // Thrown at a screen edge: it hits flat and stays spread out, eyes wide, mouth a squiggle.
+    splat:     { eye: "open",  pupil: "constrict", mouth: "wave",       sx: 0.54, sy: 1.44, cy: 0.02,  breathAmp: 0.010, breathSpeed: 1.1, armReach: 0, sway: 0.04, flatten: 0.2 },
+    // Looking in from past the edge of the screen: the near half only.
+    peek:      { eye: "open",  pupil: "normal",    mouth: "smallSmile", sx: 0.94, sy: 1.06, cy: 0.02,  breathAmp: 0.016, breathSpeed: 1.3, armReach: 0, sway: 0.06, flatten: 0 },
+    // Poked once too often: ink everywhere, and it runs.
+    ink:       { eye: "open",  pupil: "spiral",    mouth: "smallO",     sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.020, breathSpeed: 2.4, armReach: 0, sway: 0.18, flatten: 0 },
     // Recording: same body as idle, constricted pupil and a lit red dot (dot: 1).
     recording:        { eye: "open", pupil: "constrict", mouth: "smile", sx: 1, sy: 1, cy: 0, breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, dot: 1 },
     // Paused on: the dot is off, the body keeps the idle look; the state name stays so the UI can say "paused".
     recordingPaused:  { eye: "open", pupil: "normal",    mouth: "smile", sx: 1, sy: 1, cy: 0, breathAmp: 0.020, breathSpeed: 1.5, armReach: 0, sway: 0.12, flatten: 0, dot: 0 }
   };
+
+  // Driven not by a mood but by what happened to the body: a fling onto an edge presses it flat
+  // against the frame it hit, looking in from outside the screen leaves only part of it on screen,
+  // and being poked spits ink. These ease on their own clocks, not the 0.18 s state tau.
+  var splat = 0;        // 0..1, flattened against a screen edge
+  var peek = 0;         // 0..1, the near half only is inside the screen
+  var peekDir = 1;      // +1 hangs off the right edge, -1 off the left
+  var inkDrops = [];    // spilt ink: {x, y, vx, vy, r, life, max}
 
   var current = "idle";
   var TRANSITION = 0.18; // seconds: eye/mouth shapes ease across, no 0.1s hard cut
@@ -226,35 +244,72 @@
   // different bearings; the Windows shell currently gets no target direction from set(), so only the
   // middle one is drawn. Root half-width 0.20R, neck 0.06R (floor 1.6px), pad 0.07R; the shaft narrows
   // monotonically and the pad sits 4px inside the edge (not flush against it). Resting states draw none.
+  // Reaching is one arm, not three: the reference shot has a single thin limb curving up off the
+  // body to hook the pointer. Three of them read as a solid wedge, not a hand.
   var STRANDS = [{ f: 0 }];
+
+  // Catmull-Rom through the given points. The arm's spine is four control points, and a straight
+  // lineTo chain across them draws a folded strip, not a limb — that is what made the first attempt
+  // look like a fin with a crease in it.
+  function splineThrough(pts, count) {
+    var out = [], n = pts.length;
+    for (var i = 0; i < count; i++) {
+      var u = i / (count - 1) * (n - 1);
+      var k = Math.min(n - 2, Math.floor(u));
+      var t = u - k;
+      var p0 = pts[Math.max(0, k - 1)], p1 = pts[k], p2 = pts[k + 1], p3 = pts[Math.min(n - 1, k + 2)];
+      var t2 = t * t, t3 = t2 * t;
+      out.push({
+        x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+      });
+    }
+    return out;
+  }
+
   function drawStrand(ox, oy, reach, side, st) {
-    var root = { x: ox + side * R * 0.55, y: oy + R * 0.24 };
-    var padR = R * 0.07;
-    var tip = { x: side > 0 ? W - 4 - padR : 4 + padR, y: oy + R * 0.10 };
-    var sag = R * 0.04;
-    var p1 = { x: root.x + (tip.x - root.x) * 0.33, y: root.y + (tip.y - root.y) * 0.33 - sag * 0.4 };
-    var p2 = { x: root.x + (tip.x - root.x) * 0.66, y: root.y + (tip.y - root.y) * 0.66 + sag };
-    var pts = [root, p1, p2, tip];
-    var neck = Math.max(1.6, R * 0.06);
-    var widths = [R * 0.20, R * 0.10, neck, padR];
-    var n = pts.length, left = [], right = [];
-    for (var i = 0; i < n; i++) {
-      var p = pts[i];
-      var prev = pts[Math.max(0, i - 1)], next = pts[Math.min(n - 1, i + 1)];
+    var f = st && st.f ? st.f : 0;
+    var root = { x: ox + side * R * 0.72, y: oy - R * 0.30 + f * R * 0.34 };
+    var padR = R * 0.10;
+    // Up and out of frame: the Mac arm spans a whole screen and this window is 180 px wide, so it is
+    // allowed to leave the canvas and be clipped. Reaching past the frame reads as reaching; a stub
+    // that stops inside it reads as part of the body.
+    var tip = { x: side > 0 ? W + 16 : -16, y: oy - R * 1.02 + f * R * 0.46 };
+    var length = Math.hypot(tip.x - root.x, tip.y - root.y);
+    // Goo: sag = (1.5 + sin(clock * 1.3 + i)) * min(1, length / 40) — a long strand bows, a short one
+    // barely bends.
+    var sag = (1 + Math.sin(performance.now() / 1000 * 1.3 + f * 7)) * Math.min(1, length / 40) * R * 0.10;
+    var spine = [
+      root,
+      { x: root.x + (tip.x - root.x) * 0.30, y: root.y + (tip.y - root.y) * 0.30 - sag * 0.9 },
+      { x: root.x + (tip.x - root.x) * 0.64, y: root.y + (tip.y - root.y) * 0.64 + sag * 0.6 },
+      tip
+    ];
+    var path = splineThrough(spine, 18);
+    // A strand thins as it stretches: radius * 0.32 * (22 / max(22, length)), floored at 1.7.
+    var neck = Math.max(1.7, R * 0.085 * Math.min(1, (R * 1.4) / Math.max(R * 1.4, length)));
+    var base = R * 0.145;
+    var left = [], right = [];
+    for (var i = 0; i < path.length; i++) {
+      var p = path[i];
+      var prev = path[Math.max(0, i - 1)], next = path[Math.min(path.length - 1, i + 1)];
       var dx = next.x - prev.x, dy = next.y - prev.y;
       var len = Math.hypot(dx, dy) || 1;
       var nx = -dy / len, ny = dx / len;
-      left.push({ x: p.x + nx * widths[i], y: p.y + ny * widths[i] });
-      right.push({ x: p.x - nx * widths[i], y: p.y - ny * widths[i] });
+      var u = i / (path.length - 1);
+      var w = base * (1 - u) + neck * u;
+      left.push({ x: p.x + nx * w, y: p.y + ny * w });
+      right.push({ x: p.x - nx * w, y: p.y - ny * w });
     }
     ctx.beginPath();
     ctx.moveTo(left[0].x, left[0].y);
-    for (var j = 1; j < n; j++) ctx.lineTo(left[j].x, left[j].y);
-    for (var k = n - 1; k >= 0; k--) ctx.lineTo(right[k].x, right[k].y);
+    for (var j = 1; j < path.length; j++) ctx.lineTo(left[j].x, left[j].y);
+    for (var k = path.length - 1; k >= 0; k--) ctx.lineTo(right[k].x, right[k].y);
     ctx.closePath();
-    ctx.globalAlpha = reach;
+    ctx.globalAlpha = Math.min(1, reach);
     ctx.fillStyle = INK;
     ctx.fill();
+    // The pad at the far end: that is the part that does the poking.
     ctx.beginPath();
     ctx.ellipse(tip.x, tip.y, padR, padR, 0, 0, Math.PI * 2);
     ctx.fill();

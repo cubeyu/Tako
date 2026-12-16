@@ -34,7 +34,13 @@
     // three strands room to reach the edge without the skin swallowing them.
     attachMix += ((attached ? 1 : 0) - attachMix) * (1 - Math.exp(-dt / 0.22));
 
-    var ox = C.x + bounce.x + 10 * attachMix;
+    // A fling presses in fast (0.10 s) and lets go slowly; a peek slides out and back; the stagger is a
+    // straight sinusoid, the same 5 rad/s the Mac body is pushed with.
+    splat += ((current === "splat" ? 1 : 0) - splat) * (1 - Math.exp(-dt / 0.10));
+    peek += ((current === "peek" ? 1 : 0) - peek) * (1 - Math.exp(-dt / 0.16));
+    var stagger = (current === "dizzy" && !reduceMotion) ? Math.sin(t * 5) * R * 0.20 : 0;
+
+    var ox = C.x + bounce.x + 10 * attachMix + stagger + peekDir * peek * R * 1.85;
     var oy = C.y + bounce.y + cur.cy * R;
     var scale = breath * bounce.scale;
     var shrink = 1 - 0.09 * attachMix;
@@ -43,7 +49,7 @@
 
     // Contact shadow: a faint ellipse under the body, not a card or a panel.
     ctx.beginPath();
-    ctx.ellipse(C.x, C.y + R * 0.95, R * 0.85 * cur.sx, 5 * (1.6 - cur.sy), 0, 0, Math.PI * 2);
+    ctx.ellipse(ox, C.y + R * 0.95, R * 0.85 * cur.sx * (1 + 0.55 * splat), 5 * (1.6 - cur.sy), 0, 0, Math.PI * 2);
     ctx.fillStyle = SHADOW;
     ctx.fill();
 
@@ -117,6 +123,26 @@
 
     if (current === "sleeping") drawSleepZ(ox, oy, R, t);
 
+    // Spilt ink sits above everything: it came out of the body, so it covers it on the way out.
+    for (var q = inkDrops.length - 1; q >= 0; q--) {
+      var drop = inkDrops[q];
+      drop.life -= dt;
+      if (drop.life <= 0) {
+        inkDrops.splice(q, 1);
+        continue;
+      }
+      drop.x += drop.vx * dt;
+      drop.y += drop.vy * dt;
+      var drag = 1 - 2.4 * dt;
+      drop.vx *= drag;
+      drop.vy *= drag;
+      var left = drop.life / drop.max;
+      ctx.beginPath();
+      ctx.arc(drop.x, drop.y, drop.r * (1.85 - 0.85 * left), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(14,14,15," + (0.96 * left).toFixed(3) + ")";
+      ctx.fill();
+    }
+
     frame.raf = requestAnimationFrame(frame);
   }
 
@@ -129,6 +155,27 @@
 
   // The one small API Rust calls after a drop: true = held on a window, false = down on the desktop.
   window.tako = {
+    // Poked: a burst of ink out of the body, thrown away from the pointer. Each drop is its own little
+    // projectile, slowed by drag, fading as it goes.
+    ink: function (count, dirX, dirY) {
+      var n = count || 8;
+      var base = Math.atan2(dirY || 0, dirX || 1);
+      for (var i = 0; i < n; i++) {
+        var angle = base + (Math.random() - 0.5) * 1.6;
+        var speed = 90 + Math.random() * 180;
+        var life = 0.55 + Math.random() * 0.5;
+        inkDrops.push({
+          x: C.x - R * 0.62, y: C.y + R * 0.12,
+          vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+          r: 2.2 + Math.random() * 3.6,
+          life: life, max: life
+        });
+      }
+    },
+    // Which edge it is hanging off, for the peek state: -1 the left, +1 the right.
+    side: function (dir) {
+      peekDir = dir < 0 ? -1 : 1;
+    },
     landed: function (stuck) {
       // Impulse, not a stack: repeated drops reset the hop instead of adding velocity. One bounce per call.
       bounce.vy = -1.6;
