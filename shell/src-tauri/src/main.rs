@@ -27,17 +27,14 @@ mod timeline;
 // compiled at all. `mod recorder;` is live now — the tray reads its state and the
 // timeline posts through it — so those names are re-exported here once, at the
 // root where `crate::` resolves, instead of rewriting every `use` inside it.
-//
-// Only the modules that are actually in the repository: the split backends
-// (`bitblt`, `dxgi`, `wgc`), `encode` and `sqlite` exist in a local working copy
-// that was never pushed, and naming them here fails the build with E0432.
 #[allow(unused_imports)]
-pub(crate) use crate::recorder::{api, capture, device, event, phash, policy, runner, store, text};
+pub(crate) use crate::recorder::{
+    api, capture, device, event, phash, policy, runner, store, text,
+};
 
 static BRAIN: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Tray item handles, kept so the labels and the check can be redrawn from the brain's state.
-/// The menu types are generic over the runtime; `Wry` is the one this shell builds with.
 static TRAY_AMBIENT: Mutex<Option<CheckMenuItem<tauri::Wry>>> = Mutex::new(None);
 static TRAY_RECORD: Mutex<Option<MenuItem<tauri::Wry>>> = Mutex::new(None);
 
@@ -51,18 +48,34 @@ static TRAY_RECORD: Mutex<Option<MenuItem<tauri::Wry>>> = Mutex::new(None);
 const PANEL_SHIM: &str = r#"
 (function () {
   if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.goo) { return; }
+  function invoke(cmd) {
+    try {
+      if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
+        window.__TAURI_INTERNALS__.invoke(cmd);
+      }
+    } catch (e) { /* no bridge yet */ }
+  }
   function postMessage(msg) {
     try {
-      if (msg && msg.moveStart) {
-        if (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke) {
-          window.__TAURI_INTERNALS__.invoke("drag_start");
-        }
-      }
+      if (msg && msg.moveStart) { invoke("drag_start"); }
+      // Folding the panel away is not only a CSS class: the window has to go with it. A transparent
+      // window left standing there is exactly what keeps swallowing clicks meant for what's behind it.
+      if (msg && msg.open === false) { invoke("fold_panel"); }
     } catch (e) { /* no bridge yet */ }
   }
   window.webkit = window.webkit || {};
   window.webkit.messageHandlers = window.webkit.messageHandlers || {};
   window.webkit.messageHandlers.goo = { postMessage: postMessage };
+  // The fold button in the header has no press handler of its own, so give it one: fold the page, then
+  // fold the window. Capture phase, so it runs before anything in the page can stop it.
+  document.addEventListener("click", function (e) {
+    try {
+      if (e.target && e.target.closest && e.target.closest("#fold")) {
+        if (window.setOpen) { window.setOpen(false); }
+        invoke("fold_panel");
+      }
+    } catch (err) { /* no bridge yet */ }
+  }, true);
 })();
 "#;
 
@@ -144,9 +157,9 @@ fn sync_tray(app: &AppHandle) {
 fn no_activate(window: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::{COLORREF, HWND as Hwnd58};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, SetLayeredWindowAttributes,
-        SetWindowLongPtrW, SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_NOZORDER, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+        GetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+        WS_EX_LAYERED, WS_EX_NOACTIVATE,
     };
 
     if let Ok(hwnd) = window.hwnd() {
@@ -177,7 +190,7 @@ fn no_activate(window: &tauri::WebviewWindow) {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel])
+        .invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel, bridge::fold_panel])
         .on_page_load(|webview, payload| {
             if webview.label() != "panel" {
                 return;
@@ -324,7 +337,7 @@ fn main() {
                             if let Some((base, token)) = split_url(&url) {
                                 goo::connected(base.clone(), token.clone());
                                 timeline::connected(base.clone(), token.clone());
-                                hands::serve(handle.clone(), base, token);
+                                hands::serve(handle, base, token);
                                 timeline::refresh();
                                 sync_tray(&handle);
                             }

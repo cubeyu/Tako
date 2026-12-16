@@ -18,7 +18,7 @@ use std::ffi::c_void;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 use windows::core::{PWSTR, Result as WinResult};
 use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{
@@ -40,6 +40,11 @@ static BRAIN: Mutex<Option<(String, String)>> = Mutex::new(None);
 
 /// The goo window's own HWND, so a hit on it (or on a panel child) can be skipped.
 static SELF_HWND: Mutex<Option<isize>> = Mutex::new(None);
+
+/// Which side of the held window the body hangs on: +1 right, -1 left. Decided by where the drop
+/// landed — drop it on the left half of a window and it clings to that window's left edge, and the
+/// panel opens on the opposite side. Before this, every drop went to the right edge.
+static STUCK_SIDE: Mutex<i32> = Mutex::new(1);
 
 /// How long the two watch threads wait between ticks.
 const MOUSE_TICK: Duration = Duration::from_millis(30);
@@ -83,8 +88,8 @@ pub fn connected(base: String, token: String) {
     }
 }
 
-/// Put the goo in the lower part of the primary monitor's work area, 12 px off the right edge.
-fn park_in_workarea(window: &WebviewWindow) {
+/// The primary monitor's work area: (left, top, right, bottom), excluding the taskbar.
+fn work_area() -> (i32, i32, i32, i32) {
     let mut rect = RECT::default();
     let area = unsafe {
         SystemParametersInfoW(
@@ -94,10 +99,15 @@ fn park_in_workarea(window: &WebviewWindow) {
             Default::default(),
         )
     };
-    let (left, top, right, bottom) = match area {
+    match area {
         Ok(_) => (rect.left, rect.top, rect.right, rect.bottom),
         Err(_) => (0, 0, 1920, 1080),
-    };
+    }
+}
+
+/// Put the goo in the lower part of the primary monitor's work area, 12 px off the right edge.
+fn park_in_workarea(window: &WebviewWindow) {
+    let (left, top, right, bottom) = work_area();
     let x = (right - EDGE - GOO_SIZE).clamp(left, right - GOO_SIZE);
     let y = (bottom - EDGE - GOO_SIZE - 30).clamp(top, bottom - GOO_SIZE);
     let _ = window.set_position(PhysicalPosition::new(x, y));
@@ -166,7 +176,12 @@ fn resolve_landing(app: &AppHandle) {
     // WindowFromPoint can hand back a child control; ascend to the top-level window the body will hold.
     let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
     if eligible(hit) {
-        stick(app, hit);
+        // Which half of the window it was dropped on decides which edge it clings to.
+        let side = match frame_rect(hit) {
+            Ok(rect) if point.x < (rect.left + rect.right) / 2 => -1,
+            _ => 1,
+        };
+        stick(app, hit, side);
     } else {
         peel(app);
     }
@@ -245,7 +260,11 @@ fn frame_rect(hwnd: HWND) -> WinResult<RECT> {
 }
 
 /// Stick to the held window: record it locally, tell the brain, and let the page play the landing bounce.
-fn stick(app: &AppHandle, hwnd: HWND) {
+fn stick(app: &AppHandle, hwnd: HWND, side: i32) {
+    if let Ok(mut slot) = STUCK_SIDE.lock() {
+        *slot = side;
+    }
+    open_beside(app, hwnd, side);
     let (app_name, bundle, title) = window_info(hwnd);
     let id = (hwnd.0 as isize).to_string();
 
@@ -263,11 +282,43 @@ fn stick(app: &AppHandle, hwnd: HWND) {
     notify_landed(app, true);
 }
 
+/// The panel sits on the window's other side, as tall as the window: the body holds one edge, the
+/// panel answers beside it. Shown without taking focus — hanging on a window happens while the owner
+/// is working in that window, and it must not pull the keyboard away from them.
+fn open_beside(app: &AppHandle, hwnd: HWND, side: i32) {
+    let Ok(rect) = frame_rect(hwnd) else {
+        return;
+    };
+    let Some(panel) = app.get_webview_window("panel") else {
+        return;
+    };
+    place_panel(&panel, rect, side);
+    let _ = panel.show();
+}
+
+/// Park the panel against the held window: 420 wide, as tall as the window but never taller than the
+/// work area, flush with its top, and always on the side the body is not using.
+fn place_panel(panel: &WebviewWindow, rect: RECT, side: i32) {
+    const PANEL_W: i32 = 420;
+    let (left, top, right, bottom) = work_area();
+    let want_h = (rect.bottom - rect.top).clamp(360, (bottom - top).max(360));
+    let want_x = if side > 0 { rect.left - PANEL_W } else { rect.right };
+    let x = want_x.clamp(left, (right - PANEL_W).max(left));
+    let y = rect.top.clamp(top, (bottom - want_h).max(top));
+    let _ = panel.set_size(PhysicalSize::new(PANEL_W as u32, want_h as u32));
+    let _ = panel.set_position(PhysicalPosition::new(x, y));
+}
+
 /// Peel off: free the local hold, tell the brain the body is on the desktop, play the landing bounce.
 fn peel(app: &AppHandle) {
     crate::bridge::stuck_to(None);
     post("/desktop", "{}");
     notify_landed(app, false);
+    // Off the window, the panel folds back into the body: it was only ever there because the body
+    // was hanging on something.
+    if let Some(panel) = app.get_webview_window("panel") {
+        let _ = panel.hide();
+    }
 }
 
 /// `app` = executable name without `.exe`; `bundle` = full executable path, lowercased; `title` = window title.
@@ -316,10 +367,17 @@ fn follow_loop(app: AppHandle) {
             if !eligible(hwnd) {
                 peel(&app);
             } else if let Ok(rect) = frame_rect(hwnd) {
-                let x = rect.right;
+                let side = STUCK_SIDE.lock().map(|g| *g).unwrap_or(1);
+                let x = if side > 0 { rect.right } else { rect.left - GOO_SIZE };
                 let y = ((rect.top + rect.bottom) / 2) - GOO_SIZE / 2;
                 if let Some(window) = app.get_webview_window("goo") {
                     let _ = window.set_position(PhysicalPosition::new(x, y));
+                }
+                // The panel travels with the window too: drag the window and both follow it.
+                if let Some(panel) = app.get_webview_window("panel") {
+                    if panel.is_visible().unwrap_or(false) {
+                        place_panel(&panel, rect, side);
+                    }
                 }
             } else {
                 peel(&app);
