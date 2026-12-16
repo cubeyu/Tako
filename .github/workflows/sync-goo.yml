@@ -5,6 +5,10 @@ name: sync assets
 # refuses files over roughly 23 KB, and `goo.html` was 31 KB before it was split.
 # GitHub does not run workflows triggered by a push made with GITHUB_TOKEN, so the build is started
 # explicitly at the end rather than relying on the commit to do it.
+#
+# Two changes of 2026-12-16: the push rebases first. Run 5 failed with "failed to push some refs"
+# because a docs commit landed while the bundle was downloading, and a workflow that only works
+# when nothing else commits is not worth keeping.
 
 on:
   push:
@@ -20,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Fetch the bundle named in the trigger
         run: |
@@ -37,7 +43,8 @@ jobs:
           if git diff --cached --quiet; then
             echo "no change"
           else
-            git commit -m "fix(shell,brain): pass clicks through the goo; accept Chat Completions relays"
+            git commit -m "sync: bundle from the trigger"
+            git pull --rebase --autostash origin main
             git push
           fi
 
