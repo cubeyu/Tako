@@ -287,28 +287,28 @@ python3 /tmp/goocheck.py   # 输出 /tmp/goocheck/free.png、/tmp/goocheck/right
 7. **recorder**：远端只有 9 个模块，五个后端（bitblt / dxgi / wgc / encode / sqlite）4,037 行只在本地；`runner.rs::tick()` 还是 `TODO(wire)`。时间线四组验收全未跑。
 8. **macOS 写死路径**：`first_run.py` 的 `/usr/bin/curl`、`outputs.py` 的 `qlmanage/sips/mdfind`、`codex_tools.py` 的 `/bin/zsh`，均未修。
 9. **`side.html` 的 `{open, wanted}`**：壳侧已接（`bridge::panel_width`），页面侧还有 `cardWidth()` 的 MIN/MAX/room 夹取，可能把它压回 420 以下，未验。
-10. **下载镜像**：`ghfast.top` 已 NXDOMAIN（2026-12-17 实测，VIBEBOOK 的默认 DNS 与 223.5.5.5 都「名称不存在」，`vm` 侧也无 A 记录、代理 CONNECT 502），§4 与 §11 里写死的 `ghfast.top` 命令作废；当前可用 `gh-proxy.com`（139 KB/s，全量 109 s，sha256 与 release 一致），备 `ghproxy.net`（100 KB/s）。换法等用户确认，本轮没动 §4。
+10. **下载镜像**：`ghfast.top` 已 NXDOMAIN（2026-12-17 实测：VIBEBOOK 默认 DNS 与 223.5.5.5 都「名称不存在」，`vm` 无 A 记录、代理 CONNECT 502），写死的 `ghfast.top` 命令作废；可用 `gh-proxy.com`（139 KB/s、全量 109 s、sha256 对得上），备 `ghproxy.net`。换法等用户确认。
 
 ---
 
 ## 11. 常用命令速查
 
-```bash
-# 最新代码
-curl -sSL -o /tmp/tk.tar.gz https://codeload.github.com/cubeyu/Tako-Win/tar.gz/refs/heads/main
+**已拆到 `docs/HANDOFF-REF.md`**：本文件已逼近单文件推送上限（约 23 KB），命令这类只增不减的东西放 REF，主文件只留结论与判据。REF 里还有镜像现状（`ghfast.top` 已死、`gh-proxy.com` 可用）和推送通道备忘。
 
-# 最新包（看有没有新构建）
-curl -sSIL -A "Mozilla/5.0" https://ghfast.top/https://github.com/cubeyu/Tako-Win/releases/download/tako-win-preview/Tako-win-x64.zip
+---
 
-# CI 状态
-curl -sSL -A "Mozilla/5.0" https://github.com/cubeyu/Tako-Win/actions/workflows/shell.yml | grep -o '"workflowRuns":.*'  | head -c 4000
+## 12. 怎么再跑一次集成（freefall）
 
-# 某次运行的日志（拿编译错误原文，别猜）
-curl -sSL "https://ghfast.top/https://api.github.com/repos/cubeyu/Tako-Win/actions/runs/<run_id>/logs" -o /tmp/r.zip \
-  && unzip -o -q /tmp/r.zip -d /tmp/r && sed -n '/E0[0-9]*/,+18p' '/tmp/r/0_Compile the shell.txt' | sed 's/\x1b\[[0-9;]*m//g'
+freefall（MIT，v0.2.0）是**进程级**集成：上游一个字节不改，Tako 只写胶水。全貌看 `docs/FREEFALL.md`，判断层看 `docs/FREEFALL-DECIDER.md`。重跑只有五步：
 
-# 离线渲染形态
-python3 /tmp/goocheck.py
-```
+1. **拉素材**：`python scripts/fetch-freefall.py`。下载官方 MSI → `SHA256SUMS` 与脚本内置 `2ffaef85…37ab4` **双向校验** → 解包 → 裁调试符号/Tk/pip → 落 `dist\Tako-win-x64\Tako-win\freefall\{bin,brain}` 并写 `MANIFEST.json`。
+2. **看数字**（不接受「应该」）：`total_bytes` ≤ **130 MB**、`cli_exe_sha256` = `842b7ce6…54ff`、`brain_files` ≈ 4,626；超预算脚本自己打印 `OVER BUDGET`。
+3. **验连接**：`freefall\bin\freefall-windows.exe --fake --brain ws://127.0.0.1:8765/v1/session`，**退出码 0** 才算通（`--fake` 不截屏不碰指针）。
+4. **回滚**：删 `freefall\` 目录、去掉打包步骤；壳找不到 exe 就不启会话，其余功能不受影响。
+5. **判断层不能省**：brain 默认带 `--decider jev`（首选**博查**：`TYPESAFE_API_KEY` + `FREEFALL_TYPESAFE_BASE_URL=https://jev.bocha.cn/v1` + `--decider jev:bocha-jev-v1`）。缺 key 时 brain **不报错、静默降级 `decider=local`**，「到底接上没有」只能由壳显示（`doctor` 的 `decider=jev` + `typesafe found`）。
 
-日志里带 ANSI 色码，不 `sed` 掉会看不清；错误是分层的，语法错修完才会露出类型错，一轮可能只前进一层，别因为「又报错」就以为改错了。
+**别重复造轮子**：Tako brain 已有 judge 层且默认博查（`Sources/brain/judge.py` + `judge_api.py` 的 `bocha` preset + `intent.py` 三级链），它管 Tako 的意图；freefall 的 decider 管它自己的命令流——**共用一把 key 和 200 QPS 额度，不共享代码、不互相调用**；引用 key 复用 `judge_api.py` 的读取路径（环境优先→brain 文件，`redact_secrets` 掩码），别新写取 key 代码。
+
+**只看不动**：`freefall` 是功能基准（原样搬原样跑，运行时行为也不改）；`JoeSangAI/Tako` 是形态基准。Tako 侧只做四件事：拉 brain、拉 `freefall-windows.exe --brain … --text …`、读 stdout 映射章鱼状态、`SetWindowDisplayAffinity(0x11)` 排除 goo/panel。**别的不加**；唯一允许的「适配」是接住超时/`raise_for_status()` 并显示「Jev 未连」，不许静默回落 `local`。
+
+**状态（2026-12-17）**：素材与脚本已落地、vm 上实跑过（数字见 `PROGRESS.md` 顶部）；壳侧 `agent.rs` **还没写**；VIBEBOOK 离线，**无真机读数**——别把「能跑」读成「已验证可用」。
