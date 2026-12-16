@@ -1,0 +1,44 @@
+name: sync goo assets
+
+# One-shot: pulls the new goo front-end (a 28-point spring ring body plus three strands that take
+# hold of a window edge) from the CDN bundle and commits it under shell/src-tauri/assets.
+# GitHub does not run workflows triggered by a push made with GITHUB_TOKEN, so the shell build is
+# started explicitly at the end instead of relying on the commit to do it.
+
+on:
+  push:
+    paths:
+      - '.github/sync-goo.trigger'
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the bundle
+        run: |
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/goo.zip "https://aka.doubaocdn.com/s/ofE78pxGkD"
+          unzip -o /tmp/goo.zip -d shell/src-tauri/assets/
+          ls -l shell/src-tauri/assets/
+
+      - name: Commit
+        run: |
+          git config user.name "tako-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shell/src-tauri/assets
+          if git diff --cached --quiet; then
+            echo "no change to the assets"
+          else
+            git commit -m "goo: soft 28-point ring body, three grip strands on an edge, split into scripts"
+            git push
+          fi
+
+      - name: Start the shell build
+        run: gh workflow run shell.yml --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
