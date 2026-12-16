@@ -1,5 +1,9 @@
   // The wet crescent just inside the upper-left skin: swelling in the middle, fading to points (GooDrawing.highlight).
-  function drawHighlight(ox, oy, r) {
+  // `rx`/`ry` squash it with the body: when the shape is pressed flat the crescent has to ride the same
+  // ellipse, otherwise it floats off the skin into empty space.
+  function drawHighlight(ox, oy, r, rx, ry) {
+    if (rx === undefined) rx = 1;
+    if (ry === undefined) ry = 1;
     var a0 = Math.PI * 1.25, a1 = Math.PI * 1.40;
     var steps = 12;
     var outer = [], inner = [];
@@ -9,8 +13,8 @@
       var thick = r * 0.11 * Math.sin(u * Math.PI);
       var ro = r * 0.86;
       var ri = ro - thick;
-      outer.push({ x: ox + Math.cos(a) * ro, y: oy + Math.sin(a) * ro });
-      inner.push({ x: ox + Math.cos(a) * ri, y: oy + Math.sin(a) * ri });
+      outer.push({ x: ox + Math.cos(a) * ro * rx, y: oy + Math.sin(a) * ro * ry });
+      inner.push({ x: ox + Math.cos(a) * ri * rx, y: oy + Math.sin(a) * ri * ry });
     }
     ctx.beginPath();
     ctx.moveTo(outer[0].x, outer[0].y);

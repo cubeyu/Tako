@@ -8,10 +8,12 @@
   var ring = [], ringV = [];
   var bodyV = { x: 0, y: 0 };
 
-  // Held on a window's edge. `landed(true)` in, `landed(false)` out. While held, three strands run
-  // from the body to the edge and the skin is pushed off it, which is the shape the Mac app shows.
+  // Held on a window's edge. `landed(true)` in, `landed(false)` out. While held the body sinks and
+  // spreads onto the glass and three short toes press the frame; the edge is where the window is, so
+  // `attachDir` says which side of this canvas that edge falls on (+1 right, -1 left).
   var attached = false;
-  var attachMix = 0;            // 0 = free on the desktop, 1 = fully hanging on an edge
+  var attachMix = 0;            // 0 = free on the desktop, 1 = fully pressed on an edge
+  var attachDir = 1;            // which side the held window lies on, in canvas space
   var edgeX = -9999;            // where the edge is in canvas space; the window sits to the left of us
 
   for (var gi = 0; gi < GOO_N; gi++) {

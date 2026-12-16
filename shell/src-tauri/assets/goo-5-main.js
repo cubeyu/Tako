@@ -30,8 +30,9 @@
     bounce.vs += ((1 - bounce.scale) * 70 - bounce.vs * 16) * dt;
     bounce.scale += bounce.vs * dt;
 
-    // Held on an edge: the body draws back from it and shrinks a little, which is what gives the
-    // three strands room to reach the edge without the skin swallowing them.
+    // Held on an edge: it does not step back and grow limbs. It sinks and spreads — wider, flatter,
+    // a little lower — so the silhouette reads as something melting onto the glass. Same eased mix
+    // drives the toes in drawGrip.
     attachMix += ((attached ? 1 : 0) - attachMix) * (1 - Math.exp(-dt / 0.22));
 
     // A fling presses in fast (0.10 s) and lets go slowly; a peek slides out and back; the stagger is a
@@ -40,23 +41,30 @@
     peek += ((current === "peek" ? 1 : 0) - peek) * (1 - Math.exp(-dt / 0.16));
     var stagger = (current === "dizzy" && !reduceMotion) ? Math.sin(t * 5) * R * 0.20 : 0;
 
-    var ox = C.x + bounce.x + 10 * attachMix + stagger + peekDir * peek * R * 1.85;
-    var oy = C.y + bounce.y + cur.cy * R;
+    // Blended toward the puddle. Whatever state it is in, holding an edge pulls the silhouette toward
+    // the flattened splat (sx 1.34 / sy 0.54 / cy 0.16 / flatten 1.6 — the numbers `puddle` itself
+    // carries) and slides it into the frame, so the window crops half of it. That is the "melted onto
+    // the glass" read; limbs hanging in mid-air was the earlier, wrong one.
+    var eSx = cur.sx + (1.34 - cur.sx) * attachMix;
+    var eSy = cur.sy + (0.54 - cur.sy) * attachMix;
+    var eCy = cur.cy + (0.16 - cur.cy) * attachMix;
+    var eFl = cur.flatten + (1.6 - cur.flatten) * attachMix;
+    var ox = C.x + bounce.x + 34 * attachMix + stagger + peekDir * peek * R * 1.85;
+    var oy = C.y + bounce.y + eCy * R;
     var scale = breath * bounce.scale;
-    var shrink = 1 - 0.09 * attachMix;
-    var sx = cur.sx * scale * shrink;
-    var sy = cur.sy * scale * shrink;
+    var sx = eSx * scale;
+    var sy = eSy * scale;
 
     // Contact shadow: a faint ellipse under the body, not a card or a panel.
     ctx.beginPath();
-    ctx.ellipse(ox, C.y + R * 0.95, R * 0.85 * cur.sx * (1 + 0.55 * splat), 5 * (1.6 - cur.sy), 0, 0, Math.PI * 2);
+    ctx.ellipse(ox, C.y + R * 0.95, R * 0.85 * eSx * (1 + 0.55 * splat), 5 * (1.6 - eSy), 0, 0, Math.PI * 2);
     ctx.fillStyle = SHADOW;
     ctx.fill();
 
     // Legs: retarget each frame, ease the joints so the trail follows with spring k≈60 / damping≈12.
     for (var a = 0; a < legs.length; a++) {
       var leg = legs[a];
-      leg.target = legTarget(leg.k, t, reduceMotion ? 0 : cur.sway, cur.flatten, ox, oy);
+      leg.target = legTarget(leg.k, t, reduceMotion ? 0 : cur.sway * (1 - attachMix), eFl, ox, oy);
       for (var j = 0; j < leg.cur.length; j++) {
         easeJoint(leg.cur[j], leg.target[j], 60, 12, dt);
       }
@@ -65,7 +73,7 @@
 
     // Bridges close the gaps between neighbouring legs, then the web merges their roots under the body.
     drawBridges(legs);
-    drawWeb(ox, oy, cur.sx, cur.sy);
+    drawWeb(ox, oy, sx, sy);
 
     // Soft body: the ring is stepped first, then drawn as one closed Catmull-Rom skin. No scale
     // transform here — the ring already carries the state's sx/sy, so a squash moves the outline's
@@ -102,7 +110,7 @@
       if (bu >= 0 && bu <= 1) lid = 1 - Math.sin(Math.PI * bu) * 0.85;
     }
 
-    drawHighlight(ox, oy, R * scale);
+    drawHighlight(ox, oy, R * scale, eSx, eSy);
 
     // Face: crossfade old and new categorical kinds across TRANSITION seconds.
     var eyeMix = Math.min(1, (t - eyeFrom) / TRANSITION);
@@ -175,6 +183,11 @@
     // Which edge it is hanging off, for the peek state: -1 the left, +1 the right.
     side: function (dir) {
       peekDir = dir < 0 ? -1 : 1;
+    },
+    // Which edge it is pressed on: the window lies to the right of the canvas (+1) or to the left (-1).
+    // Pushed from goo.rs alongside `landed`, so the toes always press the side that holds it.
+    attach: function (dir) {
+      attachDir = dir < 0 ? -1 : 1;
     },
     landed: function (stuck) {
       // Impulse, not a stack: repeated drops reset the hop instead of adding velocity. One bounce per call.

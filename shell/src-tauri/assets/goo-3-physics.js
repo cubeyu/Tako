@@ -85,49 +85,41 @@
     ctx.closePath();
   }
 
-  // The three strands that hold it on an edge (GooPhysics.updateStrands): bearings -0.42 / 0 / +0.42 of
-  // the body's own height, each a beat out of phase, each narrowing as it stretches. This is the shape
-  // the Mac app shows the moment it takes hold of a window; without it the body just sits there.
+  // Pressed against a window the body is not three whips hanging in mid-air. It goes soft, spreads
+  // wider than it is tall, sinks down, and what actually touches the frame is a short squashed foot
+  // that melts onto the edge — the "puddle on the glass" read, not limbs reaching for something.
+  // `attachDir` is which way the held window lies: +1 the edge is on this canvas's right side (the goo
+  // sits to the left of the window), -1 the mirror. It is pushed from goo.rs on every stick.
   var GRIP_OFF = [-0.42, 0, 0.42];
   function drawGrip(t, ox, oy, mix) {
     if (mix < 0.01) return;
-    var edge = 2;
+    var dir = (typeof attachDir === "number" && attachDir < 0) ? -1 : 1;
+    var edge = dir > 0 ? W - 1.5 : 1.5;
     for (var i = 0; i < 3; i++) {
       var off = GRIP_OFF[i];
-      var anchorY = oy + off * R * 0.80 + (reduceMotion ? 0 : Math.sin(t * 0.8 + i * 2) * 1.2);
-      anchorY = Math.max(10, Math.min(H - 10, anchorY));
-      // Root on the skin itself, not on the state's ideal ellipse: the strand must come out of the
-      // body it belongs to, wherever the ring has been pushed to this frame.
-      var ang = Math.PI + off * 0.85;
+      // Root on the skin itself, so the foot comes out of the body it belongs to wherever the spread
+      // ring has been pushed this frame.
+      var ang = (dir > 0 ? 0 : Math.PI) + off * 0.85;
       var ri = Math.round((ang / (Math.PI * 2)) * GOO_N) % GOO_N;
       if (ri < 0) ri += GOO_N;
       var rootX = ring[ri].x;
-      var rootY = ring[ri].y;
-      var len = Math.hypot(rootX - edge, rootY - anchorY) || 1;
-      // Taper: cord-thin the whole way. GooPhysics uses radius*0.32*(22/max(22,length)); at this body
-      // size and this short a reach that reads as a limb, so the base is much lower.
-      var neck = Math.max(1.6, Math.min(R * 0.055, R * 0.20 * (22 / Math.max(22, len))));
-      var bow = (reduceMotion ? 0 : Math.sin(t * 1.4 + i * 1.9)) * 4.5 + 7.0;
-      var dir = (i === 1) ? -1 : 1;
-      // One cubic from the skin to the edge, sampled so the shaft can taper along it.
-      var c1x = rootX + (edge - rootX) * 0.30, c1y = rootY + (anchorY - rootY) * 0.06 + bow * dir;
-      var c2x = rootX + (edge - rootX) * 0.72, c2y = anchorY + bow * 0.45 * dir;
-      var N = 14, pts = [], ws = [];
-      for (var s = 0; s <= N; s++) {
-        var u = s / N, iu = 1 - u;
-        pts.push({
-          x: iu * iu * iu * rootX + 3 * iu * iu * u * c1x + 3 * iu * u * u * c2x + u * u * u * edge,
-          y: iu * iu * iu * rootY + 3 * iu * iu * u * c1y + 3 * iu * u * u * c2y + u * u * u * anchorY
-        });
-        ws.push(R * 0.075 * Math.pow(1 - u, 1.35) + neck * 0.85);
-      }
+      var rootY = ring[ri].y + off * R * 0.10;
+      // Never longer than a fifth of the body: a pressed toe, clipped by the frame if the skin has
+      // already spread onto the edge (in which case it is a few pixels and reads as a bulge).
+      var reach = Math.min(Math.abs(edge - rootX), R * 0.10);
+      var toe = rootX + dir * reach;
+      var w0 = R * 0.115;
+      var w1 = R * 0.085;
+      var bow = (reduceMotion ? 0 : Math.sin(t * 1.6 + i * 2.1)) * 0.8;
       ctx.save();
       ctx.globalAlpha = mix;
       ctx.fillStyle = INK;
-      ribbon(pts, ws);
-      // The pad that actually grips: a small flat foot pressed on the edge, not a ball on a string.
       ctx.beginPath();
-      ctx.ellipse(edge + neck * 0.7, anchorY, neck * 0.80, neck * 1.45, 0, 0, Math.PI * 2);
+      ctx.moveTo(rootX, rootY - w0);
+      ctx.quadraticCurveTo(rootX + dir * reach * 0.58, rootY - w0 * 0.70 + bow, toe, rootY - w1);
+      ctx.lineTo(toe, rootY + w1);
+      ctx.quadraticCurveTo(rootX + dir * reach * 0.58, rootY + w0 * 0.70 + bow, rootX, rootY + w0);
+      ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
