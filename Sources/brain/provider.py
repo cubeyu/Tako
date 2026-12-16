@@ -157,15 +157,19 @@ def check(service, key, base_url="", model=""):
         return f"这个 key 用不了 {wanted}，先在 {name} 的控制台开通它。", names
     if not known:
         global _last_wire
+        # Which wire the address really speaks, asked with the smallest legal request each one accepts. An empty
+        # `{}` only proves the route exists: a relay that knows neither answers 400, and a 400 used to read as
+        # "speaks Responses", so the panel said fine and Codex then failed on every single turn.
         _last_wire = "responses"
-        answered, _ = _curl(f"{root}/responses", key, "{}")
-        if answered in (0, 404, 405, 501):
-            # A relay that speaks only Chat Completions is still usable — Codex is told which wire to use — so try
+        probe_model = wanted or "gpt-4o-mini"
+        spoke, _ = _curl(f"{root}/responses", key,
+                         json.dumps({"model": probe_model, "input": "hi", "max_output_tokens": 1}))
+        if spoke != 200:
+            # A relay that speaks only Chat Completions is still usable — Codex is told which wire to use — so ask
             # the other one before turning the owner away. The old build refused here without ever asking.
-            probe = json.dumps({"model": wanted or "gpt-4o-mini",
-                                "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1})
+            probe = json.dumps({"model": probe_model, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1})
             spoke, _ = _curl(f"{root}/chat/completions", key, probe)
-            if spoke in (0, 404, 405, 501):
+            if spoke != 200:
                 return "这个地址既不接 Responses 也不接 Chat Completions，换一个中转站或服务商。", names
             _last_wire = "chat"
         if not wanted:

@@ -45,7 +45,7 @@ static TRAY_RECORD: Mutex<Option<MenuItem<tauri::Wry>>> = Mutex::new(None);
 /// with the pointer. The other messages (open / wanted / dragging / region /
 /// pop / act / goo / service) are ignored for now — the bridge can wire them
 /// later without touching this page.
-const PANEL_SHIM: &str = r#"
+const PANEL_SHIM: &str = r##"
 (function () {
   if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.goo) { return; }
   function invoke(cmd) {
@@ -77,7 +77,7 @@ const PANEL_SHIM: &str = r#"
     } catch (err) { /* no bridge yet */ }
   }, true);
 })();
-"#;
+"##;
 
 /// The brain says where it listens; nothing else in its output is a URL.
 fn url_in(line: &str) -> Option<&str> {
