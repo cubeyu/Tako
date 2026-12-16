@@ -293,6 +293,17 @@ fn stick(app: &AppHandle, hwnd: HWND, side: i32) {
         .to_string(),
     );
     notify_landed(app, true);
+    attach_dir(app, side);
+}
+
+/// Tell the page which side the held window lies on. `side > 0` means the drop landed on the right
+/// half, so the goo parks at `rect.right` and the window is behind its left shoulder; `side < 0` is the
+/// mirror. The pressed toes have to face the window, or they read as limbs waving at nothing.
+fn attach_dir(app: &AppHandle, side: i32) {
+    if let Some(window) = app.get_webview_window("goo") {
+        let dir = if side > 0 { -1 } else { 1 };
+        let _ = window.eval(format!("window.tako && window.tako.attach({dir})"));
+    }
 }
 
 /// The panel sits on the window's other side, as tall as the window: the body holds one edge, the
@@ -319,7 +330,7 @@ fn place_panel(panel: &WebviewWindow, rect: RECT, side: i32) {
     const PANEL_W: f64 = 420.0;
     let panel_w = ((PANEL_W * crate::bridge::ui_scale(panel)).round() as i32).max(280);
     let want_h = panel_height(rect);
-    let _ = panel.set_size(PhysicalSize::new(panel_w as u32, want_h));
+    let _ = panel.set_size(PhysicalSize::new(panel_w as u32, want_h as u32));
     let (x, y) = panel_origin(rect, side, panel_w, want_h);
     let _ = panel.set_position(PhysicalPosition::new(x, y));
 }
