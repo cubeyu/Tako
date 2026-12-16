@@ -277,6 +277,7 @@ python3 /tmp/goocheck.py   # 输出 /tmp/goocheck/free.png、/tmp/goocheck/right
 7. **recorder**：远端只有 9 个模块，五个后端（bitblt / dxgi / wgc / encode / sqlite）4,037 行只在本地；`runner.rs::tick()` 还是 `TODO(wire)`。时间线四组验收全未跑。
 8. **macOS 写死路径**：`first_run.py` 的 `/usr/bin/curl`、`outputs.py` 的 `qlmanage/sips/mdfind`、`codex_tools.py` 的 `/bin/zsh`，均未修。
 9. **`side.html` 的 `{open, wanted}`**：壳侧已接（`bridge::panel_width`），页面侧还有 `cardWidth()` 的 MIN/MAX/room 夹取，可能把它压回 420 以下，未验。
+10. **下载镜像**：`ghfast.top` 已 NXDOMAIN（2026-12-17 实测，VIBEBOOK 的默认 DNS 与 223.5.5.5 都「名称不存在」，`vm` 侧也无 A 记录、代理 CONNECT 502），§4 与 §11 里写死的 `ghfast.top` 命令作废；当前可用 `gh-proxy.com`（139 KB/s，全量 109 s，sha256 与 release 一致），备 `ghproxy.net`（100 KB/s）。换法等用户确认，本轮没动 §4。
 
 ---
 
