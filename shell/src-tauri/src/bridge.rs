@@ -11,6 +11,7 @@
 //! there when it is dropped on a window and clears it on the desktop; the hands resolve a request that names no window
 //! to it, the way `Operate.swift` falls back to `target`.
 
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -101,7 +102,9 @@ pub fn panel_width(window: tauri::WebviewWindow, width: f64) {
     let scale = ui_scale(&window);
     let min = (280.0 * scale).round() as i32;
     let max = (712.0 * scale).round() as i32;
-    let mut want = ((width * scale).round() as i32).clamp(min, max);
+    // The card is `width` wide; its grip is a 10px handle straddling the card's right edge, so the window needs 5 more
+    // physical pixels or the handle lands outside it and cannot be grabbed.
+    let mut want = (((width + GRIP_OVERHANG) * scale).round() as i32).clamp(min, max);
     let Ok(size) = window.outer_size() else {
         return;
     };
@@ -115,7 +118,26 @@ pub fn panel_width(window: tauri::WebviewWindow, width: f64) {
     // The window followed the page, so the panel goes back against the edge of the window it was parked on:
     // left where it was, it would keep its old left edge and stand a gap away from that window.
     crate::goo::refit_panel(&window, want);
+    // And the page is told how much room it has left, which is the other half of the contract it expects: without it
+    // the page believes it has unlimited space, keeps its remembered width, and never narrows itself on a monitor that
+    // has none to spare. Sent only when the number really changed — `setGeometry` lays the page out again, and that
+    // layout posts a new width back here.
+    if let Ok(at) = window.outer_position() {
+        let (_, _, right, _) = crate::goo::work_area();
+        let room = (((right - at.x).max(0) as f64) / scale).floor() as i32;
+        if LAST_ROOM.swap(room, Ordering::Relaxed) != room {
+            let _ = window.eval(format!(
+                "window.setGeometry && window.setGeometry('right', {room});"
+            ));
+        }
+    }
 }
+
+/// What the card adds to the right of its own width: half of the 10px grip (`#grip` in `side.html`).
+const GRIP_OVERHANG: f64 = 5.0;
+
+/// The last room handed to the page, so a layout that changes nothing does not bounce back and forth forever.
+static LAST_ROOM: AtomicI32 = AtomicI32::new(i32::MIN);
 
 /// How many physical pixels one of this window's own pixels is worth (96 dpi = 1.0). The page speaks CSS pixels and
 /// the window is sized in physical ones; on a machine at 125% those are not the same number, and a layout sized for

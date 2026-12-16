@@ -71,6 +71,11 @@ const PANEL_SHIM: &str = r##"
       // The page knows how wide its card is and says so in its own pixels; the window follows it, so the
       // card's right edge is never cut off by a window that stayed the width it was born.
       if (msg && typeof msg.wanted === "number") { invokeWith("panel_width", { width: Math.round(msg.wanted) }); }
+      // The page re-measures itself on every layout and says how wide its card came out (`{cardWidth}`). This message
+      // is the one the Mac side actually sizes the window from, and on Windows it used to be dropped: the window
+      // stayed the width it was born with while the card drew itself to a width of its own, so the card either lost
+      // its right edge or sat in a strip of empty paper.
+      if (msg && typeof msg.cardWidth === "number") { invokeWith("panel_width", { width: Math.round(msg.cardWidth) }); }
     } catch (e) { /* no bridge yet */ }
   }
   window.webkit = window.webkit || {};
