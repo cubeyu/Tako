@@ -1,9 +1,10 @@
-name: sync goo assets
+name: sync assets
 
-# One-shot: pulls the new goo front-end (a 28-point spring ring body plus three strands that take
-# hold of a window edge) from the CDN bundle and commits it under shell/src-tauri/assets.
-# GitHub does not run workflows triggered by a push made with GITHUB_TOKEN, so the shell build is
-# started explicitly at the end instead of relying on the commit to do it.
+# One-shot sync. The trigger file holds the URL of a zip with only the files that changed; this
+# unpacks it over the tree, commits, and starts the shell build. It exists because the connector
+# refuses files over roughly 23 KB, and `goo.html` was 31 KB before it was split.
+# GitHub does not run workflows triggered by a push made with GITHUB_TOKEN, so the build is started
+# explicitly at the end rather than relying on the commit to do it.
 
 on:
   push:
@@ -20,21 +21,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the bundle
+      - name: Fetch the bundle named in the trigger
         run: |
-          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/goo.zip "https://aka.doubaocdn.com/s/ofE78pxGkD"
-          unzip -o /tmp/goo.zip -d shell/src-tauri/assets/
-          ls -l shell/src-tauri/assets/
+          URL=$(head -n1 .github/sync-goo.trigger | tr -d '\r\n')
+          echo "bundle: $URL"
+          curl -fsSL --retry 3 --retry-delay 2 -o /tmp/bundle.zip "$URL"
+          unzip -o /tmp/bundle.zip
+          git status --short
 
       - name: Commit
         run: |
           git config user.name "tako-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add shell/src-tauri/assets
+          git add -A
           if git diff --cached --quiet; then
-            echo "no change to the assets"
+            echo "no change"
           else
-            git commit -m "goo: soft 28-point ring body, three grip strands on an edge, split into scripts"
+            git commit -m "fix(shell,brain): pass clicks through the goo; accept Chat Completions relays"
             git push
           fi
 
