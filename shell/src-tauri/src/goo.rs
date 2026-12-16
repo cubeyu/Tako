@@ -154,25 +154,57 @@ fn cursor_in_self(app: &AppHandle) -> bool {
 }
 
 /// Press → release detection. Only a press that began on the goo counts as a drag; a press elsewhere is left alone.
+/// Whether the pointer is on the body itself — the round part, not the four transparent corners of the
+/// square window. The corners stay air even while the body is holding the mouse.
+fn cursor_in_body(app: &AppHandle) -> bool {
+    let Some((x, y, w, h)) = self_rect(app) else {
+        return false;
+    };
+    let mut point = POINT::default();
+    if unsafe { GetCursorPos(&mut point) }.is_err() {
+        return false;
+    }
+    // The body's middle and radius in the page's own 180×180 space: `goo-1-core.js` draws it at C = (90, 88)
+    // with R = 44, and the eyes reach a little past that, so the picking radius is a shade generous.
+    let cx = x as f64 + w as f64 * 0.5;
+    let cy = y as f64 + h as f64 * (88.0 / 180.0);
+    let r = w as f64 * (44.0 / 180.0) * 1.35;
+    let dx = point.x as f64 - cx;
+    let dy = point.y as f64 - cy;
+    dx * dx + dy * dy <= r * r
+}
+
 fn mouse_loop(app: AppHandle) {
-    // The goo never takes the mouse at all: the window keeps `ignore_cursor_events(true)` for its whole
-    // life, so the 180×180 square is air to everything underneath it. That is the only arrangement that
-    // survives the complaint that started this — "it swallows every click in that corner". Dragging is
-    // read straight from the button and the pointer instead, and needs Control held, because dragging is
-    // the only thing that has to reach the body. A plain click is never ours, not even on the body.
+    // The body is air to everything underneath it except while the pointer is actually on the body: then it
+    // takes the mouse, so it can be picked up by hand. Keeping `ignore_cursor_events(true)` for the window's
+    // whole life was what made it impossible to drag — a window that never takes the mouse never gets the
+    // button, and no amount of reading the keyboard state can make up for that. The four corners of the
+    // square stay air even then, so the square does not swallow clicks that were never meant for it.
     let mut was_down = false;
     let mut dragging = false;
     let mut grab_dx = 0;
     let mut grab_dy = 0;
+    let mut taking = false;
 
     loop {
         let mut point = POINT::default();
         let has_point = unsafe { GetCursorPos(&mut point) }.is_ok();
         let inside = has_point && cursor_in_self(&app);
+        let body = has_point && cursor_in_body(&app);
         let control = (unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } as u16) & 0x8000 != 0;
         let down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16) & 0x8000 != 0;
 
-        if down && !was_down && inside && control {
+        let want_take = body || dragging;
+        if want_take != taking {
+            if let Some(window) = app.get_webview_window("goo") {
+                let _ = window.set_ignore_cursor_events(!want_take);
+            }
+            taking = want_take;
+        }
+
+        // A press on the body picks it up, with or without Control; Control stays as the way to drag it from
+        // anywhere in the square, which is what the earlier build taught people to do.
+        if down && !was_down && (body || (inside && control)) {
             if let Some(window) = app.get_webview_window("goo") {
                 if let Ok(pos) = window.outer_position() {
                     grab_dx = point.x - pos.x;
