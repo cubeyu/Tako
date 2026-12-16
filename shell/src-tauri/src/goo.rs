@@ -28,7 +28,7 @@ use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     QueryFullProcessImageNameW,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetCursorPos, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
     IsIconic, IsWindow, IsWindowVisible, GA_ROOT, SPI_GETWORKAREA, SystemParametersInfoW,
@@ -141,20 +141,24 @@ fn mouse_loop(app: AppHandle) {
     let mut clickable = false;
 
     loop {
-        // Hand the mouse back to whatever is underneath unless the pointer is on the body, so the goo
-        // stops being an invisible 180×180 trap that eats every click in that corner of the screen.
+        // Clicks always pass through, except while Control is held over the body. Taking the mouse back
+        // merely because the pointer was on the body made that 180×180 corner a trap: a click meant for
+        // the window underneath activated Tako instead (foreground went to the goo window in testing).
+        // Holding Control is the one gesture that asks for the goo itself, so nothing is lost.
         let inside = cursor_in_self(&app);
-        if inside != clickable {
-            clickable = inside;
+        let control = (unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } as u16) & 0x8000 != 0;
+        let want = inside && control;
+        if want != clickable {
+            clickable = want;
             if let Some(window) = app.get_webview_window("goo") {
-                let _ = window.set_ignore_cursor_events(!inside);
+                let _ = window.set_ignore_cursor_events(!want);
             }
         }
 
         let down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16) & 0x8000 != 0;
 
         if down && !was_down {
-            pressed_on_self = inside;
+            pressed_on_self = clickable;
         } else if !down && was_down && pressed_on_self {
             // A release still on the body is a tap, not a drop: it must not change what is held.
             if !cursor_in_self(&app) {

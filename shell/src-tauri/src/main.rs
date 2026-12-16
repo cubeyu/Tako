@@ -155,10 +155,10 @@ fn sync_tray(app: &AppHandle) {
 /// without it the window keeps being composited the old way.
 #[cfg(target_os = "windows")]
 fn no_activate(window: &tauri::WebviewWindow) {
-    use windows::Win32::Foundation::{COLORREF, HWND as Hwnd58};
+    use windows::Win32::Foundation::HWND as Hwnd58;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-        SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+        GetWindowLongPtrW, GWL_EXSTYLE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
         WS_EX_LAYERED, WS_EX_NOACTIVATE,
     };
 
@@ -174,7 +174,10 @@ fn no_activate(window: &tauri::WebviewWindow) {
                 GWL_EXSTYLE,
                 (ex | WS_EX_NOACTIVATE.0 | WS_EX_LAYERED.0) as isize,
             );
-            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+            // No `SetLayeredWindowAttributes` here on purpose. Calling it switches the window to one
+            // global alpha for the whole surface, which throws away the per-pixel alpha the WebView2
+            // writes — that is why the body painted into `PrintWindow` came back on solid black and the
+            // desktop read the whole 180x180 as a slab. `WS_EX_LAYERED` alone is what DWM needs.
             let _ = SetWindowPos(
                 hwnd,
                 Hwnd58::default(),
