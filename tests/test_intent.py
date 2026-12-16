@@ -24,13 +24,20 @@ ROWS = [
 ]
 
 
+def _intent_probs(favored):
+    """Probabilities covering every current true_intent option; 0.6 on the favored option."""
+    rest = round(0.4 / (len(judge.TRUE_INTENT_OPTIONS) - 1), 4)
+    probs = {option: rest for option in judge.TRUE_INTENT_OPTIONS}
+    probs[favored] = 0.6
+    return probs
+
+
 def valid_judge():
     """A clean seven-answer payload the parser accepts in full."""
     return json.dumps({
         "literal_question": {"type": "noul", "noul": 0.2, "confidence": 0.8, "probabilities": {}},
-        "true_intent": {"type": "choice", "choice": "vent_anger", "confidence": 0.7,
-                        "probabilities": {"confirm_you_care": 0.1, "vent_anger": 0.6, "request_action": 0.1,
-                                          "seek_explanation": 0.1, "casual_chat": 0.05, "close_topic": 0.05}},
+        "true_intent": {"type": "choice", "choice": "small_talk", "confidence": 0.7,
+                        "probabilities": _intent_probs("small_talk")},
         "danger_level": {"type": "score", "score": 5, "confidence": 0.6, "probabilities": {}},
         "should_reply_now": {"type": "noul", "noul": 0.9, "confidence": 0.5, "probabilities": {}},
         "best_action": {"type": "choice", "choice": "acknowledge", "confidence": 0.5,
@@ -75,8 +82,9 @@ class QuestionBank(unittest.TestCase):
             self.assertTrue(options)
             for option in options:
                 self.assertIn(option, judge.CHOICE_LABELS, f"{question_id}.{option} 缺中文标签")
-        # 6 + 7 + 5 labels, one per option value.
-        self.assertEqual(len(judge.CHOICE_LABELS), 18)
+        # 6 legacy + 45 coarse + 7 action + 5 need; `apologize` and `explain` are shared
+        # between the coarse and action sets, so two keys collapse.
+        self.assertEqual(len(judge.CHOICE_LABELS), 6 + 45 + 7 + 5 - 2)
 
     def test_danger_level_has_ten_concrete_bins(self):
         score = next(q for q in judge.JUDGE_QUESTIONS if q["id"] == "danger_level")
@@ -189,7 +197,7 @@ class ParsingTolerance(unittest.TestCase):
         self.assertEqual(set(answers), {q["id"] for q in judge.JUDGE_QUESTIONS})
         choice = answers["true_intent"]
         self.assertEqual(choice["type"], "choice")
-        self.assertEqual(choice["choice"], "vent_anger")
+        self.assertEqual(choice["choice"], "small_talk")
         self.assertAlmostEqual(sum(choice["probabilities"].values()), 1.0, places=2)
         self.assertEqual(answers["danger_level"]["score"], 5)
         self.assertEqual(answers["literal_question"]["noul"], 0.2)
@@ -266,9 +274,8 @@ def _service_payload(score=4.6):
         "model": "bocha-jev-v1",
         "answers": {
             "literal_question": {"type": "noul", "noul": 0.2, "confidence": 0.8, "probabilities": {}},
-            "true_intent": {"type": "choice", "choice": "vent_anger", "confidence": 0.7,
-                            "probabilities": {"confirm_you_care": 0.1, "vent_anger": 0.6, "request_action": 0.1,
-                                              "seek_explanation": 0.1, "casual_chat": 0.05, "close_topic": 0.05}},
+            "true_intent": {"type": "choice", "choice": "small_talk", "confidence": 0.7,
+                            "probabilities": _intent_probs("small_talk")},
             "danger_level": {"type": "score", "score": score, "confidence": 0.6, "probabilities": {}},
             "should_reply_now": {"type": "noul", "noul": 0.9, "confidence": 0.5, "probabilities": {}},
             "best_action": {"type": "choice", "choice": "acknowledge", "confidence": 0.5,
@@ -369,7 +376,7 @@ class JudgeServiceChannel(unittest.TestCase):
         questions = json.loads(server.calls[0]["body"])["questions"]
         by_id = questions
         # choice: criteria is an object option -> label; score: criteria is a low-to-high array of ten scenes.
-        self.assertEqual(set(by_id["true_intent"]["criteria"]), set(judge.INTENT_OPTIONS))
+        self.assertEqual(set(by_id["true_intent"]["criteria"]), set(judge.TRUE_INTENT_OPTIONS))
         self.assertEqual(len(by_id["danger_level"]["criteria"]), 10)
         # noul: a {"false", "true"} pair.
         self.assertEqual(set(by_id["literal_question"]["criteria"]), {"false", "true"})
