@@ -4,6 +4,42 @@
 >
 > **接手先读 [`HANDOFF.md`](./HANDOFF.md)**：两台机器怎么切、一轮心跳的七步命令、推送通道、坐标与缩放约定、形态代码地图、每条验收怎么判、PowerShell 五个坑、不许碰的清单，都在那里。本文件只记「这一轮变了什么」，不重复命令。
 
+> **2026-12-16 23:45 及更早的段已归档到 [`PROGRESS-ARCHIVE.md`](./PROGRESS-ARCHIVE.md)**（单文件推送上限约 23 KB，老段按时间沉下去，新→旧）。
+
+## 2026-12-17 07:15 CST
+
+- **构建**：无。本轮继续只动文档（`docs/FREEFALL.md`、新增 `docs/FREEFALL-DECIDER.md`、`docs/PROGRESS.md` 拆档 + 本段、`docs/HANDOFF.md` §12 补一条）。最新包仍是 run 85 的 15,146,346 B / 20:33:15 GMT。
+- **用户补的硬要求**：**decider 必须走 Jev，不许停在默认的 `local` 启发式**，而且**首选博查 Jev（限时免费）**，不是 TypeSafe 直连、也不是 OpenRouter。freefall 是两层：planner 写命令流、Jev 判四件事（对我说/做完没/危不危险/过期没），**Jev 只判不下发动作**。
+- **落地三件套（只变量名，不含值）**：`TYPESAFE_API_KEY=<博查 key>`、`FREEFALL_TYPESAFE_BASE_URL=https://jev.bocha.cn/v1`、`--decider jev:bocha-jev-v1`。freefall 认变量名是 `FREEFALL_<VENDOR>_BASE_URL`（`config.py` 的 `base_url_unchecked()`），vendor 为 `typesafe`，所以不用加新变量；博查与 TypeSafe 协议同构（`predicate`↔`noul`），**freefall 一行不用改**。
+- **实测（vm，2026-12-17）**：
+  1. `serve --decider jev`（**无 key**）→ 不报错，`note: safety checker jev has no key, using the offline 'local' checker`，末行 `… decider=local`。**静默降级**，所以「没配 Jev」必须由壳显示。
+  2. `freefall doctor --decider jev` → `error: unrecognized arguments: --decider jev`；改用 `FREEFALL_DECIDER=jev` 生效，输出 `Configured: provider=… decider=jev stt=…`，key 段 `typesafe  missing (TYPESAFE_API_KEY)` / 有假 key 时 `found in $TYPESAFE_API_KEY`，**退出码恒 0**（不能当判据）。
+  3. `POST https://jev.bocha.cn/v1/systemone` 无 key → **HTTP 401 `{"detail":"invalid API key"}` 0.37 s**；带 dummy key + `TypeSafe-Danger-Zone-Images: true` + `assets` → 仍然 **401 `{"detail":"invalid API key"}` 0.34 s**。即**鉴权先于 body 校验**，「带帧是被 200 忽略还是 400 拒绝」**没有答案**，等真 key。
+  4. `https://api.typesafe.ai/v1/systemone` 从 vm 返回 **451**（区域封锁），原厂直连在这台机器上不可验。
+- **未验风险（已写进 `FREEFALL-DECIDER.md`）**：博查文档 `state` 只有 String/Object/Array，**没有图片字段**；freefall 带截图时会塞顶层 `assets` + 该请求头。若真 key 下回 4xx，博查模式就得剥帧——不改 freefall：① 本地 loopback 剥帧代理（`FREEFALL_TYPESAFE_BASE_URL=http://127.0.0.1:<port>/v1`）；② 换 `jev:openrouter:typesafe/jev-1.14`（Decisions API 支持 `state` 里塞 image_url）。差异记死：**博查 = 文本判断，OpenRouter = 可带图**。
+- **文档**：`docs/FREEFALL.md` 的 decider 段已拆成独立文件 `docs/FREEFALL-DECIDER.md`（两层模型、三渠道对比、带帧风险与实测状态码、缺 key 的静默降级、`doctor` 判据、30 s 超时与 `raise_for_status()`）；`docs/FREEFALL.md` 留指针（20,559 B）；`PROGRESS.md` 的 2026-12-16 23:45 及更早四段沉到新增的 `docs/PROGRESS-ARCHIVE.md`（9,353 B），主文件从 24,857 B 降到 15,930 B。
+- **issue / PR**：open issue 0、open PR 0。
+- **结论**：配置面与判据定死了、博查端点可达但**带帧行为未验（缺 key）**；壳侧还没接（`agent.rs` 未写），**Windows 上依旧零读数**。
+- **遗留**：① 拿到博查 key 后跑 `FREEFALL-DECIDER.md` 里那条 curl，记 HTTP 状态码与响应体原文，决定要不要剥帧代理；② `agent.rs` 里 brain 启动默认带 `--decider jev`（planner 另开），并接住 30 s 超时/`raise_for_status()`，面板显示「Jev 未连」而不是静默跑 local；③ `freefall doctor` 解析进面板（`decider=jev` 且 `typesafe found` 才算「已连」）。
+
+- **用户撤回一条设计（同轮内）**：「博查若 400 就剥帧」**作废**。freefall 的运行时行为一律不改（包括「为了适配渠道不带帧」这种看着无害的调整），只有上游作者更新才动它；渠道（博查/OpenRouter/TypeSafe）是用户配置，能力不够就如实记进文档当边界、由用户拍板换不换。Tako 侧只做四件事：拉 brain、拉 `freefall-windows.exe --brain … --text …`、读 stdout 把命令行映射成章鱼状态、`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE=0x11)` 排除 goo/panel；唯一允许的「适配」是接住超时/`raise_for_status()`/连接失败并显示「Jev 未连」，不许静默回落 `local`。已写进 `FREEFALL-DECIDER.md` 的「硬纪律：只看不动」与 `HANDOFF.md` §12 第 7 条。
+
+- **不能重复造轮子（已核实）**：Tako brain 里已经有 judge 层且默认博查——`Sources/brain/judge.py`（11,023 B，`JUDGE_QUESTIONS` 七题：literal_question(noul)、true_intent(choice)、danger_level(score)、should_reply_now(noul)、best_action(choice)…）、`judge_api.py`（11,317 B，`JUDGE_PRESETS` 的 `bocha` 默认：`https://jev.bocha.cn` + `/v1/systemone` + `bocha-jev-v1` + 探活 `/v1/models`；注释：只允许那三个字段，多传 stream/temperature 会 422）、`intent.py`（12,127 B，judge→轻模型→无 note 起草三级链）。两条线**不合并**：Tako judge 管对话/意图，freefall decider 管它自己的命令流（做完没/危不危险），共用同一把博查 key 与 200 QPS 额度但**不共享代码、不互相调用**；key 读取复用 `judge_api.py`（`ENV_KEYS=("BOCHA_JEV_API_KEY","BOCHA_SEARCH_API_KEY")`，环境优先→brain 文件，`redact_secrets` 掩码，永不进日志），壳只把同一把 key 以 `TYPESAFE_API_KEY` 放进 freefall 子进程环境。已写进 `FREEFALL-DECIDER.md`「两条 Jev 线，别合并」与 `HANDOFF.md` §12。
+
+## 2026-12-17 06:55 CST
+
+- **构建**：无。本轮只推素材脚本与文档（`scripts/fetch-freefall.py`、`docs/FREEFALL.md`、`docs/HANDOFF-REF.md`、`docs/HANDOFF.md`、`docs/PROGRESS.md`）；`scripts/` 与 `docs/` 都不在 `shell.yml` 的 `paths` 里，未触发 `Windows shell`。最新包仍是 run 85 的 15,146,346 B / 20:33:15 GMT。
+- **本轮改了什么**：新任务「把 freefall（`walidboulanouar/freefall`，MIT，v0.2.0）以进程级方式集成」。本轮只做 A（素材进包）+ 文档：新增 `scripts/fetch-freefall.py` —— 下载官方 `Freefall-windows-x64.msi` → 用 release 的 `SHA256SUMS` 与脚本内置哈希**双向校验** → 解包（Windows `msiexec /a`，Linux `msiextract`）→ 裁掉调试符号/Tk/pip 等 → 落 `dist\Tako-win-x64\Tako-win\freefall\{bin,brain}` 并写 `MANIFEST.json`。**上游代码零改动。**
+- **实测数字（vm，`python3 scripts/fetch-freefall.py --msi /tmp/ff.msi`，3.0 s）**：MSI 62,866,553 B / sha256 `2ffaef85…37ab4`（与 `SHA256SUMS` 一致）；`brain/python` **235,097,559 B → 裁 −119,083,720 B → 116,013,839 B / 4,626 文件**；整棵 `freefall/` **117,033,021 B（111.6 MiB）/ 4,629 文件**，在 130 MB 上限内。`bin/freefall-windows.exe` **1,017,856 B / sha256 `842b7ce6db3f43c56fadc60dfa6d9ceb54889d4ab3677cdbff606a40c9b154ff`**。裁剪：`*.pdb` 40 个 86,745,088、pip+pip-dist-info 11,607,070、pythonwin 4,815,073、`*.chm` 2,642,799、Tk 全套 11,290,008、`include` 1,254,634、`libs` 729,048。
+- **口径纠正**：之前记的「解包 246 MB / 裁完约 125 MB」是 `du` 块口径；字节口径是 235,097,559 → 116,013,839（`du` 仍显示 245 M → 122 M）。文档一律用字节。
+- **brain 启动链实测（vm，源码 venv，不是 MSI 里的 `python.exe`）**：`python -I -B -m freefall.cli serve --host 127.0.0.1 --port 8798` 起得来，日志 `brain listening on ws://127.0.0.1:8798/v1/session`，对 `/v1/session` WS 握手返回 `HTTP/1.1 101 Switching Protocols`；`pytest tests/test_protocol_spec.py tests/test_brain.py -x -q` → **47 passed**。踩坑：`FREEFALL_EXIT_WITH_APP=1`（或 stdin EOF）会让 brain 立刻退，日志已打 listening 但 TCP 马上 `Connection refused`——不是 bug。
+- **两条纠正既有记忆的事实**：① `freefall-brain.cmd` 原文是 `python.exe -B -m freefall.cli serve %*`（`-B`、**无 `-I`**、模块是 `freefall.cli`）；② 客户端自启 brain 用的是 `-I -B -m freefall.cli serve --host 127.0.0.1 --port <port>` + `FREEFALL_EXIT_WITH_APP=1`，并移除 `FREEFALL_OWNER_TOKEN`——只要 `bin` 旁边有 `brain\python\python.exe`，`freefall-windows --brain …` 会自己起脑。
+- **模型接入**：`--provider openai-compatible:<model>` + `FREEFALL_OPENAI_COMPATIBLE_BASE_URL`（**不是** `OPENAI_BASE_URL`）+ `OPENAI_COMPATIBLE_API_KEY`；loopback 明文 http 不需要 `FREEFALL_ALLOW_CLEARTEXT_BASE_URL=1`。vm 日志确认 provider 生效（`provider=openai-compatible:local-model`）；网关在用户机器上，**没验答话**。
+- **文档**：新增 `docs/FREEFALL.md`；`docs/HANDOFF.md` 的 §11 命令速查拆到新文件 `docs/HANDOFF-REF.md`（主文件 20,907 → 21,995 B），新增 §12「怎么再跑一次集成」。
+- **issue / PR**：open issue **0**、open PR **0**，空跑。
+- **结论**：A 成立（脚本、数字、落位路径齐），brain 启动链在 Linux 上成立。**Windows 上零读数**：`--fake` 连接检查没跑（vm 是 Linux，跑不了 exe），VIBEBOOK 离线——不许写「已验证可用」。
+- **遗留**：① B：`shell/src-tauri/src/agent.rs`（起会话、喂 `--text`、stdout→状态映射、`FREEFALL_OPENAI_COMPATIBLE_*` 可配）未写；② C：`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE=0x11)` 排除 goo/panel 未做，「`hands.rs` 与 freefall 不同时跑」目前只是文档纪律；③ D：CI 加 `--fake` 连接检查 job、`shell.yml` 打包加 fetch 步骤（包会从 ~15 MB 涨到 ~127 MB）未做；④ 状态映射按协议 `computer.label.updated` / `task.updated` 走——用户记的「七态」在协议里查无实据，已写进 `FREEFALL.md` §8。
+
 ## 2026-12-17 04:42 CST
 
 - **构建（连推五次，全绿）**：`Windows shell` run 81（`49884042992`，head `8652cf2f`，父 `402fbb18`「panel: let the page size its own window」）success `19:24:53 → 19:28:08 GMT`；run 82（`49887184749`，`6f9012d5`，父 `40611a93`「panel: be born at the page's own width (365)」）success `19:40:02 → 19:43:14`；run 83（`49887438109`，`53402706`，父 `e97ce21f`）success `19:41:13 → 19:45:39`；run 84（`49894960942`，`62006588`，父 `bbd67080`）success `20:17:13 → 20:19:56`；**run 85（`49897708651`，`911bf58a`，父 `45976760`）success `20:30:36 → 20:33:20 GMT`**。对应 `sync assets` run 20–24 全 success。
@@ -32,49 +68,6 @@
 - **issue / PR**：open issue **0**、open PR **0**，空跑，不开 PR、不 merge。
 - **结论**：run 79 绿；包内容与 run 78 等价（仅文档变更触发的重建），`office.py` 的 runtime 开关仍在包里；`docs/HANDOFF.md` 已落地 18,911 B。HANDOFF §4 里写死的默认下载命令（`ghfast.top`）已失效，本轮按「§4 属稳定内容不动」的规矩没有改它，只在 §10 追加了一条缺口，等用户决定换法。
 - **遗留**：① 换下载镜像（建议 `gh-proxy.com`，备 `ghproxy.net`），改 HANDOFF §4 的步骤 1/6 与 §11 速查；② 其余九条见 HANDOFF §10，本轮逐条核对均未完成、无状态变化。
-
-## 2026-12-16 23:45 CST
-
-- **构建状态刷新**：上一基线 run 77（`49829544130`，head `70a9128b`，15,134,412 B / 15:16:33 GMT）不变。本轮我推的 `b7e933c9`（office.py 的 runtime 开关）→ `sync assets` run 17 **success** → head `9d34ebc0` → `Windows shell` **run 78（`49833534102`）success**，`15:30:31 → 15:33:43 GMT`；新包 `Tako-win-x64.zip` **15,147,824 B / Wed, 16 Dec 2026 15:33:38 GMT**，包内 `tako-shell.exe` 9,213,952 B。
-- **issue / PR**：open issue **0**、open PR **0**，空跑，不开 PR、不 merge。
-- **goo clamp 真机读数（VIBEBOOK，我自己跑的，被测包 = run 77 产物，下载 15,134,412 B 与 release 一致）**：脚本 `verify-edge.ps1` / `verify-edge2.ps1` 先 `SetProcessDpiAwareness(2)` + `SetProcessDPIAware()` 再取数，所以下面全是物理像素。屏幕报 **2560×1440**（未声明 DPI 时为 1707×960，一律不算数）。
-  - goo 窗口实测 **270×270 物理** —— 即 180 点 × 150%，坐实了 `GOO_SIZE=180` 被当成物理宽度用是错的（差 90 px）。
-  - `park_in_workarea`：`2272,1035 270×270`，右缘 **2542 = 2560 − 18**（`EDGE 12 × 1.5`）。旧代码会是 2368..2638，出屏 78 px。
-  - 吸附 clamp：Ctrl 拖到右侧窗口（帧 right=**2571**，已经探出屏幕 11 px）的右半边松手，`follow_loop` 读数 `2290,549 270×270`，**x+width = 2560，右侧余量 0 px**。旧代码会算成 x=min(2571, 2560−180)=2380 → 右缘 2650，出屏 **90 px**。左右两侧都对得上公式 `clamp(wl, wr − w)`。
-  - 同帧面板为 `630×1368`（= 420×1.5 / 912×1.5），DPI 换算也与实测一致。
-  - 截图：`pkg-r77\S-verify.png`（2560×1440 全屏）、`pkg-r77\T-goo-crop.png`（320×320 特写，压扁的身体紧贴屏幕右缘，右侧没有被切）。
-- **office.py 接到开关位**：`brain_runtime` 读 `CONFIG.get("runtime")`，只有值为 `claude` 时才 `from claude_runtime import ClaudeRuntime, find_claude`；缺省 / `codex` 走原来那行不变，默认路径零行为变化（新 import、新进程、新失败面都不引入）。ACP 那条（`current()` → `AcpRuntime`）优先级不变。
-  - 干净 venv（Python 3.13.16，无 site-packages 外部包）实测：无 `runtime` 键 → `import office` 通过，`brain_runtime(None)` 返回 `CodexRuntime`，`claude_runtime` 始终不在 `sys.modules`；`runtime=claude` → 返回 `ClaudeRuntime`，可执行文件解析到沙箱里的 `claude.exe`，模块此时才被 import，`process` 仍为 None（没起进程）；`runtime=codex` → `CodexRuntime`，`claude_runtime` 未 import。
-  - `claude_runtime.py` 里没有 `ANTHROPIC_API_KEY`、没有 `.credentials`、没有 urllib/socket/http 导入，`os.environ` 只在起子进程处整体透传（1 处），导入期无网络、无 key 读取。
-- **它真的进了包（不是“文件在仓库里”）**：run 77 的 `brain\Tako.exe` = 3,282,588 B，二进制里搜不到 `claude_runtime`；run 78 的 `brain\Tako.exe` = 3,295,024 B（+12,436），能搜到 `claude_runtime`，`codex_runtime` / `office` / `settings` / `first_run` 同样能搜到作对照。结论：PyInstaller 的静态分析会跟进函数体里的 import，不需要 `--hidden-import`；包体积 15,134,412 → 15,147,824 的 +13,412 B 就是它。
-- **遗留风险**：① Anthropic 出网未解决（`no_credential` / HTTP 403 unsupported region），`runtime=claude` 真跑会在 `start()` 处报 `agent_missing` 或 403，属预期，真机验收不做；② `work_area()` 仍只读主显示器（`SPI_GETWORKAREA`），副屏吸附会按主屏边界夹；③ puddle 的 `STATES` 数值与 `attachMix` 混合系数属另一路，本轮未动，`goo.rs` 只动了 clamp 与 `panel_height` 的下限换算；④ VERSION 仍 **0.3.20**。
-
-## 2026-12-16 23:20 CST
-
-- **构建状态**：`Windows shell` run 76（`49824146891`，head `aa80d349`，sync 提交；其父为 `fe2b1ced`「goo: the press into the frame mirrors with the side the window is on」）**success**，`14:48:03 → 14:51:31 GMT`；run 75（`49822633163`，`298226ba`，父 `19104f4f`）同样 success；本轮唯一的红是 run 73（`49818945256`，`4486b85`）：`goo.rs:322` E0308，`PhysicalSize::new(panel_w as u32, want_h)` 两侧类型不一致，补 `want_h as u32` 成 `f4e5aae` 后 run 74（`49819571121`）转绿。
-- **本轮新构建**：sync 触发 `b076a6d`（goo 单位换算 + `claude_runtime.py` + 本文件）→ `sync assets` run 16 **success** → head `70a9128b` → `Windows shell` run 77（`49829544130`）**success**，`15:12:36 → 15:16:37 GMT`，`Build` / `Freeze the brain` / `Upload the shell` / `Put it where people download it` 全绿。
-- **包基线**：`Tako-win-x64.zip` **15,134,412 B / Wed, 16 Dec 2026 15:16:33 GMT**（run 77）；上一包 15,131,847 B / 14:51:31 GMT（run 76）。release API 的 `size` 与 HEAD `content-length` 一致。包内 `Tako-win\tako-shell.exe` 是壳，`Tako-win\brain\Tako.exe` 是启动器，两者不要混。
-- **issue / PR**：open issue **0**、open PR **0**，没有可分诊到 `shell/src-tauri` 的缺陷，本轮不开 PR、不 merge，也不顺手改 main 上的既有实现。
-- **goo 坐标单位核实：结论是先前有一半的“出屏”来自真实的单位错误，不能只归因于截图坐标系**。坐标空间本身是对的——`work_area()` 走 `SystemParametersInfoW(SPI_GETWORKAREA)`、`outer_position` / `outer_size` / `frame_rect` 返回物理像素，`set_position(PhysicalPosition)` 也是物理像素。错的是**夹取时用的尺寸**：`GOO_SIZE = 180` 是页面点数，而 goo 窗口在 `tauri.conf.json` 里就是 180 **逻辑**点，150% 缩放下实际 270 物理像素；`follow_loop` 与 `park_in_workarea` 却拿 180 当物理宽度 clamp，`wr - 180` 只能保证右边 180 像素在屏内，剩下 90 像素依旧出屏，`side < 0` 时 `rect.left - 180` 也会让身体多压进窗口 90 像素。已加 `goo_box()`（优先读 `outer_size()` 真值，读不到才回退 `GOO_SIZE × ui_scale`）供两处 clamp 复用，`EDGE` 与 30 的边距一并按 scale 换算；同类问题还有 `panel_height` 的 360 下限（物理值少乘了 scale），改成点数换算。
-- **Claude Code runtime**：新增 `Sources/brain/claude_runtime.py`（376 行，只用标准库），接口与 `codex_runtime.py` 逐项对齐。**未接线**（本轮尚未接）：`office.py` 的开关位未动，真实对话仍卡 Anthropic 区域封锁。
-- VERSION 未动，仍 **0.3.20**。
-
-## 2026-12-16 22:05 CST
-
-- 面板右侧被裁（用户截图 `b30qskubVZ`：卡片里“DeepSeek、通义千问、Kimi、智谱等，粘贴就…”在窗口右缘断掉）。两层根因都已修：
-  1. `shell/src-tauri/src/goo.rs::place_panel` 把 420 当成**物理像素**设窗口（`PhysicalSize::new(420, …)`）。在 125% 缩放下这个窗口只有 336 CSS px，而 `side.html` 的卡片是 360 CSS px → 右缘被切掉 24 px，句子的尾巴就没了。改成按 `GetDpiForWindow` 换算的 420 **点**（`bridge::ui_scale`）。
-  2. `shell/src-tauri/src/main.rs` 的 `PANEL_SHIM` 把 `{open:next, wanted:width}` 这条消息丢掉了，窗口永远停在出生尺寸，用 grip 拖宽也不会变。现在 `wanted` 转给新命令 `bridge::panel_width`：按 DPI 换算、夹在页面的 280..712、按工作区右缘收；改完尺寸再调 `goo::refit_panel` 把面板贴回被吸附窗口的边。
-- `goo.rs` 里 `landed` 走的 state：`notify_landed(app, true)` → `window.tako.landed(true)`（`goo.rs:417-421`）→ `goo-5-main.js:179` 的 `landed(stuck)` 只置 `attached = true`，**没有调用 `setState`**。三条触手不是状态，是 `attachMix` 驱动的 `drawGrip()`（`goo-5-main.js:35` 缓动、`:90` 绘制）。
-
-## 2026-12-16 21:33 CST
-
-- CI 转绿：run 69（`49807724525`，head `864b001c`，来自 sync 提交 `e6c062f`）**success**，13:27:47 → 13:31:01，`Build` / `Upload the shell` / `Put it where people download it` 全绿。上一轮的红（run 68 `49799223318`、run 65 `49795451247`）根因都已落地：`hands::serve(handle.clone(), …)` 解 E0382，`PANEL_SHIM` 改 `r##"…"##` 解 raw string 截断。
-- 新包：`Tako-win-x64.zip` **15,128,358 B**，`Last-Modified Wed, 16 Dec 2026 13:30:56 GMT`（上一包 15,141,188 B / 12:17:04 GMT）。
-- Claude Code runtime 探测完成（VIBEBOOK，claude **2.1.348**）：`-p` / `--output-format stream-json` / `--input-format stream-json` / `--resume <id>` / `--session-id <uuid>` 全部支持；stream-json 实测 schema：
-  - `{"type":"system","subtype":"init"}`：`session_id`、`cwd`、`tools[]`、`mcp_servers`、`model`、`permissionMode`、`apiKeySource`、`claude_code_version`
-  - `{"type":"assistant"}`：`message.{id,model,role,content[],stop_reason,usage}`、`session_id`、`uuid`、`parent_tool_use_id`、`is_api_error_message`
-  - `{"type":"result"}`：`subtype`、`is_error`、`result`（正文）、`session_id`、`num_turns`、`total_cost_usd`、`usage`、`api_error`、`terminal_reason`
-- 但 Claude 上游在本机不可用，详见「进行中」。
 
 ## 已完成
 
