@@ -324,7 +324,7 @@ fn main() {
                             if let Some((base, token)) = split_url(&url) {
                                 goo::connected(base.clone(), token.clone());
                                 timeline::connected(base.clone(), token.clone());
-                                hands::serve(handle, base, token);
+                                hands::serve(handle.clone(), base, token);
                                 timeline::refresh();
                                 sync_tray(&handle);
                             }
