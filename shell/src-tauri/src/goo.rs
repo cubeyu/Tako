@@ -13,15 +13,10 @@
 //!   centered; if the held window is gone, minimized, hidden, cloaked or zero-size, the body peels off to the desktop.
 //!
 //! Before `connected` lands the brain's address, sticking and peeling only change the local state; nothing is posted.
-//!
-//! The drop is the delicate part: at the moment the button comes up the body's own window is topmost and the pointer is
-//! still over it, so one `WindowFromPoint` answers "ourselves". `window_under` walks down the Z-order from there instead
-//! of taking the first answer. Set `TAKO_DEBUG=1` in the shell's environment to get `%LOCALAPPDATA%\Tako\goo.log`.
 
 use std::ffi::c_void;
-use std::io::Write;
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 use windows::core::{PWSTR, Result as WinResult};
@@ -35,9 +30,9 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetClassNameW, GetCursorPos, GetWindow, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, GA_ROOT, GW_HWNDNEXT,
-    SPI_GETWORKAREA, SystemParametersInfoW, WindowFromPoint,
+    GetAncestor, GetCursorPos, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    IsIconic, IsWindow, IsWindowVisible, GA_ROOT, SPI_GETWORKAREA, SystemParametersInfoW,
+    WindowFromPoint,
 };
 
 /// The brain answers here, with this token. `None` before `connected`: the body changes local state only.
@@ -62,8 +57,12 @@ pub fn start(app: AppHandle) {
         if let Ok(mut slot) = SELF_HWND.lock() {
             *slot = Some(hwnd.0 as isize);
         }
-        debug(format_args!("start self={}", hwnd.0 as isize));
     }
+
+    // Transparent pixels still swallow the mouse. Without this the body sits over whatever is behind it
+    // and nothing underneath can be clicked — the reason "once it shows up, I can't click anything else".
+    // It is switched back on only while the pointer is actually over the body (`mouse_loop`).
+    let _ = window.set_ignore_cursor_events(true);
 
     park_in_workarea(&window);
     let _ = window.show();
@@ -84,28 +83,8 @@ pub fn connected(base: String, token: String) {
     }
 }
 
-/// The goo's own size in physical pixels. `GOO_SIZE` is the logical size the config asks for; on a 150% screen the
-/// window is 270 physical pixels wide, and seating it with the logical number throws the body half its extra height
-/// low. Ask the window instead, and keep `GOO_SIZE` only as the answer when it won't say.
-fn size_of(window: &WebviewWindow) -> (i32, i32) {
-    match window.outer_size() {
-        Ok(size) if size.width > 0 && size.height > 0 => (size.width as i32, size.height as i32),
-        _ => (GOO_SIZE, GOO_SIZE),
-    }
-}
-
 /// Put the goo in the lower part of the primary monitor's work area, 12 px off the right edge.
 fn park_in_workarea(window: &WebviewWindow) {
-    let (left, top, right, bottom) = work_area();
-    let (width, height) = size_of(window);
-    let x = (right - EDGE - width).clamp(left, (right - width).max(left));
-    let y = (bottom - EDGE - height - 30).clamp(top, (bottom - height).max(top));
-    let _ = window.set_position(PhysicalPosition::new(x, y));
-    debug(format_args!("park {x},{y} size={width}x{height} workarea={left},{top},{right},{bottom}"));
-}
-
-/// The primary monitor's work area in physical pixels; the whole screen if Windows won't say.
-fn work_area() -> (i32, i32, i32, i32) {
     let mut rect = RECT::default();
     let area = unsafe {
         SystemParametersInfoW(
@@ -115,36 +94,62 @@ fn work_area() -> (i32, i32, i32, i32) {
             Default::default(),
         )
     };
-    match area {
+    let (left, top, right, bottom) = match area {
         Ok(_) => (rect.left, rect.top, rect.right, rect.bottom),
         Err(_) => (0, 0, 1920, 1080),
-    }
+    };
+    let x = (right - EDGE - GOO_SIZE).clamp(left, right - GOO_SIZE);
+    let y = (bottom - EDGE - GOO_SIZE - 30).clamp(top, bottom - GOO_SIZE);
+    let _ = window.set_position(PhysicalPosition::new(x, y));
 }
 
-/// Sit the goo on the held window's right edge, vertically centred, but never off the work area: a maximized window's
-/// right edge is the screen's, and the body would be half outside it.
-fn seat(window: &WebviewWindow, rect: RECT) {
-    let (left, top, right, bottom) = work_area();
-    let (width, height) = size_of(window);
-    let x = rect.right.clamp(left, (right - width).max(left));
-    let y = (((rect.top + rect.bottom) / 2) - height / 2).clamp(top, (bottom - height).max(top));
-    let _ = window.set_position(PhysicalPosition::new(x, y));
-    debug(format_args!("seat {x},{y} size={width}x{height} beside {:?}", rect));
+/// Where the goo window is on screen, in physical pixels. Read fresh each tick, because it moves.
+fn self_rect(app: &AppHandle) -> Option<(i32, i32, i32, i32)> {
+    let window = app.get_webview_window("goo")?;
+    let at = window.outer_position().ok()?;
+    let size = window.outer_size().ok()?;
+    Some((at.x, at.y, size.width as i32, size.height as i32))
+}
+
+/// Is the pointer over the body right now? Answered from the window's own rectangle, not from
+/// `WindowFromPoint`: once the window passes clicks through, the hit test no longer finds it.
+fn cursor_in_self(app: &AppHandle) -> bool {
+    let mut point = POINT::default();
+    if unsafe { GetCursorPos(&mut point) }.is_err() {
+        return false;
+    }
+    let Some((x, y, w, h)) = self_rect(app) else {
+        return false;
+    };
+    point.x >= x && point.x < x + w && point.y >= y && point.y < y + h
 }
 
 /// Press → release detection. Only a press that began on the goo counts as a drag; a press elsewhere is left alone.
 fn mouse_loop(app: AppHandle) {
     let mut was_down = false;
     let mut pressed_on_self = false;
+    let mut clickable = false;
 
     loop {
+        // Hand the mouse back to whatever is underneath unless the pointer is on the body, so the goo
+        // stops being an invisible 180×180 trap that eats every click in that corner of the screen.
+        let inside = cursor_in_self(&app);
+        if inside != clickable {
+            clickable = inside;
+            if let Some(window) = app.get_webview_window("goo") {
+                let _ = window.set_ignore_cursor_events(!inside);
+            }
+        }
+
         let down = (unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) } as u16) & 0x8000 != 0;
 
         if down && !was_down {
-            pressed_on_self = hit_is_self();
-            debug(format_args!("press on_self={pressed_on_self}"));
+            pressed_on_self = inside;
         } else if !down && was_down && pressed_on_self {
-            resolve_landing(&app);
+            // A release still on the body is a tap, not a drop: it must not change what is held.
+            if !cursor_in_self(&app) {
+                resolve_landing(&app);
+            }
         }
 
         was_down = down;
@@ -156,131 +161,15 @@ fn mouse_loop(app: AppHandle) {
 fn resolve_landing(app: &AppHandle) {
     let mut point = POINT::default();
     if unsafe { GetCursorPos(&mut point) }.is_err() {
-        debug(format_args!("release: no cursor position"));
         return;
     }
-    match window_under(point) {
-        Some(hwnd) => {
-            debug(format_args!("release {}x{} -> hold {} {}", point.x, point.y, hwnd.0 as isize, describe(hwnd)));
-            stick(app, hwnd);
-        }
-        None => {
-            debug(format_args!("release {}x{} -> nothing to hold, desktop", point.x, point.y));
-            peel(app);
-        }
-    }
-}
-
-/// The window the body should come down on, at `point`.
-///
-/// `WindowFromPoint` answers with whatever is topmost there — and while the body is being dragged that is the body's own
-/// window: it is always on top, and it keeps up with the pointer, so the pointer is over it at the moment of the drop.
-/// Taking that first answer and rejecting it as "ourselves" (what a single call amounts to) throws away the very window
-/// the owner aimed at, so the walk starts at the top and steps down the Z-order until a window that could be held covers
-/// the point. The desktop and the taskbar are not windows to hold.
-fn window_under(point: POINT) -> Option<HWND> {
-    let mut hwnd = unsafe { WindowFromPoint(point) };
-    for _ in 0..64 {
-        if hwnd.is_invalid() {
-            return None;
-        }
-        let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
-        if !root.is_invalid()
-            && !hwnd_is_self(root)
-            && !is_shell(root)
-            && eligible(root)
-            && frame_rect(root).map(|rect| holds(rect, point)).unwrap_or(false)
-        {
-            return Some(root);
-        }
-        debug(format_args!("  pass over {}", describe(root)));
-        let Ok(below) = (unsafe { GetWindow(root, GW_HWNDNEXT) }) else {
-            return None;
-        };
-        if below.is_invalid() || below == root {
-            return None;
-        }
-        hwnd = below;
-    }
-    None
-}
-
-/// Is the point inside the window's frame? Z-order alone doesn't say that; a window can be above another and elsewhere.
-fn holds(rect: RECT, point: POINT) -> bool {
-    point.x >= rect.left && point.x < rect.right && point.y >= rect.top && point.y < rect.bottom
-}
-
-/// The desktop and the taskbar: a drop there is a drop on the desktop, not a hold.
-fn is_shell(hwnd: HWND) -> bool {
-    let mut buf = [0u16; 128];
-    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
-    if len <= 0 {
-        return false;
-    }
-    let class = String::from_utf16_lossy(&buf[..len as usize]);
-    matches!(
-        class.as_str(),
-        "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
-    )
-}
-
-/// One line for the log: the class, the process, the frame. What the Z-order walk decided on, and why.
-fn describe(hwnd: HWND) -> String {
-    let mut buf = [0u16; 128];
-    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
-    let class = if len > 0 {
-        String::from_utf16_lossy(&buf[..len as usize])
-    } else {
-        String::from("?")
-    };
-    let mut pid = 0u32;
-    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-    match frame_rect(hwnd) {
-        Ok(rect) => format!(
-            "class={class} pid={pid}{} rect={},{},{},{}",
-            if pid == unsafe { GetCurrentProcessId() } { " (ours)" } else { "" },
-            rect.left,
-            rect.top,
-            rect.right,
-            rect.bottom
-        ),
-        Err(_) => format!("class={class} pid={pid} rect=?"),
-    }
-}
-
-/// One line to `%LOCALAPPDATA%\Tako\goo.log`, only when `TAKO_DEBUG` is set: a drop that doesn't hold is otherwise
-/// invisible from the outside.
-fn debug(args: std::fmt::Arguments) {
-    if std::env::var_os("TAKO_DEBUG").is_none() {
-        return;
-    }
-    let dir = std::env::var_os("LOCALAPPDATA")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("Tako");
-    let _ = std::fs::create_dir_all(&dir);
-    let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(dir.join("goo.log"))
-    else {
-        return;
-    };
-    let millis = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or_default();
-    let _ = writeln!(file, "{millis} {args}");
-}
-
-/// Is this press landing on our own goo window?
-fn hit_is_self() -> bool {
-    let mut point = POINT::default();
-    if unsafe { GetCursorPos(&mut point) }.is_err() {
-        return false;
-    }
+    // WindowFromPoint can hand back a child control; ascend to the top-level window the body will hold.
     let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
-    hwnd_is_self(hit)
+    if eligible(hit) {
+        stick(app, hit);
+    } else {
+        peel(app);
+    }
 }
 
 fn hwnd_is_self(hwnd: HWND) -> bool {
@@ -355,18 +244,12 @@ fn frame_rect(hwnd: HWND) -> WinResult<RECT> {
     unsafe { GetWindowRect(hwnd, &mut rect) }.map(|_| rect)
 }
 
-/// Stick to the held window: record it locally, tell the brain, sit beside it at once, and let the page play the bounce.
+/// Stick to the held window: record it locally, tell the brain, and let the page play the landing bounce.
 fn stick(app: &AppHandle, hwnd: HWND) {
     let (app_name, bundle, title) = window_info(hwnd);
     let id = (hwnd.0 as isize).to_string();
-    debug(format_args!("stick id={id} app={app_name} title={title:?}"));
 
     crate::bridge::stuck_to(Some(hwnd.0 as isize));
-    if let Some(window) = app.get_webview_window("goo") {
-        if let Ok(rect) = frame_rect(hwnd) {
-            seat(&window, rect);
-        }
-    }
     post(
         "/stuck",
         &serde_json::json!({
@@ -382,35 +265,9 @@ fn stick(app: &AppHandle, hwnd: HWND) {
 
 /// Peel off: free the local hold, tell the brain the body is on the desktop, play the landing bounce.
 fn peel(app: &AppHandle) {
-    debug(format_args!("peel"));
     crate::bridge::stuck_to(None);
     post("/desktop", "{}");
     notify_landed(app, false);
-    keep_on_screen(app);
-}
-
-/// A drop on the desktop leaves the body where it was let go — that is what the owner asked for. But the window has
-/// been travelling under the pointer with the grab offset, so a release near an edge leaves it half outside the
-/// screen: 45 px of it gone at the left edge in the field test, with no way to drag it back from that side. Only a
-/// body that ended up past an edge is pulled in; one the owner dropped inside stays exactly where it landed.
-fn keep_on_screen(app: &AppHandle) {
-    let Some(window) = app.get_webview_window("goo") else {
-        return;
-    };
-    let Ok(pos) = window.outer_position() else {
-        return;
-    };
-    let (left, top, right, bottom) = work_area();
-    let (width, height) = size_of(&window);
-    let x = pos.x.clamp(left, (right - width).max(left));
-    let y = pos.y.clamp(top, (bottom - height).max(top));
-    if (x, y) != (pos.x, pos.y) {
-        let _ = window.set_position(PhysicalPosition::new(x, y));
-        debug(format_args!(
-            "kept on screen: {x},{y} (was {},{})",
-            pos.x, pos.y
-        ));
-    }
 }
 
 /// `app` = executable name without `.exe`; `bundle` = full executable path, lowercased; `title` = window title.
@@ -453,28 +310,20 @@ fn window_info(hwnd: HWND) -> (String, String, String) {
 
 /// While stuck, keep the goo on the held window's right edge, vertically centered; fall off if the hold dies.
 fn follow_loop(app: AppHandle) {
-    let mut seated_at: Option<(i32, i32, i32, i32)> = None;
     loop {
         if let Some(stuck) = crate::bridge::stuck_window() {
             let hwnd = HWND(stuck as *mut c_void);
             if !eligible(hwnd) {
-                debug(format_args!("hold {} went away", stuck));
                 peel(&app);
-                seated_at = None;
             } else if let Ok(rect) = frame_rect(hwnd) {
-                // Only move on a change: an idle 200 ms loop should not keep nudging the window.
-                if seated_at != Some((rect.left, rect.top, rect.right, rect.bottom)) {
-                    if let Some(window) = app.get_webview_window("goo") {
-                        seat(&window, rect);
-                    }
-                    seated_at = Some((rect.left, rect.top, rect.right, rect.bottom));
+                let x = rect.right;
+                let y = ((rect.top + rect.bottom) / 2) - GOO_SIZE / 2;
+                if let Some(window) = app.get_webview_window("goo") {
+                    let _ = window.set_position(PhysicalPosition::new(x, y));
                 }
             } else {
                 peel(&app);
-                seated_at = None;
             }
-        } else {
-            seated_at = None;
         }
         std::thread::sleep(FOLLOW_TICK);
     }

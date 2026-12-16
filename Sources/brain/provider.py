@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import brain
-from settings import CONFIG, LIGHT_MODEL, MODEL, WINDOWS
+from settings import CONFIG, LIGHT_MODEL, MODEL
 ENV = "TAKO_PROVIDER_KEY"
 # All of them answer OpenAI's Responses API, which is all Codex speaks. `page` is where the owner makes a key.
 # DeepSeek and Qwen were run through Tako's scenes; Kimi and GLM only by their documentation until someone with a key tries.
@@ -86,7 +87,7 @@ def codex_args(found=None):
     if not found:
         return []
     values = {"model_provider": "tako", "model_providers.tako.name": found.get("name") or "Tako", "model_providers.tako.base_url": found["base_url"],
-              "model_providers.tako.env_key": ENV, "model_providers.tako.wire_api": "responses", "web_search": "disabled"}
+              "model_providers.tako.env_key": ENV, "model_providers.tako.wire_api": found.get("wire") or "responses", "web_search": "disabled"}
     args = []
     for name, value in values.items():
         args += ["-c", f"{name}={json.dumps(value, ensure_ascii=False)}"]
@@ -110,22 +111,17 @@ def address(base_url):
     return url
 
 
-def _curl_path():
-    """Where curl lives: first whatever the PATH knows, then the Mac's own /usr/bin/curl. Windows has no /usr/bin, so a missing PATH curl means there is none."""
-    found = shutil.which("curl")
-    if found:
-        return found
-    if not WINDOWS and Path("/usr/bin/curl").exists():
-        return "/usr/bin/curl"
-    return None
+# Which wire the address actually speaks. `check` decides it; `save` stores it beside the key, so `codex_args`
+# can tell Codex the truth instead of assuming every relay answers Responses.
+_last_wire = "responses"
 
 
 def _curl(url, key, body=None):
-    """Through the system's curl: it trusts what this Mac trusts (a proxy's certificate in the Keychain), as Codex does and Python's own SSL doesn't.
-    The key goes in on stdin, never in an argument another process could see. Returns (status, body, missing_curl); status 0 when nothing answered."""
-    curl = _curl_path()
-    if curl is None:
-        return 0, "", True
+    """Through the system's curl: it trusts what this machine trusts (a proxy's certificate in the store), as Codex does.
+    Looked up on PATH — `/usr/bin/curl` only exists on a Mac, and a hard-coded path there is why a working gateway
+    used to be reported as "cannot connect". The key goes in on stdin, never in an argument another process could see.
+    Returns (status, body); status 0 when nothing answered."""
+    curl = shutil.which("curl") or ("curl.exe" if os.name == "nt" else "/usr/bin/curl")
     command = [curl, "-sS", "--max-time", "15", "-H", "@-", "-w", "\n%{http_code}", url]
     if body is not None:
         command[5:5] = ["-X", "POST", "--data", body]
@@ -133,9 +129,9 @@ def _curl(url, key, body=None):
     try:
         done = subprocess.run(command, input=headers, capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
-        return 0, "", False
+        return 0, ""
     text, _, code = done.stdout.rpartition("\n")
-    return (int(code) if code.isdigit() else 0), text, False
+    return (int(code) if code.isdigit() else 0), text
 
 
 def check(service, key, base_url="", model=""):
@@ -146,9 +142,7 @@ def check(service, key, base_url="", model=""):
     root = known["base_url"] if known else address(base_url)
     if not root:
         return "先填中转站或服务商的地址。", []
-    code, body, missing_curl = _curl(f"{root}/models", key)
-    if missing_curl:
-        return "这台电脑上找不到 curl，装一个或改用系统自带的。", []
+    code, body = _curl(f"{root}/models", key)
     if not code:
         return f"连不上{' ' * name[0].isascii()}{name}，检查地址和网络后再试。", []
     if code in (401, 403):
@@ -162,11 +156,18 @@ def check(service, key, base_url="", model=""):
     if known and names and wanted not in names:
         return f"这个 key 用不了 {wanted}，先在 {name} 的控制台开通它。", names
     if not known:
-        answered, _, missing_curl = _curl(f"{root}/responses", key, "{}")
-        if missing_curl:
-            return "这台电脑上找不到 curl，装一个或改用系统自带的。", names
+        global _last_wire
+        _last_wire = "responses"
+        answered, _ = _curl(f"{root}/responses", key, "{}")
         if answered in (0, 404, 405, 501):
-            return "这个地址不支持 Responses 接口，Tako 用的 Codex 只认它。换一个支持 Responses 的中转站或服务商。", names
+            # A relay that speaks only Chat Completions is still usable — Codex is told which wire to use — so try
+            # the other one before turning the owner away. The old build refused here without ever asking.
+            probe = json.dumps({"model": wanted or "gpt-4o-mini",
+                                "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1})
+            spoke, _ = _curl(f"{root}/chat/completions", key, probe)
+            if spoke in (0, 404, 405, 501):
+                return "这个地址既不接 Responses 也不接 Chat Completions，换一个中转站或服务商。", names
+            _last_wire = "chat"
         if not wanted:
             return ("选一个模型。" if names else "这个地址没列出模型，填上要用的模型名。"), names
     return "", names
@@ -175,6 +176,8 @@ def check(service, key, base_url="", model=""):
 def save(service, key, base_url="", model=""):
     """A known service keeps only its name and the key; anything else keeps where it is and which model."""
     found = {"preset": service, "key": key} if service in PRESETS else {"name": "中转站", "base_url": address(base_url), "model": model.strip(), "key": key}
+    if service not in PRESETS:
+        found["wire"] = _last_wire
     brain.save({"kind": "provider", **found})
 
 
