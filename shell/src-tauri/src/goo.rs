@@ -346,7 +346,10 @@ fn open_beside(app: &AppHandle, hwnd: HWND, side: i32) {
 /// points and not that many pixels: at 125% scaling a 420-pixel window is 336 CSS pixels wide, the card is
 /// 360, and its right edge — the tail of every sentence — was cut off.
 fn place_panel(panel: &WebviewWindow, rect: RECT, side: i32) {
-    const PANEL_W: f64 = 420.0;
+    // The width the page itself starts from (360 in `side.html`) plus half its 10px grip. The page re-measures itself
+    // and sends the real number as soon as it lays out (`panel_width` follows it), but the window must be born at the
+    // page's own width: born wider, the card sits in a strip of empty paper, and nothing ever asks it to shrink.
+    const PANEL_W: f64 = 365.0;
     let panel_w = ((PANEL_W * crate::bridge::ui_scale(panel)).round() as i32).max(280);
     let want_h = panel_height(panel, rect);
     let _ = panel.set_size(PhysicalSize::new(panel_w as u32, want_h as u32));
