@@ -8,7 +8,6 @@
 use std::sync::Mutex;
 
 use crate::recorder::policy::Indicator;
-use serde::Deserialize;
 
 /// The brain answers here, with this token. `None` before `connected`: nothing to post to.
 static BRAIN: Mutex<Option<(String, String)>> = Mutex::new(None);
@@ -31,10 +30,14 @@ pub fn connected(base: String, token: String) {
 }
 
 /// `GET /timeline/today` body this side cares about; the rest of the reply is ignored.
-#[derive(Debug, Deserialize)]
-struct Today {
-    enabled: bool,
-    paused: bool,
+/// Read through `serde_json::Value` rather than a derive: `serde` is not a direct
+/// dependency here, and this crate only needs two booleans out of the reply.
+fn today(body: &str) -> Option<State> {
+    let value: serde_json::Value = serde_json::from_str(body).ok()?;
+    Some(State {
+        enabled: value.get("enabled")?.as_bool()?,
+        paused: value.get("paused")?.as_bool()?,
+    })
 }
 
 /// Re-read the state from the brain. The cache updates only from this reply; a failed read
@@ -43,8 +46,8 @@ pub fn refresh() -> Option<State> {
     let Some(url) = route("/timeline/today") else {
         return None;
     };
-    let today = ureq::get(&url).call().ok()?.into_json::<Today>().ok()?;
-    let state = State { enabled: today.enabled, paused: today.paused };
+    let body = ureq::get(&url).call().ok()?.into_string().ok()?;
+    let state = today(&body)?;
     if let Ok(mut slot) = STATE.lock() {
         *slot = Some(state);
     }
@@ -68,7 +71,7 @@ fn post(path: &str, body: &serde_json::Value) -> Option<State> {
     };
     let _ = ureq::post(&url)
         .set("Content-Type", "application/json")
-        .send_string(body.to_string());
+        .send_string(&body.to_string());
     refresh()
 }
 

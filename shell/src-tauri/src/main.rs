@@ -27,17 +27,19 @@ mod timeline;
 // compiled at all. `mod recorder;` is live now — the tray reads its state and the
 // timeline posts through it — so those names are re-exported here once, at the
 // root where `crate::` resolves, instead of rewriting every `use` inside it.
+//
+// Only the modules that are actually in the repository: the split backends
+// (`bitblt`, `dxgi`, `wgc`), `encode` and `sqlite` exist in a local working copy
+// that was never pushed, and naming them here fails the build with E0432.
 #[allow(unused_imports)]
-pub(crate) use crate::recorder::{
-    api, bitblt, capture, device, dxgi, encode, event, phash, policy, runner, sqlite, store, text,
-    wgc,
-};
+pub(crate) use crate::recorder::{api, capture, device, event, phash, policy, runner, store, text};
 
 static BRAIN: Mutex<Option<Child>> = Mutex::new(None);
 
 /// Tray item handles, kept so the labels and the check can be redrawn from the brain's state.
-static TRAY_AMBIENT: Mutex<Option<CheckMenuItem>> = Mutex::new(None);
-static TRAY_RECORD: Mutex<Option<MenuItem>> = Mutex::new(None);
+/// The menu types are generic over the runtime; `Wry` is the one this shell builds with.
+static TRAY_AMBIENT: Mutex<Option<CheckMenuItem<tauri::Wry>>> = Mutex::new(None);
+static TRAY_RECORD: Mutex<Option<MenuItem<tauri::Wry>>> = Mutex::new(None);
 
 /// The shim the Mac page expects: `window.webkit.messageHandlers.goo`.
 ///
@@ -238,7 +240,8 @@ fn main() {
             // The left click shows the panel; the right click opens this menu.
             let ambient = CheckMenuItemBuilder::with_id("ambient", "屏幕智能捕捉：已关闭").build(app)?;
             let record = MenuItemBuilder::with_id("record", "屏幕记录：开始").build(app)?;
-            let show_panel = MenuItemBuilder::with_id("show-panel", "显示面板").build(app)?;
+            // Not `show_panel`: that name is the function this tray item calls.
+            let panel_item = MenuItemBuilder::with_id("show-panel", "显示面板").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "退出").build(app)?;
             if let Ok(mut slot) = TRAY_AMBIENT.lock() {
                 *slot = Some(ambient.clone());
@@ -247,7 +250,7 @@ fn main() {
                 *slot = Some(record.clone());
             }
             let menu = MenuBuilder::new(app)
-                .items(&[&ambient, &record, &PredefinedMenuItem::separator(app)?, &show_panel, &quit])
+                .items(&[&ambient, &record, &PredefinedMenuItem::separator(app)?, &panel_item, &quit])
                 .build()?;
 
             let mut tray = TrayIconBuilder::with_id("tako-tray")
