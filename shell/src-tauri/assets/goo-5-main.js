@@ -49,7 +49,10 @@
     var eSy = cur.sy + (0.54 - cur.sy) * attachMix;
     var eCy = cur.cy + (0.16 - cur.cy) * attachMix;
     var eFl = cur.flatten + (1.6 - cur.flatten) * attachMix;
-    var ox = C.x + bounce.x + 34 * attachMix + stagger + peekDir * peek * R * 1.85;
+    // The nudge into the frame follows the side the window is on: +1 slides right onto a window
+    // that holds the left edge, -1 mirrors it. Hard-coded rightwards was why a left-edge hold looked
+    // like it was peeling away from the window.
+    var ox = C.x + bounce.x + 34 * attachMix * attachDir + stagger + peekDir * peek * R * 1.85;
     var oy = C.y + bounce.y + eCy * R;
     var scale = breath * bounce.scale;
     var sx = eSx * scale;
