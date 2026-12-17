@@ -232,6 +232,39 @@ fn resolve_landing(app: &AppHandle) {
     }
     // WindowFromPoint can hand back a child control; ascend to the top-level window the body will hold.
     let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
+    // What the drop actually resolved to, in the same log the drag already writes: the pointer, the window it
+    // found, that window's frame, and the work area. Guessing at this from the outside is how a wrong window
+    // stayed invisible for two rounds of testing — the body hung on something that was never under the pointer.
+    {
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hit, Some(&mut pid)) };
+        let (wa_l, wa_t, wa_r, wa_b) = work_area();
+        let goo = self_rect(app)
+            .map(|(x, y, w, h)| format!("{},{} {}x{}", x, y, w, h))
+            .unwrap_or_else(|| "none".to_string());
+        let (frame, fills) = match frame_rect(hit) {
+            Ok(r) => (
+                format!("{},{} {}x{}", r.left, r.top, r.right - r.left, r.bottom - r.top),
+                fills_workarea(&r),
+            ),
+            Err(_) => ("none".to_string(), false),
+        };
+        drag_log(&format!(
+            "drop point={},{} hit={} pid={} rect={} workarea={},{} {}x{} goo={} fills={} eligible={}",
+            point.x,
+            point.y,
+            hit.0 as isize,
+            pid,
+            frame,
+            wa_l,
+            wa_t,
+            wa_r - wa_l,
+            wa_b - wa_t,
+            goo,
+            fills,
+            eligible(hit)
+        ));
+    }
     if eligible(hit) {
         let Ok(rect) = frame_rect(hit) else {
             peel(app);
