@@ -6,6 +6,17 @@
 
 > **2026-12-16 23:45 及更早的段已归档到 [`PROGRESS-ARCHIVE.md`](./PROGRESS-ARCHIVE.md)**（单文件推送上限约 23 KB，老段按时间沉下去，新→旧）。
 
+## 2026-12-17 08:00 CST — WechatVibe 吸收（谱系 + 画像）
+
+- **谱系**：`Sources/brain/intents.py`（1,207 行/48,815 B）：45 粗意图（`generic-v12`）+ social 8 组/80 叶子 + display 26 组/529 别名，字段原样、逐字段相等。
+- **接线**：`judge.py` 11,023→11,502 B：`INTENT_OPTIONS` 六项保留，新增 `TRUE_INTENT_OPTIONS`（45 项），`CHOICE_LABELS` 合并中文名。
+- **画像**：`Sources/brain/portrait.py`（461 行/20,140 B），26 纯函数+常量原样，AST 26/26 一致；阈值 100/30/0.2、`portrait-v2`、`version` 未动。
+- **用例**：`test_intents.py` 165 行/7,678 B（17 例）、`test_portrait.py` 326 行/17,471 B（30 例+20 subtests）；`test_intent.py` 23,542→23,665 B；**80 passed, 20 subtests passed**。
+- **许可**：`LICENSE` 10,349 B 逐字节一致；`THIRD_PARTY_NOTICES.md` 7,834 B（tar sha256 `f8dc500a…d5fd`）。未搬：`wechat_source.py`、`native-reader/**`、`real_backend.py`、`api_portrait_ledger.py`。
+- **通道**：connector 内联 ~48.8 KB 截断，不强推；`intents.py` 与 CRLF LICENSE 走 sync（run 25→`79ebd7c`），读回 sha256 一致。
+- **CI**：`shell` #86/#87/#88 success（#88=`79ebd7c`）；`build` #48–#52 failure 既有红：`ProviderCheckWithoutCurl` 期望"无 curl"，`provider.py` 改 `which("curl") or "curl.exe"` 致脱节；基线 `c656e6b` 通过、main 失败，待拍板。
+- **本机**：两次重启（07:23、07:28），`/tmp` 全清，迁 `/home/user/tako-work/{main,wv}`。
+
 ## 2026-12-17 07:15 CST
 
 - **构建**：无。本轮继续只动文档（`docs/FREEFALL.md`、新增 `docs/FREEFALL-DECIDER.md`、`docs/PROGRESS.md` 拆档 + 本段、`docs/HANDOFF.md` §12 补一条）。最新包仍是 run 85 的 15,146,346 B / 20:33:15 GMT。
