@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 
+import portrait_feed
 import settings
 from outputs import RECORDS
 from settings import WORKING, ZONE, clock
@@ -317,6 +318,9 @@ def save(conversations, *, strict=False):
                     raise
                 return  # The folder can't be written now: the next save tries again with what is still missing.
             _written.add((key, event["role"], at))
+            if event["role"] == "owner":
+                # The portrait counts what the owner says, as it is written: an entry the owner spoke, not one Tako or a note put there.
+                portrait_feed.observe(event.get("text"), at)
 
 
 # ---- what the owner asked and how each one ended ----

@@ -17,6 +17,12 @@ os.environ.setdefault("TAKO_NO_HANDS", "1")
 # to hang Tako on (an editor speaking ACP, an assistant speaking MCP) points at this exe with
 # the subcommand as its first argument. Anything else is the brain starting up as usual.
 CLI_COMMANDS = ("ask", "job", "stop", "windows", "history", "memory", "mcp", "acp")
+if len(sys.argv) > 1 and sys.argv[1] == "--portrait-check":
+    # What the owner's own words add up to: the count and the four axes, printed as JSON, with no model key and no
+    # window. The packaged build has no python beside it, so the check has to be a word this exe answers.
+    from portrait_feed import main as portrait_check  # noqa: E402  — after TAKO_NO_HANDS is settled, before the brain starts
+
+    sys.exit(portrait_check(sys.argv[2:]))
 if len(sys.argv) > 1 and sys.argv[1] in CLI_COMMANDS:
     from tako_cli import main as cli_main  # noqa: E402  — the CLI owns stdio end to end from here
 
