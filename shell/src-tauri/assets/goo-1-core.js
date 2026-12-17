@@ -1,20 +1,31 @@
 
-  // The 180 px window; the canvas backing store is scaled by devicePixelRatio (up to 3x) so the blob does not go soft.
-  var W = 180, H = 180;
-  var canvas = document.getElementById("goo");
-  var ctx = canvas.getContext("2d");
+// 180×180 pt transparent goo window. The canvas backing store is scaled by devicePixelRatio
+// (capped at 3) so the blob does not go soft; geometry is written in CSS points, never in
+// backing-store pixels.
+var W = 180, H = 180;
+var canvas = document.getElementById("goo");
+var ctx = canvas.getContext("2d");
+
+function syncBacking() {
   var dpr = Math.min(window.devicePixelRatio || 1, 3);
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
+  var bw = Math.round(W * dpr), bh = Math.round(H * dpr);
+  if (canvas.width !== bw || canvas.height !== bh) {
+    canvas.width = bw;
+    canvas.height = bh;
+  }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return dpr;
+}
+var dpr = syncBacking();
 
-  // GooDrawing.swift: ink = srgb(0.055, 0.055, 0.06) ≈ #0E0E0F; the wet highlight is white at alpha ≈ 0.62.
-  var INK = "rgb(14, 14, 15)";
-  var GLOSS = "rgba(255, 255, 255, 0.62)";
-  var SHADOW = "rgba(0, 0, 0, 0.14)";
-  var EYE_WHITE = "#f4f4f5";
-  // Recording indicator: the lit dot beside the body while capture is on (see `recording` state).
-  var REC_DOT = "#E5484D";
+// BRIEF §2: ink #111112, paper white #fbfbfa; the wet highlight is white at alpha 0.62.
+// Contact shadow is the only shadow in the scene: black alpha 0.14, R*0.85 × 5.
+var INK = "#111112";
+var GLOSS = "rgba(255, 255, 255, 0.62)";
+var SHADOW = "rgba(0, 0, 0, 0.14)";
+var EYE_WHITE = "#fbfbfa";
+// Recording indicator: lit dot beside the body while capture is on (bridge-driven).
+var REC_DOT = "#b53a2c";
 
-  var C = { x: 90, y: 88 };
-  var R = 44;
+var C = { x: 90, y: 88 };
+var R = 44;

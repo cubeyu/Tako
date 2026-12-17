@@ -226,15 +226,23 @@ fn mouse_loop(app: AppHandle) {
 
 /// On release, take the window under the pointer as the new hold; anything else drops the body to the desktop.
 fn resolve_landing(app: &AppHandle) {
-    let mut point = POINT::default();
-    if unsafe { GetCursorPos(&mut point) }.is_err() {
+    // The drop is decided by where the body is, not by where the pointer is. The body is a 270 px square on
+    // a 150% screen: grab it by a corner and the pointer sits outside it on release, so asking the pointer
+    // picks whatever happens to be under the pointer — the body then hangs on a window it was never dropped
+    // on, while the one it was dropped on keeps nothing. The body's own centre is always inside the body, so
+    // it names the window actually underneath. (Same rule as the Mac's `PointToScreen(Width/2, Height/2)`.)
+    let Some((bx, by, bw, bh)) = self_rect(app) else {
         return;
-    }
+    };
+    let point = POINT {
+        x: bx + bw / 2,
+        y: by + bh / 2,
+    };
     // WindowFromPoint can hand back a child control; ascend to the top-level window the body will hold.
     let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
-    // What the drop actually resolved to, in the same log the drag already writes: the pointer, the window it
-    // found, that window's frame, and the work area. Guessing at this from the outside is how a wrong window
-    // stayed invisible for two rounds of testing — the body hung on something that was never under the pointer.
+    // What the drop actually resolved to, in the same log the drag already writes: the body's centre, the window
+    // it found, that window's frame, and the work area. Guessing at this from the outside is how a wrong window
+    // stayed invisible for two rounds of testing — the body hung on something that was never under it.
     {
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(hit, Some(&mut pid)) };
@@ -250,7 +258,7 @@ fn resolve_landing(app: &AppHandle) {
             Err(_) => ("none".to_string(), false),
         };
         drag_log(&format!(
-            "drop point={},{} hit={} pid={} rect={} workarea={},{} {}x{} goo={} fills={} eligible={}",
+            "drop center={},{} hit={} pid={} rect={} workarea={},{} {}x{} goo={} fills={} eligible={}",
             point.x,
             point.y,
             hit.0 as isize,
@@ -417,8 +425,8 @@ fn open_beside(app: &AppHandle, hwnd: HWND, side: i32) {
     let _ = panel.show();
 }
 
-/// Park the panel against the held window: 420 wide, as tall as the window but never taller than the
-/// work area, flush with its top, and always on the side the body is not using.
+/// Park the panel beside the held window: as wide as the page says, as tall as the window but never taller than
+/// the work area, flush with its top, on a free edge — the one the body is not holding when that edge has room.
 ///
 /// 420 is the page's own width in CSS pixels (the card plus the grip), so the window has to be that many
 /// points and not that many pixels: at 125% scaling a 420-pixel window is 336 CSS pixels wide, the card is
@@ -428,11 +436,23 @@ fn place_panel(panel: &WebviewWindow, rect: RECT, side: i32) {
     // and sends the real number as soon as it lays out (`panel_width` follows it), but the window must be born at the
     // page's own width: born wider, the card sits in a strip of empty paper, and nothing ever asks it to shrink.
     const PANEL_W: f64 = 365.0;
-    let panel_w = ((PANEL_W * crate::bridge::ui_scale(panel)).round() as i32).max(280);
+    let scale = crate::bridge::ui_scale(panel);
+    let panel_w = ((PANEL_W * scale).round() as i32).max(280);
     let want_h = panel_height(panel, rect);
     let _ = panel.set_size(PhysicalSize::new(panel_w as u32, want_h as u32));
-    let (x, y) = panel_origin(rect, side, panel_w, want_h);
+    let (x, y) = panel_origin(rect, side, panel_w, want_h, panel_gap(panel, scale));
     let _ = panel.set_position(PhysicalPosition::new(x, y));
+}
+
+/// The gap the panel leaves between itself and the window it stands beside (6 points on the Mac), and the body's
+/// own physical width, which the panel has to clear when it ends up on the body's side. Both physical px.
+fn panel_gap(panel: &WebviewWindow, scale: f64) -> (i32, i32) {
+    let goo_w = panel
+        .app_handle()
+        .get_webview_window("goo")
+        .map(|goo| goo_box(&goo).0)
+        .unwrap_or_else(|| (GOO_SIZE as f64 * scale).round() as i32);
+    ((6.0 * scale).round() as i32, goo_w)
 }
 
 /// The page says how wide it is (or the person drags its grip): the window has already followed that width, and
@@ -447,7 +467,7 @@ pub(crate) fn refit_panel(panel: &WebviewWindow, width: i32) {
         return;
     };
     let want_h = panel_height(panel, rect);
-    let (x, y) = panel_origin(rect, side, width.max(280), want_h);
+    let (x, y) = panel_origin(rect, side, width.max(280), want_h, panel_gap(panel, crate::bridge::ui_scale(panel)));
     let _ = panel.set_position(PhysicalPosition::new(x, y));
 }
 
@@ -459,11 +479,28 @@ fn panel_height(panel: &WebviewWindow, rect: RECT) -> i32 {
     (rect.bottom - rect.top).clamp(floor.max(1), (bottom - top).max(floor.max(1)))
 }
 
-/// Where a `width`-wide panel goes: flush against the side of `rect` the body is not on, inside the work area.
-fn panel_origin(rect: RECT, side: i32, width: i32, height: i32) -> (i32, i32) {
+/// Where a `width`-wide panel goes: outside `rect`, inside the work area, and never on top of the window it is
+/// standing beside.
+///
+/// The order is the Mac's `FollowSide`: the edge the body is not holding first, the other edge — past the body,
+/// so the panel clears it — when that one has no room, and only then a clamp. Clamping the first choice straight
+/// away is what put the panel over a left-edge window's own sidebar: at `rect.left = 0` the wanted x was
+/// `-panel_w`, the clamp answered 0, and the panel sat on the window's first 420 px instead of beside it.
+fn panel_origin(rect: RECT, side: i32, width: i32, height: i32, gap: (i32, i32)) -> (i32, i32) {
     let (left, top, right, bottom) = work_area();
-    let want_x = if side > 0 { rect.left - width } else { rect.right };
-    let x = want_x.clamp(left, (right - width).max(left));
+    let (edge, goo_w) = gap;
+    // `side > 0`: the body holds the window's right edge, so the panel's first choice is the window's left.
+    let far = if side > 0 { rect.left - width - edge } else { rect.right + edge };
+    // No room there: the other edge, shifted past the body itself so the panel does not sit on the goo.
+    let near = if side > 0 { rect.right + goo_w + edge } else { rect.left - goo_w - width - edge };
+    let fits = |x: i32| x >= left && x + width <= right;
+    let x = if fits(far) {
+        far
+    } else if fits(near) {
+        near
+    } else {
+        far.clamp(left, (right - width).max(left))
+    };
     let y = rect.top.clamp(top, (bottom - height).max(top));
     (x, y)
 }
@@ -518,6 +555,28 @@ fn window_info(hwnd: HWND) -> (String, String, String) {
     (app_name, bundle, title)
 }
 
+/// Which edge the body can actually hold, and the x it sits at: the edge it was dropped on when that edge has room
+/// on screen, otherwise the opposite edge.
+///
+/// A window whose left edge is at x=0 has nowhere to put a 270 px body to its left. Parking it at `-270` and
+/// clamping to 0 is what lay the body across that window's own sidebar — the whole body, on top of somebody's
+/// text. Turning round is the only placement that is both beside the window and on screen; the caller flips the
+/// recorded side and tells the page, so the toes still face the window.
+fn hold_edge(side: i32, rect: RECT, goo_w: i32, area: (i32, i32, i32, i32)) -> (i32, i32) {
+    let (left, _, right, _) = area;
+    let room = |x: i32| x >= left && x + goo_w <= right;
+    let want = if side > 0 { rect.right } else { rect.left - goo_w };
+    if room(want) {
+        return (side, want);
+    }
+    let other = if side > 0 { rect.left - goo_w } else { rect.right };
+    if room(other) {
+        return (-side, other);
+    }
+    // Neither edge is free (the window is nearly as wide as the screen): keep the drop side and clamp.
+    (side, want.clamp(left, (right - goo_w).max(left)))
+}
+
 /// While stuck, keep the goo on the held window's right edge, vertically centered; fall off if the hold dies.
 fn follow_loop(app: AppHandle) {
     loop {
@@ -530,18 +589,27 @@ fn follow_loop(app: AppHandle) {
                 // by the app itself, so the body lets go instead of hanging over somebody's sidebar.
                 peel(&app);
             } else if let Ok(rect) = frame_rect(hwnd) {
-                let side = STUCK_SIDE.lock().map(|g| *g).unwrap_or(1);
                 // Clamped to the work area: a window whose left edge is under 180 px from the screen
                 // edge used to park the body at a negative x, so half of it sat off-screen and only a
                 // sliver was drawn. Now it stops at the screen edge and stays whole.
                 let (wl, wt, wr, wb) = work_area();
+                let mut side = STUCK_SIDE.lock().map(|g| *g).unwrap_or(1);
                 if let Some(window) = app.get_webview_window("goo") {
                     // Physical end to end: the frame came back in physical px, so the body's own box
                     // has to be physical too, or the clamp stops short and leaves it hanging over
                     // the edge on a 125%/150% display.
                     let (w, h) = goo_box(&window);
-                    let x = (if side > 0 { rect.right } else { rect.left - w })
-                        .clamp(wl, (wr - w).max(wl));
+                    let (held, x) = hold_edge(side, rect, w, (wl, wt, wr, wb));
+                    // The body turned round because the edge it was dropped on has no room on screen. The page
+                    // and the panel have to be told, or the pressed toes face away from the window and the panel
+                    // opens on the edge the body has just taken.
+                    if held != side {
+                        side = held;
+                        if let Ok(mut slot) = STUCK_SIDE.lock() {
+                            *slot = side;
+                        }
+                        attach_dir(&app, side);
+                    }
                     let y = (((rect.top + rect.bottom) / 2) - h / 2)
                         .clamp(wt, (wb - h).max(wt));
                     let _ = window.set_position(PhysicalPosition::new(x, y));
