@@ -55,7 +55,7 @@
     // The nudge into the frame follows the side the window is on: +1 slides right onto a window
     // that holds the left edge, -1 mirrors it. Hard-coded rightwards was why a left-edge hold looked
     // like it was peeling away from the window.
-    var ox = C.x + bounce.x + 8 * attachMix * attachDir + stagger + peekDir * peek * R * 1.85;
+    var ox = C.x + bounce.x + 18 * attachMix * attachDir + stagger + peekDir * peek * R * 1.85;
     var oy = C.y + bounce.y + eCy * R;
     var scale = breath * bounce.scale;
     var sx = eSx * scale;
@@ -88,6 +88,14 @@
     skinPath(smoothedRing());
     ctx.fillStyle = INK;
     ctx.fill();
+    // On a dark window the body is the same black as the glass and only the eyes read — the desktop
+    // showed two eyes floating with no shape under them. The Mac body answers this with `onDark`: a
+    // 1 pt white 28% stroke round the skin, switched on by sampling the window behind it. Drawing it
+    // always costs nothing on light backgrounds (a white line on white paper) and keeps a silhouette
+    // on dark ones, so it does not need the sampling.
+    ctx.strokeStyle = "rgba(255,255,255,0.26)";
+    ctx.lineWidth = Math.max(1, R * 0.017);
+    ctx.stroke();
 
     // Recording indicator: dot on the upper-right outside the body, alpha from the eased `cur.dot`;
     // nothing drawn while eased to zero. Radius 0.16R, kept inside the canvas bounds.
