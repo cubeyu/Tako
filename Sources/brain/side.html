@@ -24,7 +24,9 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
     font: 13px/1.55 -apple-system, "PingFang SC", sans-serif; color: var(--ink); user-select: none; }
-  #card { position: fixed; left: 0; top: 0; bottom: 0; width: var(--w); background: var(--paper);
+  /* The card is the window, edge to edge: the 5 px the grip hangs past its width would otherwise show as a
+     strip of the window's own background along the right side. */
+  #card { position: fixed; left: 0; top: 0; bottom: 0; width: calc(var(--w) + 5px); background: var(--paper);
     border: 1px solid var(--line); border-left: 0; border-radius: 0 var(--corner) var(--corner) 0;
     display: none; flex-direction: column; overflow: hidden; z-index: 1;
     box-shadow: 4px 0 18px rgba(0, 0, 0, .14); will-change: transform; transition: background-color .3s, border-color .3s; }

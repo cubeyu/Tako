@@ -233,15 +233,35 @@ fn resolve_landing(app: &AppHandle) {
     // WindowFromPoint can hand back a child control; ascend to the top-level window the body will hold.
     let hit = unsafe { GetAncestor(WindowFromPoint(point), GA_ROOT) };
     if eligible(hit) {
-        // Which half of the window it was dropped on decides which edge it clings to.
-        let side = match frame_rect(hit) {
-            Ok(rect) if point.x < (rect.left + rect.right) / 2 => -1,
-            _ => 1,
+        let Ok(rect) = frame_rect(hit) else {
+            peel(app);
+            return;
         };
+        // A window that fills the work area has no free edge to hang on: clinging to it would park the body
+        // on the app's own content — a sidebar, a toolbar, the first column of a sheet. Such a landing counts
+        // as the desktop, and the body stays exactly where it was let go.
+        if fills_workarea(&rect) {
+            peel(app);
+            return;
+        }
+        // Which half of the window it was dropped on decides which edge it clings to.
+        let side = if point.x < (rect.left + rect.right) / 2 { -1 } else { 1 };
         stick(app, hit, side);
     } else {
         peel(app);
     }
+}
+
+/// Does this window cover essentially the whole work area? A maximised app, a full-screen video, a game.
+/// Asked by coverage rather than by comparing edges: a window snapped to one side still leaves a free edge
+/// worth holding, while one that covers the screen leaves none.
+fn fills_workarea(rect: &RECT) -> bool {
+    let (left, top, right, bottom) = work_area();
+    let area_w = (right - left).max(1) as i64;
+    let area_h = (bottom - top).max(1) as i64;
+    let w = (rect.right - rect.left).max(0) as i64;
+    let h = (rect.bottom - rect.top).max(0) as i64;
+    w * 100 >= area_w * 96 && h * 100 >= area_h * 96
 }
 
 fn hwnd_is_self(hwnd: HWND) -> bool {
@@ -471,6 +491,10 @@ fn follow_loop(app: AppHandle) {
         if let Some(stuck) = crate::bridge::stuck_window() {
             let hwnd = HWND(stuck as *mut c_void);
             if !eligible(hwnd) {
+                peel(&app);
+            } else if matches!(frame_rect(hwnd), Ok(r) if fills_workarea(&r)) {
+                // The app was maximised while the body was holding it: the edge it hung on is now covered
+                // by the app itself, so the body lets go instead of hanging over somebody's sidebar.
                 peel(&app);
             } else if let Ok(rect) = frame_rect(hwnd) {
                 let side = STUCK_SIDE.lock().map(|g| *g).unwrap_or(1);
