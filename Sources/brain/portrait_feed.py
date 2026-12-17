@@ -83,10 +83,22 @@ def observe(text, at=None, now=None):
     return True
 
 
+def _scan():
+    """What the owner already said, read off the record folder itself: the count is not zero just because this file
+    was never written before today. `records` is imported here, not at the top — it hands lines to `observe`."""
+    import records  # noqa: F401  — the record folder is the source of truth for what is already spoken
+
+    said = 0
+    with contextlib.suppress(OSError, ValueError):
+        for conversation in records.load().values():
+            said += sum(1 for event in conversation["events"] if event.get("role") == "owner" and eligible(event.get("text")))
+    return said
+
+
 def report():
     """What the portrait holds right now: how many texts count, and the four axes as `mbti_from_totals` decides them."""
     state = _read()
-    count = int(state.get("count") or 0)
+    count = max(int(state.get("count") or 0), _scan())
     basis = portrait.mbti_from_totals(count, 0, {axis: [0.0, 0.0, 0, 0] for axis in portrait.AXES}, CLASSIFIER_VERSION)
     axes = {axis: {"preference": values["preference"] or "未确定", "evidenceCount": values["evidenceCount"]}
             for axis, values in basis["axes"].items()}

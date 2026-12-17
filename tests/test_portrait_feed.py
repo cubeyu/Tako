@@ -100,6 +100,15 @@ class Report(FeedAt):
         self.assertEqual(found["status"], "insufficient")
         self.assertEqual(found["record"], str(pathlib.Path(self.directory.name) / portrait_feed.FILE_NAME))
 
+    def test_lines_already_in_the_record_folder_count_even_with_no_count_file(self):
+        """The first check after an update must not say zero while the owner's own record already holds their words."""
+        now = time.time()
+        chat = {"username": "wechat:2", "name": "窗口", "kind": "wechat"}
+        records.save({"wechat:2": (chat, [{"role": "owner", "text": "这句是之前说的", "at": now},
+                                         {"role": "tako", "text": "嗯。", "at": now + 1}])})
+        (pathlib.Path(self.directory.name) / portrait_feed.FILE_NAME).unlink()
+        self.assertEqual(portrait_feed.report()["validTexts"], 1)
+
 
 class WritingAConversationFeedsThePortrait(FeedAt):
     """The real path: `records.save` is what writes a panel conversation to disk, and the owner's lines in it are counted."""
