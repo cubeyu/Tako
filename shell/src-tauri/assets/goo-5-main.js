@@ -45,14 +45,17 @@
     // the flattened splat (sx 1.34 / sy 0.54 / cy 0.16 / flatten 1.6 — the numbers `puddle` itself
     // carries) and slides it into the frame, so the window crops half of it. That is the "melted onto
     // the glass" read; limbs hanging in mid-air was the earlier, wrong one.
-    var eSx = cur.sx + (1.34 - cur.sx) * attachMix;
-    var eSy = cur.sy + (0.54 - cur.sy) * attachMix;
-    var eCy = cur.cy + (0.16 - cur.cy) * attachMix;
-    var eFl = cur.flatten + (1.6 - cur.flatten) * attachMix;
+    // Holding an edge is a lean, not a spill: the Mac body keeps its bun and only sags a little onto
+    // the frame. Flattening it to the puddle numbers (1.34 x 0.54) produced the black pancake the
+    // desktop showed — wide, thin, and with the eyes riding a stripe instead of a face.
+    var eSx = cur.sx + (1.06 - cur.sx) * attachMix;
+    var eSy = cur.sy + (0.92 - cur.sy) * attachMix;
+    var eCy = cur.cy + (0.06 - cur.cy) * attachMix;
+    var eFl = cur.flatten + (0.30 - cur.flatten) * attachMix;
     // The nudge into the frame follows the side the window is on: +1 slides right onto a window
     // that holds the left edge, -1 mirrors it. Hard-coded rightwards was why a left-edge hold looked
     // like it was peeling away from the window.
-    var ox = C.x + bounce.x + 34 * attachMix * attachDir + stagger + peekDir * peek * R * 1.85;
+    var ox = C.x + bounce.x + 8 * attachMix * attachDir + stagger + peekDir * peek * R * 1.85;
     var oy = C.y + bounce.y + eCy * R;
     var scale = breath * bounce.scale;
     var sx = eSx * scale;
@@ -118,8 +121,11 @@
     // Face: crossfade old and new categorical kinds across TRANSITION seconds.
     var eyeMix = Math.min(1, (t - eyeFrom) / TRANSITION);
     var mouthMix = Math.min(1, (t - mouthFrom) / TRANSITION);
-    var eyeL = { x: ox - R * 0.33, y: oy - R * 0.02 };
-    var eyeR = { x: ox + R * 0.33, y: oy + R * 0.05 };
+    // Held on a window, the whole face leans that way: it looks at the thing it is hanging on, not
+    // past the edge of the screen.
+    var look = attachDir * R * 0.10 * attachMix;
+    var eyeL = { x: ox - R * 0.33 + look, y: oy - R * 0.02 };
+    var eyeR = { x: ox + R * 0.33 + look, y: oy + R * 0.05 };
     var pupilKind = target.pupil;
 
     if (eyeMix < 1) {

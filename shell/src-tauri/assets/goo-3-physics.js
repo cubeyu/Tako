@@ -7,8 +7,12 @@
     // The edge presses in. A hard clamp at the seam left a crease that read as a beak, because the
     // neighbours on the ellipse were never pushed; offsetting the target by -cos(a) flattens the
     // left of the outline smoothly and leaves no corner.
-    var push = (attachMix > 0.005 && dx < 0) ? (-dx) * R * 0.13 * attachMix : 0;
-    return { x: ox + dx * R * sx + push, y: oy + dy * R * sy };
+    var push = (attachMix > 0.005 && dx < 0) ? (-dx) * R * 0.16 * attachMix : 0;
+    // The Mac body is a bun, not a circle: the shoulders sit at 0.94 of the waist and the hem spreads
+    // wider than the middle. `dy` is -1 at the top and +1 at the bottom, so one term narrows the crown
+    // and widens the hem on both sides at once.
+    var bell = 1 + 0.06 * dy;
+    return { x: ox + dx * R * sx * bell + push, y: oy + dy * R * sy };
   }
 
   // GooPhysics.step: each point is pulled toward its place (k=300), pushed away from the chord between
