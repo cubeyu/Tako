@@ -4,7 +4,19 @@
 >
 > **接手先读 [`HANDOFF.md`](./HANDOFF.md)**：两台机器怎么切、一轮心跳的七步命令、推送通道、坐标与缩放约定、形态代码地图、每条验收怎么判、PowerShell 五个坑、不许碰的清单，都在那里。本文件只记「这一轮变了什么」，不重复命令。
 
-> **2026-12-16 23:45 及更早的段已归档到 [`PROGRESS-ARCHIVE.md`](./PROGRESS-ARCHIVE.md)**（单文件推送上限约 23 KB，老段按时间沉下去，新→旧）。
+> **2026-12-17 04:42 及更早的段已归档到 [`PROGRESS-ARCHIVE.md`](./PROGRESS-ARCHIVE.md)**（单文件推送上限约 23 KB，老段按时间沉下去，新→旧）。
+
+## 2026-12-17 13:25 CST — portrait 接真实输入并进包（r88 那个缺口的修法）
+
+- **缺口（VIBEBOOK 真机，r88 包）**：`brain/Tako.exe` 的 CArchive TOC 里有 `judge` `judge_api` `intent` `intents` `ontology` `provider`，**没有 `portrait`**——没有任何模块 import 它，PyInstaller 就不收集，画像功能在包里等于不存在。
+- **接线（真实调用路径，没有用 hiddenimports 蒙）**：`records.save()` 把一行写进 `对话记录/<day>.md` 之后，看 `event["role"]=="owner"` 就调 `portrait_feed.observe()`；`eligible()` 沿用上游口径把空白、纯标点、emoji、`[微笑]` 这类贴纸名、`（…）` 这类 Tako 加上去的转交注都排除（不算主人说的话）；计数落 `settings.runtime_root()/画像.json`（0600、`.part` + `replace` 原子写，写失败只记 `error` 不抛）。`windows/tako_entry.py` 在子命令分派前加了 `--portrait-check`，免 key，直接印 JSON。
+- **口径一个没动**：`MIN_PERSONALITY_MESSAGES=100` 才解锁四轴，`MIN_AXIS_EVIDENCE=30`、`MIN_AXIS_MARGIN=.2`、`CLASSIFIER_VERSION="portrait-feed-v1"` 照旧；不满 100 条四轴一律 `未确定`、`status=insufficient`。分类器（读 personalityEvidence 的那步模型调用）仍未接，所以证据恒 0、`type=null`，`status` 最高只到 `partial`。
+- **自检不能报假 0**：`report()` 取 `max(持久计数, records.load() 里主人有效句数)`，更新后第一次自检不会因为 `画像.json` 还没生成就显示 0。`records` 在 `_scan()` 里懒 import，破掉 `records ↔ portrait_feed` 的循环。
+- **用例**：`tests/test_portrait_feed.py` 12 例——eligible 过滤、计数与 0600、<100/==100 的四轴与 status、空目录、`records.save` 真实路径只计主人两句（贴纸与 Tako 回答不计）、同会话写两次只计一次、删掉计数文件仍报真实条数。与 `test_portrait.py` 合跑 **42 passed + 20 subtests**。
+- **两次构建**：首版（`af41e94`）→ sync run 26 → shell run 89 `49978128617` success，包 15,186,011 B / 04:48:14 GMT；补 `_scan()` 后（`5dbecaa`）→ sync run 27（`39df42b`）→ shell **run 90 success**，包 **15,189,021 B / Thu, 17 Dec 2026 05:11:59 GMT / sha256 `ac906a88…ef6e754`**，内含 `Tako.exe` **3,337,643 B**（run 89 是 3,337,052）。
+- **TOC 复核（run 90 包，`PyInstaller.archive.readers` 读 PYZ）**：PYZ **287 模块**，`portrait`、`portrait_feed`、`judge`、`judge_api`、`intent`、`intents`、`records`、`ontology`、`provider`、`brain`、`settings`、`chats` 全部 IN；包内 `portrait_feed` 的 `co_names` 里有 `_scan`，`report` 的 consts 里有 `count`。
+- **真机自检（VIBEBOOK，run 90 包解到 `tako-win-verify\pkg-r90`）**：`Tako.exe --portrait-check` → `validTexts=2`、`unlockAt=100`、`status=insufficient`、`type=null`、四轴全 `未确定`/`evidenceCount=0`、`record=C:\Users\cubeyu\Desktop\Tako\画像.json`、`error=null`、退出码 0。那 2 条来自 `Desktop\Tako\对话记录\2026-12-16.md` 里主人说的「你好，介绍一下你自己」「今天有什么」，同一文件里的 4 条 job 行没被计入——证明读的是真记录，不是空壳。输出是 cp936（控制台口径，PowerShell 按 UTF-8 读会花屏）。
+- **仍未做**：画像分类器未接（四轴要真出结果得先有证据来源）；`Tako.exe --portrait-check` 的输出编码随控制台代码页，写日志解析要按 936 解。
 
 ## 2026-12-17 08:00 CST — WechatVibe 吸收（谱系 + 画像）
 
@@ -50,35 +62,6 @@
 - **issue / PR**：open issue **0**、open PR **0**，空跑。
 - **结论**：A 成立（脚本、数字、落位路径齐），brain 启动链在 Linux 上成立。**Windows 上零读数**：`--fake` 连接检查没跑（vm 是 Linux，跑不了 exe），VIBEBOOK 离线——不许写「已验证可用」。
 - **遗留**：① B：`shell/src-tauri/src/agent.rs`（起会话、喂 `--text`、stdout→状态映射、`FREEFALL_OPENAI_COMPATIBLE_*` 可配）未写；② C：`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE=0x11)` 排除 goo/panel 未做，「`hands.rs` 与 freefall 不同时跑」目前只是文档纪律；③ D：CI 加 `--fake` 连接检查 job、`shell.yml` 打包加 fetch 步骤（包会从 ~15 MB 涨到 ~127 MB）未做；④ 状态映射按协议 `computer.label.updated` / `task.updated` 走——用户记的「七态」在协议里查无实据，已写进 `FREEFALL.md` §8。
-
-## 2026-12-17 04:42 CST
-
-- **构建（连推五次，全绿）**：`Windows shell` run 81（`49884042992`，head `8652cf2f`，父 `402fbb18`「panel: let the page size its own window」）success `19:24:53 → 19:28:08 GMT`；run 82（`49887184749`，`6f9012d5`，父 `40611a93`「panel: be born at the page's own width (365)」）success `19:40:02 → 19:43:14`；run 83（`49887438109`，`53402706`，父 `e97ce21f`）success `19:41:13 → 19:45:39`；run 84（`49894960942`，`62006588`，父 `bbd67080`）success `20:17:13 → 20:19:56`；**run 85（`49897708651`，`911bf58a`，父 `45976760`）success `20:30:36 → 20:33:20 GMT`**。对应 `sync assets` run 20–24 全 success。
-- **包**：`Tako-win-x64.zip` **15,146,346 B / Wed, 16 Dec 2026 20:33:15 GMT**（run 85）。release API 的 `size`（15,146,346）与 HEAD `content-length` 一致。
-- **本轮改了什么（同一件事的三次迭代，都是「拖不动」打出来的）**：
-  1. run 83（`e97ce21f`）：光标进体内时 `set_ignore_cursor_events(false)` 让窗口接管鼠标 → **拖不动**。
-  2. run 84（`bbd67080`）：改成方窗内任意位置按下即起拖，并每 5 s 写 `%TEMP%\tako-drag.log` → **能拖，但松手不吸附**。
-  3. run 85（`45976760`）：删掉接管鼠标那套，方窗**全程**穿透；起拖条件去掉 `control` → `down && !was_down && inside`。**拖动与吸附同时成立，不用按 Ctrl。**
-- **两条反面证据（真机验过，已写进 HANDOFF §6「拖动的硬纪律」）**：① 窗口一旦接管鼠标，松手时 `WindowFromPoint` 打到章鱼自己，`eligible` 判自己 → 永远不吸附；② `set_ignore_cursor_events(false/true)` 会重写 exstyle 并丢掉 `WS_EX_NOACTIVATE`（实测 `0x080C0138 → 0x000C0138`）。
-- **main 上核对（本轮按 `contents` + `Accept: application/vnd.github.raw` 直读 `shell/src-tauri/src/goo.rs`，22,643 B）**：`set_ignore_cursor_events(true)` 只剩起窗那一处（:70），没有切换；`:200` 为 `if down && !was_down && inside {`（无 `control`）；`drag_log()`(:157) 落 `std::env::temp_dir()/tako-drag.log`，行格式 `tick inside=… control=… down=… dragging=… rect=…`，与文档一致。
-- **真机读数（VIBEBOOK，run 85 产物）**：拖动前 goo `2272,1035`；**不按 Ctrl** 拖到 `(1200,400)` 松手 → goo `302,205`（吸附成立，side=-1）、panel `1988,198 548x540 vis=True exstyle=0x00040118`；goo exstyle 全程 `0x080C0138`（NOACTIVATE 保住）。截图 `pkg-r85\D85-full.png`、`pkg-r85\D85-panel.png`；脚本 `drag83.ps1 -Tag X -Out <dir> -TX 1200 -TY 400`（不按 Ctrl）；`stuck77.ps1` 降级为旧版（需 Ctrl）。
-- **issue / PR**：open issue **0**、open PR **0**，空跑。
-- **结论**：验收表里「能拖」「能吸附」两条在 run 85 上第一次同时成立，且不需要修饰键。本轮只改文档（`docs/HANDOFF.md`：§4 脚本表、§6 第 1 步、新增「拖动的硬纪律」；`docs/PROGRESS.md`：本节），**没动代码、没走 sync、不产生新构建**。
-- **遗留**：① 面板「点击不通」——panel 出现在 `1988,198` 但能否点、点 `#fold` 能否缩回，仍未验（HANDOFF §10 第 3/4 条）；② 下轮遇到「拖不动」先看 `%TEMP%\tako-drag.log` 的 `rect` / `inside` / `down` 三列，别再猜；③ 「吸附形态是一滩泥」仍不合格；④ 其余同 HANDOFF §10。
-
-## 2026-12-17 00:10 CST
-
-- **构建**：run 79（`49840356484`，head `e62c0fda`）success，`16:01:18 → 16:03:35 GMT`（`sync assets` run 18，输入 `2e7aa82e`）。包 `Tako-win-x64.zip` **15,145,887 B / Wed, 16 Dec 2026 16:03:30 GMT**（上一包 15,147,824 B / 15:33:38 GMT）。release API 的 `size` 与 HEAD `content-length` 一致。**注意：本段本身就是一次 sync 推送（`docs/PROGRESS.md` + `docs/HANDOFF.md`），它必然再触发一次 shell 构建；代码未动，新包应与 run 79 等价（判据看 exe 字节数，不看 zip 大小），下一轮顺手核掉即可。**
-- **本轮改了什么**：无代码改动，只有用户推的文档（`docs/HANDOFF.md` 新增、`docs/PROGRESS.md` 改）；sync 自身会显式起一次构建，所以多了 run 79。commit `2e7aa82e` → sync 提交 `e62c0fda`。
-- **包体积不能当代码变化判据（本轮新证据）**：解包 run 79 后 `Tako-win\tako-shell.exe` = **9,213,952 B**、`Tako-win\brain\Tako.exe` = **3,295,024 B**，与 run 78 的两个 exe 字节数完全一致；zip 却从 15,147,824 掉到 15,145,887（−1,937 B）。所以那 1,937 B 只来自 zip 元数据/压缩抖动。**判代码有没有变，看 exe 大小或二进制串（`Select-String`/`Contains`），不要看 zip 大小。**
-- **包健康**：`brain\Tako.exe` 里 `claude_runtime`、`codex_runtime`、`office`、`first_run` 四个串仍全部命中，run 78 的 `office.py` runtime 开关没有被这次重建丢掉。
-- **真机读数**：未变（本轮无代码改动，未在 VIBEBOOK 重跑；沿用 run 77 的 clamp 读数：`park` 右缘 2542、吸附 `2290,549 270×270` 余量 0 px）。
-- **下载通道实测（VIBEBOOK，`curl.exe`）**：**`ghfast.top` 已经不解析**——`Resolve-DnsName ghfast.top` 与 `-Server 223.5.5.5` 都回「DNS 名称不存在」，`curl` 报 `(6) Could not resolve host`；在 `vm` 上同样取不到 A 记录，出网代理 `CONNECT` 直接 502。**域名级失效，不是本机 DNS 抖动，也不是临时慢。**
-  - 可用：**`gh-proxy.com` 全量拉完 15,145,887 B / 109 s（约 139 KB/s），sha256 `AAD9C076A68B7D8B5FE849195D8AA04AA95B2C4CCF3EDB4BC662DE1D0777CB5B`**，与 release `size` 一致；range 0–2 MB 测速 188 KB/s。上一轮记的「1.5 KB/s」当时成立，现在不再成立。
-  - 其它：`ghproxy.net` 可用但慢（100 KB/s）；`gh.llkk.cc` 连接超时（21 s 无应答）；`github.moeyy.xyz` 域名不解析；`gh-proxy.net` 只回 302 空体；**裸 `github.com` 直连 538 B/s**（15 MB 等于拉不动）。
-- **issue / PR**：open issue **0**、open PR **0**，空跑，不开 PR、不 merge。
-- **结论**：run 79 绿；包内容与 run 78 等价（仅文档变更触发的重建），`office.py` 的 runtime 开关仍在包里；`docs/HANDOFF.md` 已落地 18,911 B。HANDOFF §4 里写死的默认下载命令（`ghfast.top`）已失效，本轮按「§4 属稳定内容不动」的规矩没有改它，只在 §10 追加了一条缺口，等用户决定换法。
-- **遗留**：① 换下载镜像（建议 `gh-proxy.com`，备 `ghproxy.net`），改 HANDOFF §4 的步骤 1/6 与 §11 速查；② 其余九条见 HANDOFF §10，本轮逐条核对均未完成、无状态变化。
 
 ## 已完成
 
