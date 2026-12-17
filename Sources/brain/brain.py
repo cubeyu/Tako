@@ -24,6 +24,13 @@ def _read(path):
     with contextlib.suppress(OSError, ValueError):
         found = json.loads(path.read_text(encoding="utf-8"))
         return found if isinstance(found, dict) else None
+    # A brain written before save() pinned its encoding came out in the ANSI code page — the custom preset's
+    # own name is Chinese — so the utf-8 read above raises, a brain that is on disk looks absent, and the
+    # panel asks for a model that is already saved. Read it once the way it was written; the next save
+    # rewrites it as utf-8. `mbcs` is a Windows-only codec, hence LookupError elsewhere.
+    with contextlib.suppress(OSError, ValueError, LookupError):
+        found = json.loads(path.read_bytes().decode("mbcs"))
+        return found if isinstance(found, dict) else None
     return None
 
 
@@ -53,7 +60,10 @@ def save(found):
     FILE.parent.mkdir(parents=True, exist_ok=True)
     part = FILE.with_name(FILE.name + ".part")
     fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as out:
+    # utf-8, spelled out: the platform default here is the ANSI code page on a Chinese Windows, and this
+    # file holds Chinese ("中转站" is the custom preset's name), so what save() wrote could never be read
+    # back by _read — the brain came back as no brain at all and the panel kept asking for a model.
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
         json.dump(found, out, ensure_ascii=False)
     os.chmod(part, 0o600)
     os.replace(part, FILE)
