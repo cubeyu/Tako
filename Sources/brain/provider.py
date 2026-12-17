@@ -165,7 +165,10 @@ def check(service, key, base_url="", model=""):
         # `{}` only proves the route exists: a relay that knows neither answers 400, and a 400 used to read as
         # "speaks Responses", so the panel said fine and Codex then failed on every single turn.
         _last_wire = "responses"
-        probe_model = wanted or "gpt-4o-mini"
+        # Nothing picked yet: probe with the first model the address listed. Falling back to gpt-4o-mini made a
+        # gateway that simply does not carry that model answer 400 twice, so "pick a model" was shown as
+        # "speaks neither wire" — the same red line as a broken request.
+        probe_model = wanted or (names[0] if names else "gpt-4o-mini")
         spoke, _ = _curl(f"{root}/responses", key,
                          json.dumps({"model": probe_model, "input": "hi", "max_output_tokens": 1}))
         if spoke != 200:
