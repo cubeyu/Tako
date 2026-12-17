@@ -122,12 +122,16 @@ def _curl(url, key, body=None):
     used to be reported as "cannot connect". The key goes in on stdin, never in an argument another process could see.
     Returns (status, body); status 0 when nothing answered."""
     curl = shutil.which("curl") or ("curl.exe" if os.name == "nt" else "/usr/bin/curl")
-    command = [curl, "-sS", "--max-time", "15", "-H", "@-", "-w", "\n%{http_code}", url]
+    # The request flags go in before `-H`, which must stay glued to its `@-`: an edit that inserted them
+    # one slot later split the pair, so curl read `-X` as the header and `POST` as a host — every POST probe
+    # came back 000 and a working gateway was reported as speaking neither wire.
+    command = [curl, "-sS", "--max-time", "15"]
     if body is not None:
-        command[5:5] = ["-X", "POST", "--data", body]
+        command += ["-X", "POST", "--data", body]
+    command += ["-H", "@-", "-w", "\n%{http_code}", url]
     headers = f"Authorization: Bearer {key}\n" + ("Content-Type: application/json\n" if body is not None else "")
     try:
-        done = subprocess.run(command, input=headers, capture_output=True, text=True, timeout=20)
+        done = subprocess.run(command, input=headers, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
     except (OSError, subprocess.SubprocessError):
         return 0, ""
     text, _, code = done.stdout.rpartition("\n")
