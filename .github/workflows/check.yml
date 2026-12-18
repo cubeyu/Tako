@@ -8,7 +8,7 @@ name: Crate check
 # `.ci/last-check.txt`, which is committed. That commit uses GITHUB_TOKEN, which GitHub does not replay
 # as a trigger, and `.ci/**` is excluded below anyway.
 #
-# The files under test are bigger than the writer's ~23 KB limit (`hands.rs`, `runner.rs`,
+# The files under test are bigger than the writer's ~23 KB limit (`hands.rs`, `goo.rs`, `runner.rs`,
 # `FREEFALL.md`), so this run takes them from one tarball instead of pasting them: the tarball's
 # SHA-256 is pinned here, every extracted file is hashed into the log, and those are the bytes that
 # were compiled.
@@ -23,8 +23,8 @@ permissions:
   contents: write
 
 env:
-  SRC_URL: https://aka.doubaocdn.com/s/lD61OtzcKC
-  SRC_SHA: b8103187718e4925f004df4b9c89733b5a2739a7c34bf94c425fa68a59176e15
+  SRC_URL: https://aka.doubaocdn.com/s/pAnIWFFdDT
+  SRC_SHA: ac505add7e7c9c360107958d050a3c60e595948d38b0ecd1fd20eb133c901277
 
 jobs:
   check:
@@ -54,6 +54,8 @@ jobs:
           $expected = @(
             'shell/src-tauri/src/agent.rs',
             'shell/src-tauri/src/hands.rs',
+            'shell/src-tauri/src/main.rs',
+            'shell/src-tauri/src/goo.rs',
             'shell/src-tauri/src/recorder/runner.rs',
             'shell/src-tauri/src/recorder/capture.rs',
             'shell/src-tauri/src/recorder/win_capture.rs',
@@ -96,7 +98,7 @@ jobs:
             "cargo:    $(& cargo --version)",
             "src.tgz:  $env:SRC_SHA"
           )
-          foreach ($f in @('agent.rs','hands.rs','main.rs')) {
+          foreach ($f in @('agent.rs','hands.rs','main.rs','goo.rs')) {
             $head += "src/$f : $((Get-FileHash "shell/src-tauri/src/$f" -Algorithm SHA256).Hash)"
           }
           foreach ($f in @('runner.rs','capture.rs','win_capture.rs','mod.rs')) {
