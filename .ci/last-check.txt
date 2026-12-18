@@ -1,17 +1,17 @@
-commit:   53782b8792422cd97df9dbc4ef75166efe6161b4
+commit:   d899a21bf9dd417d937543ab03a42c70c5205b73
 ref:      ci/freefall
-run:      50372484820
-when:     2026-12-18 19:33:22 UTC
+run:      50373441770
+when:     2026-12-18 19:38:42 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
-src.tgz:  ac505add7e7c9c360107958d050a3c60e595948d38b0ecd1fd20eb133c901277
+src.tgz:  2087cdc59f2287f145414214de969b4d55fff33a8b423f9dc12435e24d8bc807
 src/agent.rs : BC56DE0123233F974513F2566FD84D59FE59D22A0150A016C24ED6A3D03FF4B8
-src/hands.rs : D496217274EA58EF7FE842968B5FFACB2B6422420279507B2F84B79FDAE1275B
+src/hands.rs : A677FE5374B34F6F6537ACF90C2410B3EC135F2DCAB0510E189771E44E47F276
 src/main.rs : 7D90CF516C3FFFAB05F33BAFFE47E8C867B81D25A6463EDDB5FFEFEDBB253500
 src/goo.rs : 33953DFAA06D6A722A8B8B45C26E944B35766D95A88370C01C5D143B12B8A5B4
 recorder/runner.rs : D850DA2DA0A4C9407217F017E073755EC532D82E56C32DAE909C1D4D2BBCC08D
 recorder/capture.rs : E35D3B2D9895623E9C0B60D6F5F3373F95C0C0903EBBC0B190FA8FAC4C113D6A
-recorder/win_capture.rs : F5D1E56481CFC1CB9C32BE867D078D9C35AF91CA58E55037DB5614A51F038A70
+recorder/win_capture.rs : 656F50A0AD64BD1BBE8E57BBB6D5FA615CC35FBDC3613DFEFC6DB71BAF424733
 recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB2212831
 
 == cargo test ==
@@ -21,276 +21,276 @@ recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB22128
       Adding ureq v2.12.1 (available: v3.6.0)
       Adding windows v0.58.0 (available: v0.101.0)
  Downloading crates ...
-  Downloaded siphasher v1.0.5
-  Downloaded static_vcruntime v3.0.0
-  Downloaded stable_deref_trait v1.2.1
-  Downloaded string_cache_codegen v0.11.2
-  Downloaded windows-link v0.2.1
-  Downloaded windows-result v0.2.0
+  Downloaded adler2 v2.0.1
+  Downloaded time-core v0.1.9
+  Downloaded smallvec v1.16.6
+  Downloaded unicode-ident v1.0.27
   Downloaded vswhom v0.1.0
   Downloaded winapi-util v0.1.11
-  Downloaded strsim v0.11.1
-  Downloaded time-core v0.1.9
-  Downloaded windows-implement v0.60.2
-  Downloaded windows-result v0.4.1
-  Downloaded zerofrom v0.1.8
-  Downloaded alloc-no-stdlib v3.0.0
-  Downloaded windows-version v0.1.7
-  Downloaded zerofrom-derive v0.1.8
-  Downloaded windows-targets v0.52.6
-  Downloaded same-file v1.0.6
-  Downloaded windows-threading v0.2.1
-  Downloaded utf8_iter v1.1.0
-  Downloaded yoke-derive v0.8.4
-  Downloaded vswhom-sys v0.1.3
-  Downloaded windows-numerics v0.3.1
-  Downloaded typeid v1.0.3
-  Downloaded windows-link v0.101.0
-  Downloaded windows-implement v0.58.0
-  Downloaded webview2-com-macros v0.8.1
-  Downloaded windows-interface v0.59.3
-  Downloaded thiserror v2.0.21
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded adler2 v2.0.1
-  Downloaded smallvec v1.16.6
-  Downloaded alloc-stdlib v0.3.0
-  Downloaded windows-collections v0.3.2
-  Downloaded string_cache v0.11.0
-  Downloaded web-time v1.1.0
-  Downloaded webview2-com v0.39.1
-  Downloaded windows-strings v0.1.0
-  Downloaded block-buffer v0.12.3
-  Downloaded synstructure v0.14.0
-  Downloaded windows-strings v0.5.1
-  Downloaded bit-vec v0.10.2
-  Downloaded windows-interface v0.58.0
-  Downloaded writeable v0.6.4
-  Downloaded tauri-winres v0.3.7
-  Downloaded tinystr v0.8.5
-  Downloaded zmij v1.0.23
-  Downloaded version_check v0.9.5
-  Downloaded tauri-macros v2.8.1
-  Downloaded thiserror-impl v2.0.21
-  Downloaded walkdir v2.5.1
-  Downloaded zerovec-derive v0.11.7
-  Downloaded bit-set v0.11.1
-  Downloaded json-patch v5.0.0
-  Downloaded rustc-hash v2.1.5
-  Downloaded scopeguard v1.2.0
-  Downloaded web_atoms v0.3.0
-  Downloaded windows-core v0.62.2
-  Downloaded windows-future v0.3.2
-  Downloaded winreg v0.56.0
-  Downloaded mime v0.3.18
-  Downloaded tauri-build v2.8.1
-  Downloaded unicode-ident v1.0.27
-  Downloaded tauri-codegen v2.8.1
-  Downloaded urlpattern v0.6.0
-  Downloaded rustc_version v0.4.1
-  Downloaded tendril v0.5.1
-  Downloaded time-macros v0.2.32
-  Downloaded toml_parser v1.1.7+spec-1.1.0
   Downloaded toml_writer v1.2.0+spec-1.1.0
+  Downloaded webview2-com-macros v0.8.1
+  Downloaded block-buffer v0.12.3
+  Downloaded strsim v0.11.1
+  Downloaded rustc_version v0.4.1
+  Downloaded siphasher v1.0.5
+  Downloaded static_vcruntime v3.0.0
+  Downloaded string_cache_codegen v0.11.2
+  Downloaded scopeguard v1.2.0
+  Downloaded windows-result v0.4.1
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded schemars_derive v0.8.22
+  Downloaded typeid v1.0.3
+  Downloaded zerofrom v0.1.8
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
   Downloaded utf_types v1.0.0
-  Downloaded windows-core v0.58.0
+  Downloaded web_atoms v0.3.0
+  Downloaded windows-implement v0.58.0
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded windows-numerics v0.3.1
+  Downloaded windows-collections v0.3.2
+  Downloaded windows-targets v0.52.6
+  Downloaded rustc-hash v2.1.5
+  Downloaded same-file v1.0.6
+  Downloaded serde_spanned v1.1.3
+  Downloaded alloc-stdlib v0.3.0
+  Downloaded vswhom-sys v0.1.3
+  Downloaded windows-strings v0.1.0
+  Downloaded windows-link v0.101.0
+  Downloaded windows-link v0.2.1
+  Downloaded windows-strings v0.5.1
+  Downloaded windows-implement v0.60.2
+  Downloaded windows-interface v0.58.0
+  Downloaded windows-interface v0.59.3
+  Downloaded windows-threading v0.2.1
+  Downloaded tinystr v0.8.5
+  Downloaded synstructure v0.14.0
+  Downloaded thiserror v2.0.21
+  Downloaded version_check v0.9.5
+  Downloaded tauri-codegen v2.8.1
+  Downloaded webview2-com v0.39.1
+  Downloaded windows-future v0.3.2
+  Downloaded zmij v1.0.23
+  Downloaded bit-set v0.11.1
+  Downloaded alloc-no-stdlib v3.0.0
+  Downloaded utf8_iter v1.1.0
+  Downloaded windows-result v0.2.0
+  Downloaded windows-version v0.1.7
+  Downloaded string_cache v0.11.0
+  Downloaded walkdir v2.5.1
+  Downloaded yoke-derive v0.8.4
+  Downloaded zerovec-derive v0.11.7
+  Downloaded dunce v1.0.5
+  Downloaded dirs-sys v0.5.0
+  Downloaded bit-vec v0.10.2
+  Downloaded web-time v1.1.0
+  Downloaded writeable v0.6.4
+  Downloaded serde_repr v0.1.21
+  Downloaded form_urlencoded v1.2.3
+  Downloaded tauri-build v2.8.1
+  Downloaded tauri-macros v2.8.1
+  Downloaded time-macros v0.2.32
+  Downloaded urlpattern v0.6.0
+  Downloaded serialize-to-javascript v0.1.2
+  Downloaded thiserror-impl v2.0.21
+  Downloaded dpi v0.1.2
+  Downloaded json-patch v5.0.0
+  Downloaded percent-encoding v2.3.2
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded tendril v0.5.1
   Downloaded yoke v0.8.4
-  Downloaded anyhow v1.0.105
-  Downloaded litemap v0.8.3
-  Downloaded phf_macros v0.14.0
-  Downloaded socket2 v0.6.7
+  Downloaded darling_macro v0.24.1
   Downloaded tauri-runtime v2.13.1
-  Downloaded toml v1.2.3+spec-1.1.0
+  Downloaded windows-core v0.62.2
+  Downloaded winreg v0.56.0
   Downloaded tray-icon v0.27.0
-  Downloaded bitflags v2.13.2
-  Downloaded cargo-platform v0.3.3
-  Downloaded num-conv v0.2.2
-  Downloaded once_cell v1.21.4
-  Downloaded option-ext v0.2.0
-  Downloaded parking_lot_core v0.9.12
-  Downloaded precomputed-hash v0.1.1
-  Downloaded tauri-runtime-wry v2.14.0
-  Downloaded uuid v1.29.3
-  Downloaded base64 v0.22.1
+  Downloaded phf_macros v0.14.0
+  Downloaded tauri-winres v0.3.7
+  Downloaded litemap v0.8.3
   Downloaded lock_api v0.4.14
-  Downloaded proc-macro2 v1.0.107
-  Downloaded url v2.5.9
-  Downloaded zerotrie v0.2.5
-  Downloaded dyn-clone v1.0.20
-  Downloaded phf_generator v0.14.0
-  Downloaded serialize-to-javascript-impl v0.1.2
-  Downloaded typenum v1.20.1
-  Downloaded base64 v0.23.1
-  Downloaded memchr v2.8.4
-  Downloaded parking_lot v0.12.5
+  Downloaded toml v1.2.3+spec-1.1.0
+  Downloaded anyhow v1.0.105
+  Downloaded windows-core v0.58.0
+  Downloaded bitflags v2.13.2
+  Downloaded once_cell v1.21.4
+  Downloaded socket2 v0.6.7
+  Downloaded tauri-runtime-wry v2.14.0
   Downloaded phf_shared v0.14.0
-  Downloaded ureq v2.12.1
-  Downloaded log v0.4.35
-  Downloaded miniz_oxide v0.9.1
-  Downloaded zerovec v0.11.9
+  Downloaded cfg-if v1.0.5
+  Downloaded itoa v1.0.19
+  Downloaded crypto-common v0.2.2
+  Downloaded dtoa-short v0.3.5
+  Downloaded ident_case v1.0.1
+  Downloaded serialize-to-javascript-impl v0.1.2
+  Downloaded cssparser-macros v0.7.1
   Downloaded equivalent v1.0.3
   Downloaded fnv v1.0.7
-  Downloaded new_debug_unreachable v1.0.6
-  Downloaded plist v1.10.5
-  Downloaded unicode-segmentation v1.14.0
+  Downloaded url v2.5.9
+  Downloaded cargo-platform v0.3.3
+  Downloaded dyn-clone v1.0.20
   Downloaded heck v0.5.0
-  Downloaded ident_case v1.0.1
-  Downloaded markup5ever v0.40.0
-  Downloaded percent-encoding v2.3.2
-  Downloaded png v0.18.1
-  Downloaded potential_utf v0.1.6
-  Downloaded tauri-utils v2.11.1
-  Downloaded aho-corasick v1.1.5
-  Downloaded cssparser-macros v0.7.1
   Downloaded idna_adapter v1.2.2
-  Downloaded keyboard-types v0.8.3
-  Downloaded phf_codegen v0.14.0
-  Downloaded serialize-to-javascript v0.1.2
-  Downloaded winnow v1.0.5
-  Downloaded pin-project-lite v0.2.19
-  Downloaded quote v1.0.47
-  Downloaded raw-window-handle v0.6.2
-  Downloaded jsonptr v0.8.2
-  Downloaded powerfmt v0.2.1
-  Downloaded wry v0.58.2
-  Downloaded zlib-rs v0.6.10
-  Downloaded miniz_oxide v0.8.9
-  Downloaded mio v1.2.6
-  Downloaded muda v0.22.3
-  Downloaded time v0.3.55
-  Downloaded form_urlencoded v1.2.3
-  Downloaded dirs-sys v0.5.0
-  Downloaded serde_spanned v1.1.3
-  Downloaded syn v2.0.119
-  Downloaded tao v0.38.0
-  Downloaded crypto-common v0.2.2
-  Downloaded syn v3.0.10
-  Downloaded tauri v2.13.1
-  Downloaded dtoa-short v0.3.5
-  Downloaded darling_macro v0.24.1
-  Downloaded dpi v0.1.2
+  Downloaded uuid v1.29.3
+  Downloaded zerotrie v0.2.5
+  Downloaded base64 v0.22.1
   Downloaded dirs v7.0.0
-  Downloaded cfg-if v1.0.5
-  Downloaded fastrand v2.5.0
-  Downloaded itoa v1.0.19
-  Downloaded serde_derive_internals v0.29.1
-  Downloaded dtoa v1.0.11
-  Downloaded shlex v2.0.1
-  Downloaded glob v0.3.4
-  Downloaded byteorder v1.5.1
-  Downloaded windows_x86_64_msvc v0.52.6
-  Downloaded schemars v0.8.22
-  Downloaded schemars_derive v0.8.22
-  Downloaded dunce v1.0.5
-  Downloaded infer v0.22.0
-  Downloaded serde-untagged v0.1.9
-  Downloaded displaydoc v0.2.7
-  Downloaded cargo_metadata v0.23.1
-  Downloaded servo_arc v0.5.0
-  Downloaded cpufeatures v0.3.2
-  Downloaded embed-resource v3.0.12
-  Downloaded fdeflate v0.3.7
-  Downloaded serde_repr v0.1.21
-  Downloaded simd-adler32 v0.3.10
-  Downloaded digest v0.11.3
-  Downloaded foldhash v0.2.0
+  Downloaded base64 v0.23.1
+  Downloaded raw-window-handle v0.6.2
+  Downloaded typenum v1.20.1
+  Downloaded powerfmt v0.2.1
+  Downloaded memchr v2.8.4
+  Downloaded parking_lot_core v0.9.12
+  Downloaded quote v1.0.47
   Downloaded phf v0.14.0
-  Downloaded sha2 v0.11.3
-  Downloaded camino v1.2.6
-  Downloaded hybrid-array v0.4.16
+  Downloaded ureq v2.12.1
+  Downloaded zerovec v0.11.9
+  Downloaded mio v1.2.6
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded cpufeatures v0.3.2
+  Downloaded log v0.4.35
+  Downloaded tauri-utils v2.11.1
+  Downloaded phf_generator v0.14.0
+  Downloaded num-conv v0.2.2
+  Downloaded option-ext v0.2.0
+  Downloaded potential_utf v0.1.6
+  Downloaded phf_codegen v0.14.0
+  Downloaded winnow v1.0.5
+  Downloaded cargo_metadata v0.23.1
+  Downloaded displaydoc v0.2.7
+  Downloaded aho-corasick v1.1.5
+  Downloaded digest v0.11.3
+  Downloaded glob v0.3.4
+  Downloaded infer v0.22.0
+  Downloaded markup5ever v0.40.0
+  Downloaded pin-project-lite v0.2.19
+  Downloaded servo_arc v0.5.0
+  Downloaded dtoa v1.0.11
+  Downloaded plist v1.10.5
+  Downloaded serde-untagged v0.1.9
+  Downloaded serde_derive_internals v0.29.1
+  Downloaded zlib-rs v0.6.10
+  Downloaded fastrand v2.5.0
+  Downloaded fdeflate v0.3.7
+  Downloaded foldhash v0.2.0
+  Downloaded simd-adler32 v0.3.10
+  Downloaded wry v0.58.2
+  Downloaded embed-resource v3.0.12
+  Downloaded miniz_oxide v0.9.1
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded precomputed-hash v0.1.1
+  Downloaded proc-macro2 v1.0.107
+  Downloaded byteorder v1.5.1
   Downloaded cargo_toml v1.0.1
-  Downloaded crossbeam-utils v0.8.23
-  Downloaded find-msvc-tools v0.1.18
-  Downloaded libc v0.2.191
-  Downloaded quick-xml v0.42.0
   Downloaded deranged v0.5.9
   Downloaded erased-serde v0.4.12
-  Downloaded semver v1.0.28
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded keyboard-types v0.8.3
   Downloaded serde_with_macros v3.25.0
-  Downloaded cookie v0.18.4
-  Downloaded ctor v1.0.15
-  Downloaded selectors v0.41.0
-  Downloaded tokio v1.54.2
+  Downloaded sha2 v0.11.3
+  Downloaded time v0.3.55
+  Downloaded png v0.18.1
+  Downloaded semver v1.0.28
+  Downloaded shlex v2.0.1
+  Downloaded syn v2.0.119
+  Downloaded syn v3.0.10
+  Downloaded camino v1.2.6
+  Downloaded muda v0.22.3
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded regex v1.13.2
+  Downloaded schemars v0.8.22
+  Downloaded tao v0.38.0
+  Downloaded mime v0.3.18
+  Downloaded tauri v2.13.1
   Downloaded const-oid v0.10.3
   Downloaded cssparser v0.38.0
-  Downloaded getrandom v0.3.4
+  Downloaded serde_derive v1.0.230
   Downloaded icu_provider v2.4.0
   Downloaded serde_core v1.0.230
-  Downloaded serde_derive v1.0.230
-  Downloaded crc32fast v1.5.6
-  Downloaded getrandom v0.4.4
-  Downloaded icu_locale_core v2.4.0
-  Downloaded window-vibrancy v0.8.1
-  Downloaded ico v0.6.0
-  Downloaded icu_normalizer_data v2.4.0
-  Downloaded bytes v1.12.2
+  Downloaded cookie v0.18.4
+  Downloaded ctor v1.0.15
   Downloaded darling v0.24.1
-  Downloaded darling_core v0.24.1
-  Downloaded indexmap v2.15.0
-  Downloaded cfb v0.14.0
-  Downloaded derive_more v2.1.1
-  Downloaded derive_more-impl v2.1.1
-  Downloaded flate2 v1.1.11
-  Downloaded icu_collections v2.4.0
+  Downloaded getrandom v0.3.4
+  Downloaded getrandom v0.4.4
+  Downloaded hybrid-array v0.4.16
+  Downloaded parking_lot v0.12.5
+  Downloaded selectors v0.41.0
+  Downloaded bytes v1.12.2
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded jsonptr v0.8.2
+  Downloaded miniz_oxide v0.8.9
   Downloaded serde v1.0.230
+  Downloaded crc32fast v1.5.6
   Downloaded crossbeam-channel v0.5.17
+  Downloaded derive_more v2.1.1
+  Downloaded flate2 v1.1.11
+  Downloaded icu_locale_core v2.4.0
+  Downloaded ico v0.6.0
+  Downloaded darling_core v0.24.1
+  Downloaded cfb v0.14.0
+  Downloaded derive_more-impl v2.1.1
   Downloaded html5ever v0.40.1
+  Downloaded icu_collections v2.4.0
+  Downloaded indexmap v2.15.0
   Downloaded http v1.6.0
-  Downloaded regex v1.13.2
-  Downloaded serde_json v1.0.157
   Downloaded icu_properties v2.4.0
+  Downloaded serde_json v1.0.157
   Downloaded hashbrown v0.17.2
   Downloaded idna v1.1.0
   Downloaded cc v1.15.0
   Downloaded dom_query v0.30.0
   Downloaded icu_properties_data v2.4.0
   Downloaded serde_with v3.25.0
+  Downloaded quick-xml v0.42.0
+  Downloaded windows_x86_64_msvc v0.52.6
   Downloaded brotli-decompressor v6.4.2
   Downloaded regex-syntax v0.8.12
+  Downloaded tokio v1.54.2
   Downloaded icu_normalizer v2.4.0
+  Downloaded libc v0.2.191
   Downloaded regex-automata v0.4.19
   Downloaded brotli v9.1.6
-  Downloaded windows-sys v0.61.2
+  Downloaded window-vibrancy v0.8.1
   Downloaded windows-sys v0.101.0
+  Downloaded windows-sys v0.61.2
   Downloaded webview2-com-sys v0.39.1
-  Downloaded windows v0.58.0
   Downloaded windows v0.62.2
+  Downloaded windows v0.58.0
    Compiling proc-macro2 v1.0.107
-   Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
    Compiling serde_core v1.0.230
+   Compiling cfg-if v1.0.5
    Compiling icu_normalizer_data v2.4.0
    Compiling icu_properties_data v2.4.0
-   Compiling cfg-if v1.0.5
    Compiling siphasher v1.0.5
    Compiling phf_shared v0.14.0
    Compiling stable_deref_trait v1.2.1
-   Compiling fastrand v2.5.0
    Compiling thiserror v2.0.21
    Compiling syn v3.0.10
    Compiling syn v2.0.119
    Compiling windows-link v0.2.1
-   Compiling phf_generator v0.14.0
+   Compiling fastrand v2.5.0
    Compiling zmij v1.0.23
+   Compiling phf_generator v0.14.0
    Compiling smallvec v1.16.6
-   Compiling parking_lot_core v0.9.12
    Compiling memchr v2.8.4
+   Compiling parking_lot_core v0.9.12
    Compiling typeid v1.0.3
    Compiling serde v1.0.230
-   Compiling num-conv v0.2.2
    Compiling time-core v0.1.9
-   Compiling ident_case v1.0.1
-   Compiling itoa v1.0.19
-   Compiling strsim v0.11.1
+   Compiling num-conv v0.2.2
    Compiling erased-serde v0.4.12
    Compiling writeable v0.6.4
-   Compiling litemap v0.8.3
    Compiling utf_types v1.0.0
+   Compiling ident_case v1.0.1
+   Compiling strsim v0.11.1
+   Compiling itoa v1.0.19
+   Compiling litemap v0.8.3
+   Compiling synstructure v0.14.0
+   Compiling darling_core v0.24.1
+   Compiling utf8_iter v1.1.0
+   Compiling scopeguard v1.2.0
    Compiling new_debug_unreachable v1.0.6
    Compiling anyhow v1.0.105
-   Compiling synstructure v0.14.0
-   Compiling utf8_iter v1.1.0
-   Compiling darling_core v0.24.1
-   Compiling scopeguard v1.2.0
    Compiling lock_api v0.4.14
    Compiling windows-sys v0.61.2
    Compiling zerofrom-derive v0.1.8
@@ -311,33 +311,33 @@ recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB22128
    Compiling icu_provider v2.4.0
    Compiling darling_macro v0.24.1
    Compiling phf v0.14.0
-   Compiling phf_codegen v0.14.0
    Compiling string_cache_codegen v0.11.2
-   Compiling serde_json v1.0.157
-   Compiling darling v0.24.1
+   Compiling phf_codegen v0.14.0
    Compiling getrandom v0.4.4
+   Compiling darling v0.24.1
+   Compiling serde_json v1.0.157
    Compiling precomputed-hash v0.1.1
    Compiling serde_with_macros v3.25.0
    Compiling web_atoms v0.3.0
-   Compiling icu_normalizer v2.4.0
    Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
    Compiling parking_lot v0.12.5
    Compiling semver v1.0.28
-   Compiling winnow v1.0.5
    Compiling libc v0.2.191
+   Compiling winnow v1.0.5
    Compiling toml_parser v1.1.7+spec-1.1.0
-   Compiling idna_adapter v1.2.2
    Compiling string_cache v0.11.0
-   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling idna_adapter v1.2.2
    Compiling serde_spanned v1.1.3
-   Compiling toml_writer v1.2.0+spec-1.1.0
-   Compiling dtoa v1.0.11
-   Compiling log v0.4.35
+   Compiling toml_datetime v1.1.3+spec-1.1.0
    Compiling percent-encoding v2.3.2
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling log v0.4.35
    Compiling bitflags v2.13.2
-   Compiling form_urlencoded v1.2.3
+   Compiling dtoa v1.0.11
    Compiling dtoa-short v0.3.5
    Compiling toml v1.2.3+spec-1.1.0
+   Compiling form_urlencoded v1.2.3
    Compiling uuid v1.29.3
    Compiling idna v1.1.0
    Compiling windows-implement v0.60.2
@@ -346,82 +346,82 @@ recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB22128
    Compiling cssparser-macros v0.7.1
    Compiling tendril v0.5.1
    Compiling aho-corasick v1.1.5
-   Compiling windows-strings v0.5.1
    Compiling windows-result v0.4.1
+   Compiling windows-strings v0.5.1
    Compiling regex-syntax v0.8.12
-   Compiling alloc-no-stdlib v3.0.0
    Compiling camino v1.2.6
+   Compiling alloc-no-stdlib v3.0.0
    Compiling alloc-stdlib v0.3.0
    Compiling derive_more v2.1.1
    Compiling windows-core v0.62.2
-   Compiling cssparser v0.38.0
    Compiling markup5ever v0.40.0
-   Compiling regex-automata v0.4.19
+   Compiling cssparser v0.38.0
    Compiling url v2.5.9
+   Compiling regex-automata v0.4.19
    Compiling winapi-util v0.1.11
    Compiling serde_derive_internals v0.29.1
    Compiling servo_arc v0.5.0
-   Compiling web-time v1.1.0
-   Compiling fnv v1.0.7
    Compiling rustc-hash v2.1.5
-   Compiling equivalent v1.0.3
-   Compiling powerfmt v0.2.1
-   Compiling deranged v0.5.9
-   Compiling bit-vec v0.10.2
    Compiling schemars v0.8.22
    Compiling hashbrown v0.17.2
+   Compiling bit-vec v0.10.2
+   Compiling equivalent v1.0.3
+   Compiling deranged v0.5.9
+   Compiling web-time v1.1.0
+   Compiling fnv v1.0.7
+   Compiling powerfmt v0.2.1
+   Compiling cfb v0.14.0
    Compiling schemars_derive v0.8.22
    Compiling time v0.3.55
-   Compiling indexmap v2.15.0
-   Compiling bit-set v0.11.1
    Compiling regex v1.13.2
+   Compiling bit-set v0.11.1
+   Compiling indexmap v2.15.0
    Compiling selectors v0.41.0
-   Compiling cfb v0.14.0
    Compiling same-file v1.0.6
    Compiling html5ever v0.40.1
    Compiling brotli-decompressor v6.4.2
    Compiling jsonptr v0.8.2
    Compiling quick-xml v0.42.0
    Compiling cargo-platform v0.3.3
-   Compiling dunce v1.0.5
-   Compiling base64 v0.23.1
-   Compiling find-msvc-tools v0.1.18
-   Compiling bytes v1.12.2
-   Compiling shlex v2.0.1
    Compiling tauri-utils v2.11.1
+   Compiling bytes v1.12.2
    Compiling dyn-clone v1.0.20
+   Compiling find-msvc-tools v0.1.18
    Compiling foldhash v0.2.0
-   Compiling dom_query v0.30.0
-   Compiling http v1.6.0
+   Compiling base64 v0.23.1
+   Compiling dunce v1.0.5
+   Compiling shlex v2.0.1
    Compiling cc v1.15.0
    Compiling plist v1.10.5
+   Compiling dom_query v0.30.0
+   Compiling http v1.6.0
+   Compiling brotli v9.1.6
    Compiling cargo_metadata v0.23.1
    Compiling json-patch v5.0.0
-   Compiling brotli v9.1.6
-   Compiling serde-untagged v0.1.9
    Compiling walkdir v2.5.1
-   Compiling infer v0.22.0
+   Compiling serde-untagged v0.1.9
    Compiling urlpattern v0.6.0
+   Compiling infer v0.22.0
    Compiling serde_with v3.25.0
    Compiling windows-threading v0.2.1
    Compiling ctor v1.0.15
-   Compiling glob v0.3.4
    Compiling simd-adler32 v0.3.10
+   Compiling glob v0.3.4
    Compiling windows-future v0.3.2
    Compiling vswhom-sys v0.1.3
    Compiling windows-numerics v0.3.1
    Compiling windows-collections v0.3.2
    Compiling time-macros v0.2.32
-   Compiling adler2 v2.0.1
-   Compiling crossbeam-utils v0.8.23
-   Compiling typenum v1.20.1
    Compiling crc32fast v1.5.6
-   Compiling windows v0.62.2
+   Compiling typenum v1.20.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling adler2 v2.0.1
    Compiling hybrid-array v0.4.16
+   Compiling windows v0.62.2
    Compiling dpi v0.1.2
    Compiling webview2-com-sys v0.39.1
-   Compiling windows_x86_64_msvc v0.52.6
    Compiling version_check v0.9.5
+   Compiling windows_x86_64_msvc v0.52.6
    Compiling cookie v0.18.4
    Compiling miniz_oxide v0.9.1
    Compiling raw-window-handle v0.6.2
@@ -439,18 +439,18 @@ recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB22128
    Compiling winreg v0.56.0
    Compiling webview2-com-macros v0.8.1
    Compiling windows-version v0.1.7
-   Compiling heck v0.5.0
    Compiling const-oid v0.10.3
+   Compiling heck v0.5.0
    Compiling option-ext v0.2.0
    Compiling dirs-sys v0.5.0
    Compiling digest v0.11.3
    Compiling embed-resource v3.0.12
    Compiling png v0.18.1
    Compiling windows-targets v0.52.6
-   Compiling wry v0.58.2
+   Compiling tauri-runtime v2.13.1
    Compiling byteorder v1.5.1
    Compiling muda v0.22.3
-   Compiling tauri-runtime v2.13.1
+   Compiling wry v0.58.2
    Compiling ico v0.6.0
    Compiling webview2-com v0.39.1
    Compiling sha2 v0.11.3
@@ -460,18 +460,18 @@ recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB22128
    Compiling tauri v2.13.1
    Compiling keyboard-types v0.8.3
    Compiling cargo_toml v1.0.1
-   Compiling unicode-segmentation v1.14.0
    Compiling tray-icon v0.27.0
+   Compiling static_vcruntime v3.0.0
+   Compiling unicode-segmentation v1.14.0
    Compiling tauri-runtime-wry v2.14.0
    Compiling getrandom v0.3.4
-   Compiling static_vcruntime v3.0.0
-   Compiling tao v0.38.0
    Compiling tauri-build v2.8.1
+   Compiling tao v0.38.0
    Compiling windows-strings v0.1.0
    Compiling tauri-codegen v2.8.1
-   Compiling serialize-to-javascript-impl v0.1.2
    Compiling windows-interface v0.58.0
    Compiling windows-implement v0.58.0
+   Compiling serialize-to-javascript-impl v0.1.2
    Compiling pin-project-lite v0.2.19
    Compiling tokio v1.54.2
    Compiling serialize-to-javascript v0.1.2
@@ -480,155 +480,638 @@ recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB22128
    Compiling tauri-macros v2.8.1
    Compiling window-vibrancy v0.8.1
    Compiling serde_repr v0.1.21
-   Compiling once_cell v1.21.4
-   Compiling mime v0.3.18
    Compiling base64 v0.22.1
+   Compiling mime v0.3.18
+   Compiling once_cell v1.21.4
    Compiling ureq v2.12.1
    Compiling windows v0.58.0
-error[E0432]: unresolved imports `windows::Win32::UI::WindowsAndMessaging::PrintWindow`, `windows::Win32::UI::WindowsAndMessaging::PRINT_WINDOW_FLAGS`
-  --> src\recorder\win_capture.rs:35:62
+warning: struct `TodayResponse` is never constructed
+  --> src\recorder\api.rs:38:12
    |
-35 | use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PrintWindow, PRINT_WINDOW_FLAGS};
-   |                                                              ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^ no `PRINT_WINDOW_FLAGS` in `Win32::UI::WindowsAndMessaging`
-   |                                                              |
-   |                                                              no `PrintWindow` in `Win32::UI::WindowsAndMessaging`
+38 | pub struct TodayResponse {
+   |            ^^^^^^^^^^^^^
    |
-help: a similar name exists in the module
-   |
-35 - use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PrintWindow, PRINT_WINDOW_FLAGS};
-35 + use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PrintWindow, ANIMATE_WINDOW_FLAGS};
-   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-error[E0308]: mismatched types
-   --> src\hands.rs:477:19
+warning: struct `SearchResponse` is never constructed
+  --> src\recorder\api.rs:51:12
+   |
+51 | pub struct SearchResponse {
+   |            ^^^^^^^^^^^^^^
+
+warning: struct `SpanResponse` is never constructed
+  --> src\recorder\api.rs:59:12
+   |
+59 | pub struct SpanResponse {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseRequest` is never constructed
+  --> src\recorder\api.rs:68:12
+   |
+68 | pub struct PauseRequest {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseResponse` is never constructed
+  --> src\recorder\api.rs:73:12
+   |
+73 | pub struct PauseResponse {
+   |            ^^^^^^^^^^^^^
+
+warning: fields `id`, `at`, `app`, `title`, and `shot` are never read
+  --> src\recorder\api.rs:86:9
+   |
+85 | pub struct TimelineItem {
+   |            ------------ fields in this struct
+86 |     pub id: i64,
+   |         ^^
+87 |     pub at: SystemTime,
+   |         ^^
+88 |     pub app: String,
+   |         ^^^
+89 |     pub title: String,
+   |         ^^^^^
+...
+92 |     pub shot: Option<ShotRef>,
+   |         ^^^^
+   |
+   = note: `TimelineItem` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variant `Evidence` is never constructed
+   --> src\recorder\api.rs:100:5
     |
-477 |             hwnd: win.id(),
-    |                   ^^^^^^^^ expected `isize`, found `i64`
+ 99 | pub enum Kind {
+    |          ---- variant in this enum
+100 |     Evidence,
+    |     ^^^^^^^^
+    |
+    = note: `Kind` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
 
-Some errors have detailed explanations: E0308, E0432.
-For more information about an error, try `rustc --explain E0308`.
-error: could not compile `tako-shell` (bin "tako-shell" test) due to 2 previous errors
-TEST_EXIT=101
+warning: method `as_str` is never used
+   --> src\recorder\api.rs:105:12
+    |
+104 | impl Kind {
+    | --------- method in this implementation
+105 |     pub fn as_str(self) -> &'static str {
+    |            ^^^^^^
+
+warning: fields `id`, `width`, `height`, `bytes`, `phash`, and `available` are never read
+   --> src\recorder\api.rs:130:9
+    |
+129 | pub struct ShotRef {
+    |            ------- fields in this struct
+130 |     pub id: i64,
+    |         ^^
+...
+134 |     pub width: u32,
+    |         ^^^^^
+135 |     pub height: u32,
+    |         ^^^^^^
+136 |     pub bytes: u64,
+    |         ^^^^^
+137 |     pub phash: String,
+    |         ^^^^^
+...
+140 |     pub available: bool,
+    |         ^^^^^^^^^
+    |
+    = note: `ShotRef` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `Hit` is never constructed
+   --> src\recorder\api.rs:146:12
+    |
+146 | pub struct Hit {
+    |            ^^^
+
+warning: struct `SpanSegment` is never constructed
+   --> src\recorder\api.rs:160:12
+    |
+160 | pub struct SpanSegment {
+    |            ^^^^^^^^^^^
+
+warning: struct `StepShots` is never constructed
+   --> src\recorder\api.rs:174:12
+    |
+174 | pub struct StepShots {
+    |            ^^^^^^^^^
+
+warning: method `is_complete` is never used
+   --> src\recorder\api.rs:189:12
+    |
+185 | impl StepShots {
+    | -------------- method in this implementation
+...
+189 |     pub fn is_complete(&self) -> bool {
+    |            ^^^^^^^^^^^
+
+warning: variants `DxgiDuplication` and `WgcWindow` are never constructed
+  --> src\recorder\capture.rs:33:5
+   |
+32 | pub enum Backend {
+   |          ------- variants in this enum
+33 |     DxgiDuplication,
+   |     ^^^^^^^^^^^^^^^
+34 |     WgcWindow,
+   |     ^^^^^^^^^
+   |
+   = note: `Backend` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: trait `TimelineDevice` is never used
+  --> src\recorder\device.rs:27:11
+   |
+27 | pub trait TimelineDevice {
+   |           ^^^^^^^^^^^^^^
+
+warning: enum `DeviceError` is never used
+  --> src\recorder\device.rs:42:10
+   |
+42 | pub enum DeviceError {
+   |          ^^^^^^^^^^^
+
+warning: struct `LocalOnly` is never constructed
+  --> src\recorder\device.rs:54:12
+   |
+54 | pub struct LocalOnly;
+   |            ^^^^^^^^^
+
+warning: struct `E2ePlan` is never constructed
+  --> src\recorder\device.rs:72:12
+   |
+72 | pub struct E2ePlan {
+   |            ^^^^^^^
+
+warning: constant `E2E` is never used
+  --> src\recorder\device.rs:83:11
+   |
+83 | pub const E2E: E2ePlan = E2ePlan {
+   |           ^^^
+
+warning: variants `Frame`, `Step`, `Paused`, `Resumed`, and `Purged` are never constructed
+  --> src\recorder\event.rs:37:5
+   |
+35 | pub enum Event {
+   |          ----- variants in this enum
+36 |     /// A frame reached the store.
+37 |     Frame(FrameEvent),
+   |     ^^^^^
+38 |     /// One step of a task finished, with the ids of its before/after frames.
+39 |     Step(StepEvent),
+   |     ^^^^
+40 |     Paused { at: SystemTime, by: PauseSource, since: SystemTime },
+   |     ^^^^^^
+41 |     Resumed { at: SystemTime, by: PauseSource },
+   |     ^^^^^^^
+42 |     /// Retention or the ring buffer removed something.
+43 |     Purged { at: SystemTime, removed: u32, reason: PurgeReason },
+   |     ^^^^^^
+   |
+   = note: `Event` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variants `Goo`, `Api`, `Restore`, and `System` are never constructed
+  --> src\recorder\event.rs:85:5
+   |
+83 | pub enum PauseSource {
+   |          ----------- variants in this enum
+84 |     /// Clicking the octopus.
+85 |     Goo,
+   |     ^^^
+86 |     /// `POST /timeline/pause`.
+87 |     Api,
+   |     ^^^
+88 |     /// Coming up after a restart with `paused = 1`.
+89 |     Restore,
+   |     ^^^^^^^
+90 |     /// Running out of disk or the feature being turned off.
+91 |     System,
+   |     ^^^^^^
+   |
+   = note: `PauseSource` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variants `Retention`, `Ring`, and `User` are never constructed
+  --> src\recorder\event.rs:96:5
+   |
+95 | pub enum PurgeReason {
+   |          ----------- variants in this enum
+96 |     Retention,
+   |     ^^^^^^^^^
+97 |     Ring,
+   |     ^^^^
+98 |     User,
+   |     ^^^^
+   |
+   = note: `PurgeReason` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `task_retention`, `ambient_retention`, `ring_max_frames`, and `ring_max_bytes` are never read
+   --> src\recorder\policy.rs:113:9
+    |
+102 | pub struct Privacy {
+    |            ------- fields in this struct
+...
+113 |     pub task_retention: Duration,
+    |         ^^^^^^^^^^^^^^
+...
+116 |     pub ambient_retention: Duration,
+    |         ^^^^^^^^^^^^^^^^^
+...
+120 |     pub ring_max_frames: usize,
+    |         ^^^^^^^^^^^^^^^
+121 |     pub ring_max_bytes: u64,
+    |         ^^^^^^^^^^^^^^
+    |
+    = note: `Privacy` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `retention` is never used
+   --> src\recorder\policy.rs:217:12
+    |
+167 | impl Privacy {
+    | ------------ method in this implementation
+...
+217 |     pub fn retention(&self) -> Duration {
+    |            ^^^^^^^^^
+
+warning: method `allows` is never used
+   --> src\recorder\policy.rs:236:12
+    |
+233 | impl Decision {
+    | ------------- method in this implementation
+...
+236 |     pub fn allows(self) -> bool {
+    |            ^^^^^^
+
+warning: constant `AMBIENT_PROBE` is never used
+  --> src\recorder\runner.rs:38:11
+   |
+38 | pub const AMBIENT_PROBE: Duration = Duration::from_secs(5);
+   |           ^^^^^^^^^^^^^
+
+warning: field `id` is never read
+  --> src\recorder\runner.rs:65:9
+   |
+64 | pub struct ShotTaken {
+   |            --------- field in this struct
+65 |     pub id: Option<i64>,
+   |         ^^
+   |
+   = note: `ShotTaken` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `EventSink` is never constructed
+   --> src\recorder\runner.rs:250:12
+    |
+250 | pub struct EventSink<W: Write> {
+    |            ^^^^^^^^^
+
+warning: associated items `new` and `emit` are never used
+   --> src\recorder\runner.rs:256:12
+    |
+255 | impl<W: Write> EventSink<W> {
+    | --------------------------- associated items in this implementation
+256 |     pub fn new(out: W) -> EventSink<W> {
+    |            ^^^
+...
+260 |     pub fn emit(&mut self, event: &Event) -> io::Result<()> {
+    |            ^^^^
+
+warning: struct `Recorder` is never constructed
+   --> src\recorder\runner.rs:302:12
+    |
+302 | pub struct Recorder<'a> {
+    |            ^^^^^^^^
+
+warning: methods `tick`, `run_forever`, `pause`, and `sweep` are never used
+   --> src\recorder\runner.rs:314:12
+    |
+311 | impl<'a> Recorder<'a> {
+    | --------------------- methods in this implementation
+...
+314 |     pub fn tick(&mut self) -> Result<bool, String> {
+    |            ^^^^
+...
+325 |     pub fn run_forever(&mut self) -> ! {
+    |            ^^^^^^^^^^^
+...
+343 |     pub fn pause(&mut self, paused: bool, by: PauseSource) {
+    |            ^^^^^
+...
+356 |     pub fn sweep(&mut self) -> u32 {
+    |            ^^^^^
+
+warning: struct `Record` is never constructed
+  --> src\recorder\store.rs:37:12
+   |
+37 | pub struct Record {
+   |            ^^^^^^
+
+warning: enum `Phase` is never used
+  --> src\recorder\store.rs:57:10
+   |
+57 | pub enum Phase {
+   |          ^^^^^
+
+warning: method `as_str` is never used
+  --> src\recorder\store.rs:63:12
+   |
+62 | impl Phase {
+   | ---------- method in this implementation
+63 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: struct `Segment` is never constructed
+  --> src\recorder\store.rs:74:12
+   |
+74 | pub struct Segment {
+   |            ^^^^^^^
+
+warning: enum `StoreError` is never used
+  --> src\recorder\store.rs:86:10
+   |
+86 | pub enum StoreError {
+   |          ^^^^^^^^^^
+
+warning: trait `TimelineStore` is never used
+  --> src\recorder\store.rs:96:11
+   |
+96 | pub trait TimelineStore {
+   |           ^^^^^^^^^^^^^
+
+warning: constant `SCHEMA` is never used
+   --> src\recorder\store.rs:124:11
+    |
+124 | pub const SCHEMA: &str = r#"
+    |           ^^^^^^
+
+warning: associated function `from_policy` is never used
+   --> src\recorder\store.rs:193:12
+    |
+188 | impl Ring {
+    | --------- associated function in this implementation
+...
+193 |     pub fn from_policy(privacy: &Privacy) -> Ring {
+    |            ^^^^^^^^^^^
+
+warning: function `frame_path` is never used
+   --> src\recorder\store.rs:222:8
+    |
+222 | pub fn frame_path(root: &Path, at: SystemTime, id: i64) -> PathBuf {
+    |        ^^^^^^^^^^
+
+warning: function `local_parts` is never used
+   --> src\recorder\store.rs:231:4
+    |
+231 | fn local_parts(_at: SystemTime) -> (i32, u32, u32, u32) {
+    |    ^^^^^^^^^^^
+
+warning: trait `Crypto` is never used
+   --> src\recorder\store.rs:238:11
+    |
+238 | pub trait Crypto {
+    |           ^^^^^^
+
+warning: struct `Dpapi` is never constructed
+   --> src\recorder\store.rs:245:12
+    |
+245 | pub struct Dpapi;
+    |            ^^^^^
+
+warning: struct `SqliteStore` is never constructed
+   --> src\recorder\store.rs:264:12
+    |
+264 | pub struct SqliteStore {
+    |            ^^^^^^^^^^^
+
+warning: variants `Uia` and `Ocr` are never constructed
+  --> src\recorder\text.rs:43:5
+   |
+42 | pub enum TextKind {
+   |          -------- variants in this enum
+43 |     Uia,
+   |     ^^^
+44 |     Ocr,
+   |     ^^^
+   |
+   = note: `TextKind` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `clipped` is never used
+  --> src\recorder\text.rs:63:12
+   |
+58 | impl WindowText {
+   | --------------- associated function in this implementation
+...
+63 |     pub fn clipped(text: String, kind: TextKind) -> WindowText {
+   |            ^^^^^^^
+
+warning: variants `Empty` and `WindowGone` are never constructed
+  --> src\recorder\text.rs:75:5
+   |
+72 | pub enum TextError {
+   |          --------- variants in this enum
+...
+75 |     Empty,
+   |     ^^^^^
+76 |     /// The window went away mid-walk.
+77 |     WindowGone,
+   |     ^^^^^^^^^^
+   |
+   = note: `TextError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `max_chars` is never read
+  --> src\recorder\text.rs:93:9
+   |
+92 | pub struct UiaText {
+   |            ------- field in this struct
+93 |     pub max_chars: usize,
+   |         ^^^^^^^^^
+
+warning: fields `exe` and `timeout` are never read
+   --> src\recorder\text.rs:119:9
+    |
+118 | pub struct OcrProcess {
+    |            ---------- fields in this struct
+119 |     pub exe: PathBuf,
+    |         ^^^
+120 |     pub timeout: Duration,
+    |         ^^^^^^^
+
+warning: method `path` is never used
+   --> src\recorder\text.rs:141:12
+    |
+123 | impl OcrProcess {
+    | --------------- method in this implementation
+...
+141 |     pub fn path(&self) -> &Path {
+    |            ^^^^
+
+warning: field `surface` is never read
+  --> src\recorder\win_capture.rs:64:9
+   |
+63 | pub struct GdiCapture {
+   |            ---------- field in this struct
+64 |     pub surface: Surface,
+   |         ^^^^^^^
+
+warning: `tako-shell` (bin "tako-shell" test) generated 51 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 46s
+     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/2c5d2eb66f5f28f2\out\tako_shell-2c5d2eb66f5f28f2.exe)
+
+running 36 tests
+test agent::tests::exit_code_decides_the_resting_face ... ok
+test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
+test agent::tests::mapped_states_are_page_states ... ok
+test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::the_flag_is_what_hands_reads ... ok
+test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
+test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
+test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
+test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
+test recorder::api::tests::inference_without_sources_is_dropped ... ok
+test recorder::api::tests::limits_are_clamped ... ok
+test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
+test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
+test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
+test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
+test recorder::event::tests::error_lines_never_look_like_frames ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
+test recorder::event::tests::quote_escapes_what_json_requires ... ok
+test recorder::phash::tests::first_frame_always_counts ... ok
+test recorder::phash::tests::hex_round_trips ... ok
+test recorder::phash::tests::flat_frames_hash_the_same ... ok
+test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::policy::tests::default_is_closed_and_paused ... ok
+test recorder::policy::tests::enabling_does_not_start_looking ... ok
+test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
+test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
+test recorder::runner::tests::args_accept_the_documented_flags ... ok
+test agent::tests::no_client_means_no_session ... ok
+test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
+test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
+test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
+test recorder::store::tests::ring_evicts_oldest_first ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
+test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
+test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
+test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+TEST_EXIT=0
 
 == cargo check ==
     Checking serde_core v1.0.230
     Checking windows-link v0.2.1
     Checking zerofrom v0.1.8
     Checking stable_deref_trait v1.2.1
-    Checking litemap v0.8.3
+    Checking memchr v2.8.4
     Checking writeable v0.6.4
     Checking yoke v0.8.4
-    Checking utf_types v1.0.0
-    Checking memchr v2.8.4
+    Checking litemap v0.8.3
     Checking zerovec v0.11.9
-    Checking utf8_iter v1.1.0
+    Checking utf_types v1.0.0
     Checking zerotrie v0.2.5
+    Checking utf8_iter v1.1.0
     Checking smallvec v1.16.6
+    Checking windows-strings v0.5.1
     Checking tinystr v0.8.5
     Checking potential_utf v0.1.6
     Checking windows-result v0.4.1
-    Checking icu_collections v2.4.0
     Checking icu_locale_core v2.4.0
-    Checking windows-strings v0.5.1
-    Checking icu_properties_data v2.4.0
-    Checking windows-core v0.62.2
+    Checking icu_collections v2.4.0
     Checking icu_normalizer_data v2.4.0
+    Checking windows-core v0.62.2
+    Checking icu_properties_data v2.4.0
     Checking windows-sys v0.61.2
     Checking itoa v1.0.19
     Checking windows-threading v0.2.1
-    Checking icu_provider v2.4.0
     Checking percent-encoding v2.3.2
+    Checking icu_provider v2.4.0
     Checking form_urlencoded v1.2.3
-    Checking icu_normalizer v2.4.0
-    Checking icu_properties v2.4.0
-    Checking serde v1.0.230
     Checking thiserror v2.0.21
     Checking zmij v1.0.23
+    Checking icu_normalizer v2.4.0
+    Checking serde v1.0.230
+    Checking icu_properties v2.4.0
     Checking windows-future v0.3.2
     Checking windows-collections v0.3.2
     Checking windows-numerics v0.3.1
-    Checking num-conv v0.2.2
-    Checking deranged v0.5.9
-    Checking idna_adapter v1.2.2
     Checking powerfmt v0.2.1
-    Checking idna v1.1.0
+    Checking deranged v0.5.9
     Checking time-core v0.1.9
-    Checking url v2.5.9
+    Checking num-conv v0.2.2
     Checking windows v0.62.2
-    Checking serde_json v1.0.157
-    Checking time v0.3.55
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking url v2.5.9
     Checking dpi v0.1.2
+    Checking time v0.3.55
+    Checking serde_json v1.0.157
     Checking aho-corasick v1.1.5
-    Checking bytes v1.12.2
     Checking alloc-no-stdlib v3.0.0
+    Checking bytes v1.12.2
     Checking regex-syntax v0.8.12
-    Checking alloc-stdlib v0.3.0
     Checking winapi-util v0.1.11
+    Checking alloc-stdlib v0.3.0
     Checking typeid v1.0.3
     Checking crossbeam-utils v0.8.23
     Checking uuid v1.29.3
     Checking bitflags v2.13.2
+    Checking siphasher v1.0.5
+    Checking cfg-if v1.0.5
+    Checking log v0.4.35
+    Checking web-time v1.1.0
     Checking fnv v1.0.7
     Checking winnow v1.0.5
-    Checking cfg-if v1.0.5
-    Checking equivalent v1.0.3
     Checking raw-window-handle v0.6.2
-    Checking web-time v1.1.0
-    Checking siphasher v1.0.5
     Checking hashbrown v0.17.2
-    Checking log v0.4.35
-    Checking phf_shared v0.14.0
+    Checking equivalent v1.0.3
     Checking toml_parser v1.1.7+spec-1.1.0
-    Checking indexmap v2.15.0
     Checking regex-automata v0.4.19
     Checking cfb v0.14.0
+    Checking indexmap v2.15.0
+    Checking phf_shared v0.14.0
     Checking erased-serde v0.4.12
     Checking crossbeam-channel v0.5.17
-    Checking same-file v1.0.6
-    Checking http v1.6.0
     Checking brotli-decompressor v6.4.2
     Checking windows_x86_64_msvc v0.52.6
-    Checking jsonptr v0.8.2
+    Checking same-file v1.0.6
+    Checking http v1.6.0
     Checking regex v1.13.2
-    Checking toml_datetime v1.1.3+spec-1.1.0
+    Checking jsonptr v0.8.2
     Checking serde_spanned v1.1.3
+    Checking toml_datetime v1.1.3+spec-1.1.0
     Checking quick-xml v0.42.0
     Checking windows-version v0.1.7
-    Checking scopeguard v1.2.0
-    Checking dunce v1.0.5
     Checking toml_writer v1.2.0+spec-1.1.0
     Checking base64 v0.23.1
-    Checking toml v1.2.3+spec-1.1.0
+    Checking dunce v1.0.5
+    Checking scopeguard v1.2.0
     Checking lock_api v0.4.14
+    Checking toml v1.2.3+spec-1.1.0
     Checking plist v1.10.5
     Checking parking_lot_core v0.9.12
     Checking anyhow v1.0.105
-    Checking brotli v9.1.6
     Checking json-patch v5.0.0
+    Checking brotli v9.1.6
     Checking urlpattern v0.6.0
-    Checking windows-targets v0.52.6
     Checking cookie v0.18.4
     Checking walkdir v2.5.1
+    Checking windows-targets v0.52.6
     Checking serde-untagged v0.1.9
-    Checking infer v0.22.0
     Checking phf v0.14.0
+    Checking infer v0.22.0
     Checking serde_with v3.25.0
     Checking semver v1.0.28
-    Checking ctor v1.0.15
     Checking glob v0.3.4
     Checking windows-link v0.101.0
+    Checking ctor v1.0.15
     Checking windows-sys v0.101.0
     Checking libc v0.2.191
     Checking windows-result v0.2.0
     Checking parking_lot v0.12.5
     Checking keyboard-types v0.8.3
     Checking unicode-segmentation v1.14.0
-    Checking tauri-utils v2.11.1
     Checking option-ext v0.2.0
     Checking muda v0.22.3
     Checking dirs-sys v0.5.0
     Checking windows-strings v0.1.0
     Checking pin-project-lite v0.2.19
+    Checking tauri-utils v2.11.1
     Checking tokio v1.54.2
     Checking tray-icon v0.27.0
     Checking windows-core v0.58.0
@@ -649,29 +1132,611 @@ TEST_EXIT=101
     Checking wry v0.58.2
     Checking tauri-runtime-wry v2.14.0
     Checking tauri v2.13.1
-error[E0432]: unresolved imports `windows::Win32::UI::WindowsAndMessaging::PrintWindow`, `windows::Win32::UI::WindowsAndMessaging::PRINT_WINDOW_FLAGS`
-  --> src\recorder\win_capture.rs:35:62
+warning: function `last_note` is never used
+  --> src\agent.rs:77:8
    |
-35 | use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PrintWindow, PRINT_WINDOW_FLAGS};
-   |                                                              ^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^ no `PRINT_WINDOW_FLAGS` in `Win32::UI::WindowsAndMessaging`
-   |                                                              |
-   |                                                              no `PrintWindow` in `Win32::UI::WindowsAndMessaging`
+77 | pub fn last_note() -> Option<&'static str> {
+   |        ^^^^^^^^^
    |
-help: a similar name exists in the module
-   |
-35 - use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PrintWindow, PRINT_WINDOW_FLAGS};
-35 + use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, PrintWindow, ANIMATE_WINDOW_FLAGS};
-   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
 
-error[E0308]: mismatched types
-   --> src\hands.rs:477:19
+warning: constant `CHUNK_CHARS` is never used
+  --> src\recorder\api.rs:30:11
+   |
+30 | pub const CHUNK_CHARS: usize = 4000;
+   |           ^^^^^^^^^^^
+
+warning: constant `DEFAULT_LIMIT` is never used
+  --> src\recorder\api.rs:33:11
+   |
+33 | pub const DEFAULT_LIMIT: u32 = 20;
+   |           ^^^^^^^^^^^^^
+
+warning: constant `MAX_LIMIT` is never used
+  --> src\recorder\api.rs:34:11
+   |
+34 | pub const MAX_LIMIT: u32 = 100;
+   |           ^^^^^^^^^
+
+warning: struct `TodayResponse` is never constructed
+  --> src\recorder\api.rs:38:12
+   |
+38 | pub struct TodayResponse {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `SearchResponse` is never constructed
+  --> src\recorder\api.rs:51:12
+   |
+51 | pub struct SearchResponse {
+   |            ^^^^^^^^^^^^^^
+
+warning: struct `SpanResponse` is never constructed
+  --> src\recorder\api.rs:59:12
+   |
+59 | pub struct SpanResponse {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseRequest` is never constructed
+  --> src\recorder\api.rs:68:12
+   |
+68 | pub struct PauseRequest {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseResponse` is never constructed
+  --> src\recorder\api.rs:73:12
+   |
+73 | pub struct PauseResponse {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `TimelineItem` is never constructed
+  --> src\recorder\api.rs:85:12
+   |
+85 | pub struct TimelineItem {
+   |            ^^^^^^^^^^^^
+
+warning: enum `Kind` is never used
+  --> src\recorder\api.rs:99:10
+   |
+99 | pub enum Kind {
+   |          ^^^^
+
+warning: method `as_str` is never used
+   --> src\recorder\api.rs:105:12
     |
-477 |             hwnd: win.id(),
-    |                   ^^^^^^^^ expected `isize`, found `i64`
+104 | impl Kind {
+    | --------- method in this implementation
+105 |     pub fn as_str(self) -> &'static str {
+    |            ^^^^^^
 
-Some errors have detailed explanations: E0308, E0432.
-For more information about an error, try `rustc --explain E0308`.
-error: could not compile `tako-shell` (bin "tako-shell") due to 2 previous errors
+warning: method `is_admissible` is never used
+   --> src\recorder\api.rs:117:12
+    |
+113 | impl TimelineItem {
+    | ----------------- method in this implementation
+...
+117 |     pub fn is_admissible(&self) -> bool {
+    |            ^^^^^^^^^^^^^
 
-EXIT=101
+warning: struct `ShotRef` is never constructed
+   --> src\recorder\api.rs:129:12
+    |
+129 | pub struct ShotRef {
+    |            ^^^^^^^
+
+warning: struct `Hit` is never constructed
+   --> src\recorder\api.rs:146:12
+    |
+146 | pub struct Hit {
+    |            ^^^
+
+warning: struct `SpanSegment` is never constructed
+   --> src\recorder\api.rs:160:12
+    |
+160 | pub struct SpanSegment {
+    |            ^^^^^^^^^^^
+
+warning: struct `StepShots` is never constructed
+   --> src\recorder\api.rs:174:12
+    |
+174 | pub struct StepShots {
+    |            ^^^^^^^^^
+
+warning: method `is_complete` is never used
+   --> src\recorder\api.rs:189:12
+    |
+185 | impl StepShots {
+    | -------------- method in this implementation
+...
+189 |     pub fn is_complete(&self) -> bool {
+    |            ^^^^^^^^^^^
+
+warning: function `clamp_limit` is never used
+   --> src\recorder\api.rs:195:8
+    |
+195 | pub fn clamp_limit(requested: Option<u32>) -> u32 {
+    |        ^^^^^^^^^^^
+
+warning: function `chunk_of` is never used
+   --> src\recorder\api.rs:208:8
+    |
+208 | pub fn chunk_of(text: &str, chunk: u32) -> Option<(String, u32, bool)> {
+    |        ^^^^^^^^
+
+warning: variants `DxgiDuplication` and `WgcWindow` are never constructed
+  --> src\recorder\capture.rs:33:5
+   |
+32 | pub enum Backend {
+   |          ------- variants in this enum
+33 |     DxgiDuplication,
+   |     ^^^^^^^^^^^^^^^
+34 |     WgcWindow,
+   |     ^^^^^^^^^
+   |
+   = note: `Backend` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+  --> src\recorder\capture.rs:40:12
+   |
+38 | impl Backend {
+   | ------------ method in this implementation
+39 |     /// The label that goes into the event stream and the `frames` row.
+40 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: fields `dpi_scale`, `taken_at`, `title`, and `process` are never read
+  --> src\recorder\capture.rs:58:9
+   |
+51 | pub struct Frame {
+   |            ----- fields in this struct
+...
+58 |     pub dpi_scale: f32,
+   |         ^^^^^^^^^
+59 |     pub taken_at: Instant,
+   |         ^^^^^^^^
+...
+63 |     pub title: String,
+   |         ^^^^^
+64 |     pub process: String,
+   |         ^^^^^^^
+   |
+   = note: `Frame` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `crop` is never used
+   --> src\recorder\capture.rs:219:8
+    |
+219 | pub fn crop(frame: &Frame, x: u32, y: u32, w: u32, h: u32) -> Result<Frame, CaptureError> {
+    |        ^^^^
+
+warning: trait `TimelineDevice` is never used
+  --> src\recorder\device.rs:27:11
+   |
+27 | pub trait TimelineDevice {
+   |           ^^^^^^^^^^^^^^
+
+warning: enum `DeviceError` is never used
+  --> src\recorder\device.rs:42:10
+   |
+42 | pub enum DeviceError {
+   |          ^^^^^^^^^^^
+
+warning: struct `LocalOnly` is never constructed
+  --> src\recorder\device.rs:54:12
+   |
+54 | pub struct LocalOnly;
+   |            ^^^^^^^^^
+
+warning: struct `E2ePlan` is never constructed
+  --> src\recorder\device.rs:72:12
+   |
+72 | pub struct E2ePlan {
+   |            ^^^^^^^
+
+warning: constant `E2E` is never used
+  --> src\recorder\device.rs:83:11
+   |
+83 | pub const E2E: E2ePlan = E2ePlan {
+   |           ^^^
+
+warning: constant `PROTOCOL_VERSION` is never used
+  --> src\recorder\event.rs:32:11
+   |
+32 | pub const PROTOCOL_VERSION: u32 = 1;
+   |           ^^^^^^^^^^^^^^^^
+
+warning: enum `Event` is never used
+  --> src\recorder\event.rs:35:10
+   |
+35 | pub enum Event {
+   |          ^^^^^
+
+warning: struct `FrameEvent` is never constructed
+  --> src\recorder\event.rs:49:12
+   |
+49 | pub struct FrameEvent {
+   |            ^^^^^^^^^^
+
+warning: struct `StepEvent` is never constructed
+  --> src\recorder\event.rs:71:12
+   |
+71 | pub struct StepEvent {
+   |            ^^^^^^^^^
+
+warning: enum `PauseSource` is never used
+  --> src\recorder\event.rs:83:10
+   |
+83 | pub enum PauseSource {
+   |          ^^^^^^^^^^^
+
+warning: enum `PurgeReason` is never used
+  --> src\recorder\event.rs:95:10
+   |
+95 | pub enum PurgeReason {
+   |          ^^^^^^^^^^^
+
+warning: method `to_json_line` is never used
+   --> src\recorder\event.rs:103:12
+    |
+101 | impl Event {
+    | ---------- method in this implementation
+102 |     /// One line, no trailing newline. The caller owns the writer.
+103 |     pub fn to_json_line(&self) -> String {
+    |            ^^^^^^^^^^^^
+
+warning: function `pause_source` is never used
+   --> src\recorder\event.rs:186:4
+    |
+186 | fn pause_source(source: PauseSource) -> &'static str {
+    |    ^^^^^^^^^^^^
+
+warning: function `purge_reason` is never used
+   --> src\recorder\event.rs:195:4
+    |
+195 | fn purge_reason(reason: PurgeReason) -> &'static str {
+    |    ^^^^^^^^^^^^
+
+warning: function `ms` is never used
+   --> src\recorder\event.rs:205:4
+    |
+205 | fn ms(at: SystemTime) -> u128 {
+    |    ^^
+
+warning: function `quote` is never used
+   --> src\recorder\event.rs:214:4
+    |
+214 | fn quote(text: &str) -> String {
+    |    ^^^^^
+
+warning: associated function `from_hex` is never used
+  --> src\recorder\phash.rs:34:12
+   |
+29 | impl Hash {
+   | --------- associated function in this implementation
+...
+34 |     pub fn from_hex(text: &str) -> Option<Hash> {
+   |            ^^^^^^^^
+
+warning: variant `Ambient` is never constructed
+  --> src\recorder\policy.rs:33:5
+   |
+31 | pub enum Mode {
+   |          ---- variant in this enum
+32 |     Task,
+33 |     Ambient,
+   |     ^^^^^^^
+   |
+   = note: `Mode` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+  --> src\recorder\policy.rs:37:12
+   |
+36 | impl Mode {
+   | --------- method in this implementation
+37 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: fields `mode`, `task_retention`, `ambient_retention`, `ring_max_frames`, and `ring_max_bytes` are never read
+   --> src\recorder\policy.rs:107:9
+    |
+102 | pub struct Privacy {
+    |            ------- fields in this struct
+...
+107 |     pub mode: Mode,
+    |         ^^^^
+...
+113 |     pub task_retention: Duration,
+    |         ^^^^^^^^^^^^^^
+...
+116 |     pub ambient_retention: Duration,
+    |         ^^^^^^^^^^^^^^^^^
+...
+120 |     pub ring_max_frames: usize,
+    |         ^^^^^^^^^^^^^^^
+121 |     pub ring_max_bytes: u64,
+    |         ^^^^^^^^^^^^^^
+    |
+    = note: `Privacy` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `indicator` and `retention` are never used
+   --> src\recorder\policy.rs:207:12
+    |
+167 | impl Privacy {
+    | ------------ methods in this implementation
+...
+207 |     pub fn indicator(&self) -> Indicator {
+    |            ^^^^^^^^^
+...
+217 |     pub fn retention(&self) -> Duration {
+    |            ^^^^^^^^^
+
+warning: method `allows` is never used
+   --> src\recorder\policy.rs:236:12
+    |
+233 | impl Decision {
+    | ------------- method in this implementation
+...
+236 |     pub fn allows(self) -> bool {
+    |            ^^^^^^
+
+warning: constant `AMBIENT_PROBE` is never used
+  --> src\recorder\runner.rs:38:11
+   |
+38 | pub const AMBIENT_PROBE: Duration = Duration::from_secs(5);
+   |           ^^^^^^^^^^^^^
+
+warning: field `id` is never read
+  --> src\recorder\runner.rs:65:9
+   |
+64 | pub struct ShotTaken {
+   |            --------- field in this struct
+65 |     pub id: Option<i64>,
+   |         ^^
+   |
+   = note: `ShotTaken` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `new` is never used
+  --> src\recorder\runner.rs:98:12
+   |
+97 | impl<'a> StepRecorder<'a> {
+   | ------------------------- associated function in this implementation
+98 |     pub fn new(
+   |            ^^^
+
+warning: struct `EventSink` is never constructed
+   --> src\recorder\runner.rs:250:12
+    |
+250 | pub struct EventSink<W: Write> {
+    |            ^^^^^^^^^
+
+warning: associated items `new` and `emit` are never used
+   --> src\recorder\runner.rs:256:12
+    |
+255 | impl<W: Write> EventSink<W> {
+    | --------------------------- associated items in this implementation
+256 |     pub fn new(out: W) -> EventSink<W> {
+    |            ^^^
+...
+260 |     pub fn emit(&mut self, event: &Event) -> io::Result<()> {
+    |            ^^^^
+
+warning: struct `Args` is never constructed
+   --> src\recorder\runner.rs:272:12
+    |
+272 | pub struct Args {
+    |            ^^^^
+
+warning: associated function `parse` is never used
+   --> src\recorder\runner.rs:283:12
+    |
+279 | impl Args {
+    | --------- associated function in this implementation
+...
+283 |     pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Args, String> {
+    |            ^^^^^
+
+warning: struct `Recorder` is never constructed
+   --> src\recorder\runner.rs:302:12
+    |
+302 | pub struct Recorder<'a> {
+    |            ^^^^^^^^
+
+warning: methods `tick`, `run_forever`, `pause`, and `sweep` are never used
+   --> src\recorder\runner.rs:314:12
+    |
+311 | impl<'a> Recorder<'a> {
+    | --------------------- methods in this implementation
+...
+314 |     pub fn tick(&mut self) -> Result<bool, String> {
+    |            ^^^^
+...
+325 |     pub fn run_forever(&mut self) -> ! {
+    |            ^^^^^^^^^^^
+...
+343 |     pub fn pause(&mut self, paused: bool, by: PauseSource) {
+    |            ^^^^^
+...
+356 |     pub fn sweep(&mut self) -> u32 {
+    |            ^^^^^
+
+warning: function `shot_ref` is never used
+   --> src\recorder\runner.rs:373:8
+    |
+373 | pub fn shot_ref(id: i64, width: u32, height: u32, bytes: u64, hash: Hash, available: bool)
+    |        ^^^^^^^^
+
+warning: struct `Record` is never constructed
+  --> src\recorder\store.rs:37:12
+   |
+37 | pub struct Record {
+   |            ^^^^^^
+
+warning: enum `Phase` is never used
+  --> src\recorder\store.rs:57:10
+   |
+57 | pub enum Phase {
+   |          ^^^^^
+
+warning: method `as_str` is never used
+  --> src\recorder\store.rs:63:12
+   |
+62 | impl Phase {
+   | ---------- method in this implementation
+63 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: struct `Segment` is never constructed
+  --> src\recorder\store.rs:74:12
+   |
+74 | pub struct Segment {
+   |            ^^^^^^^
+
+warning: enum `StoreError` is never used
+  --> src\recorder\store.rs:86:10
+   |
+86 | pub enum StoreError {
+   |          ^^^^^^^^^^
+
+warning: trait `TimelineStore` is never used
+  --> src\recorder\store.rs:96:11
+   |
+96 | pub trait TimelineStore {
+   |           ^^^^^^^^^^^^^
+
+warning: constant `SCHEMA` is never used
+   --> src\recorder\store.rs:124:11
+    |
+124 | pub const SCHEMA: &str = r#"
+    |           ^^^^^^
+
+warning: struct `Ring` is never constructed
+   --> src\recorder\store.rs:179:12
+    |
+179 | pub struct Ring {
+    |            ^^^^
+
+warning: associated items `new`, `from_policy`, and `push` are never used
+   --> src\recorder\store.rs:189:12
+    |
+188 | impl Ring {
+    | --------- associated items in this implementation
+189 |     pub fn new(max_frames: usize, max_bytes: u64) -> Ring {
+    |            ^^^
+...
+193 |     pub fn from_policy(privacy: &Privacy) -> Ring {
+    |            ^^^^^^^^^^^
+...
+199 |     pub fn push(&mut self, id: i64, size: u64) -> Vec<i64> {
+    |            ^^^^
+
+warning: function `frame_path` is never used
+   --> src\recorder\store.rs:222:8
+    |
+222 | pub fn frame_path(root: &Path, at: SystemTime, id: i64) -> PathBuf {
+    |        ^^^^^^^^^^
+
+warning: function `local_parts` is never used
+   --> src\recorder\store.rs:231:4
+    |
+231 | fn local_parts(_at: SystemTime) -> (i32, u32, u32, u32) {
+    |    ^^^^^^^^^^^
+
+warning: trait `Crypto` is never used
+   --> src\recorder\store.rs:238:11
+    |
+238 | pub trait Crypto {
+    |           ^^^^^^
+
+warning: struct `Dpapi` is never constructed
+   --> src\recorder\store.rs:245:12
+    |
+245 | pub struct Dpapi;
+    |            ^^^^^
+
+warning: struct `SqliteStore` is never constructed
+   --> src\recorder\store.rs:264:12
+    |
+264 | pub struct SqliteStore {
+    |            ^^^^^^^^^^^
+
+warning: variants `Uia` and `Ocr` are never constructed
+  --> src\recorder\text.rs:43:5
+   |
+42 | pub enum TextKind {
+   |          -------- variants in this enum
+43 |     Uia,
+   |     ^^^
+44 |     Ocr,
+   |     ^^^
+   |
+   = note: `TextKind` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+  --> src\recorder\text.rs:49:12
+   |
+48 | impl TextKind {
+   | ------------- method in this implementation
+49 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: associated function `clipped` is never used
+  --> src\recorder\text.rs:63:12
+   |
+58 | impl WindowText {
+   | --------------- associated function in this implementation
+...
+63 |     pub fn clipped(text: String, kind: TextKind) -> WindowText {
+   |            ^^^^^^^
+
+warning: variants `Empty` and `WindowGone` are never constructed
+  --> src\recorder\text.rs:75:5
+   |
+72 | pub enum TextError {
+   |          --------- variants in this enum
+...
+75 |     Empty,
+   |     ^^^^^
+76 |     /// The window went away mid-walk.
+77 |     WindowGone,
+   |     ^^^^^^^^^^
+   |
+   = note: `TextError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `max_chars` is never read
+  --> src\recorder\text.rs:93:9
+   |
+92 | pub struct UiaText {
+   |            ------- field in this struct
+93 |     pub max_chars: usize,
+   |         ^^^^^^^^^
+
+warning: fields `exe` and `timeout` are never read
+   --> src\recorder\text.rs:119:9
+    |
+118 | pub struct OcrProcess {
+    |            ---------- fields in this struct
+119 |     pub exe: PathBuf,
+    |         ^^^
+120 |     pub timeout: Duration,
+    |         ^^^^^^^
+
+warning: method `path` is never used
+   --> src\recorder\text.rs:141:12
+    |
+123 | impl OcrProcess {
+    | --------------- method in this implementation
+...
+141 |     pub fn path(&self) -> &Path {
+    |            ^^^^
+
+warning: field `surface` is never read
+  --> src\recorder\win_capture.rs:64:9
+   |
+63 | pub struct GdiCapture {
+   |            ---------- field in this struct
+64 |     pub surface: Surface,
+   |         ^^^^^^^
+
+warning: `tako-shell` (bin "tako-shell") generated 78 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 40.06s
+
+EXIT=0
 
