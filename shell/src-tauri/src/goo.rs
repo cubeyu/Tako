@@ -15,6 +15,7 @@
 //! Before `connected` lands the brain's address, sticking and peeling only change the local state; nothing is posted.
 
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -45,6 +46,12 @@ static SELF_HWND: Mutex<Option<isize>> = Mutex::new(None);
 /// landed — drop it on the left half of a window and it clings to that window's left edge, and the
 /// panel opens on the opposite side. Before this, every drop went to the right edge.
 static STUCK_SIDE: Mutex<i32> = Mutex::new(1);
+
+/// A press is dragging the body right now. `mouse_loop` owns its position for the length of the drag and the
+/// follow thread reads this and stands down: at 200 ms that thread kept parking the body back on the edge of
+/// the window it last held, mid-drag, so a drop could settle on the window the body was dragged *off* instead
+/// of the one it was let go over. Seen once on the real desktop before this flag existed.
+static DRAGGING: AtomicBool = AtomicBool::new(false);
 
 /// How long the two watch threads wait between ticks.
 const MOUSE_TICK: Duration = Duration::from_millis(30);
@@ -203,6 +210,7 @@ fn mouse_loop(app: AppHandle) {
                     grab_dx = point.x - pos.x;
                     grab_dy = point.y - pos.y;
                     dragging = true;
+                    DRAGGING.store(true, Ordering::Relaxed);
                 }
             }
         } else if !down && was_down && dragging {
@@ -211,6 +219,9 @@ fn mouse_loop(app: AppHandle) {
             // testing — `WindowFromPoint` looks straight past it.
             dragging = false;
             resolve_landing(&app);
+            // Cleared only after the landing is decided: until `stuck_to` holds the new window, the follow
+            // thread still knows the old one and would park the panel against it.
+            DRAGGING.store(false, Ordering::Relaxed);
         }
 
         if dragging && down {
@@ -499,7 +510,17 @@ fn panel_origin(rect: RECT, side: i32, width: i32, height: i32, gap: (i32, i32))
     } else if fits(near) {
         near
     } else {
-        far.clamp(left, (right - width).max(left))
+        // Neither edge has room. Clamping `far` alone is what laid the panel right across the window: on a
+        // left-edge window in a negative-origin work area the clamp answers 0, which is inside the window.
+        // Both candidates clamped, whichever covers the window less — overlap is the last resort, not the first.
+        let settled = |x: i32| x.clamp(left, (right - width).max(left));
+        let cover = |x: i32| (x + width).min(rect.right).saturating_sub(x.max(rect.left)).max(0);
+        let (a, b) = (settled(far), settled(near));
+        if cover(b) < cover(a) {
+            b
+        } else {
+            a
+        }
     };
     let y = rect.top.clamp(top, (bottom - height).max(top));
     (x, y)
@@ -580,6 +601,12 @@ fn hold_edge(side: i32, rect: RECT, goo_w: i32, area: (i32, i32, i32, i32)) -> (
 /// While stuck, keep the goo on the held window's right edge, vertically centered; fall off if the hold dies.
 fn follow_loop(app: AppHandle) {
     loop {
+        // A drag owns the body's position: the pointer is putting it somewhere, and a follow pass here would
+        // pull it back to the edge it is being taken off. Sleep and skip rather than race at 200 ms.
+        if DRAGGING.load(Ordering::Relaxed) {
+            std::thread::sleep(FOLLOW_TICK);
+            continue;
+        }
         if let Some(stuck) = crate::bridge::stuck_window() {
             let hwnd = HWND(stuck as *mut c_void);
             if !eligible(hwnd) {
