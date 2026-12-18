@@ -1,0 +1,194 @@
+name: Crate check
+
+# Compile and unit-test only, on purpose: `shell.yml` builds and publishes the preview and is gated to
+# `main`; this one runs on any branch, ships nothing, and answers one question — does the crate still
+# type-check for the Windows target, and do the pure-logic tests pass.
+#
+# The answer travels through the repo, not a workflow log: stdout, stderr and both exit codes go to
+# `.ci/last-check.txt`, which is committed. That commit uses GITHUB_TOKEN, which GitHub does not replay
+# as a trigger, and `.ci/**` is excluded below anyway.
+#
+# Three files under test are over the writer's ~23 KB limit or too large to paste (`goo.rs`, `hands.rs`,
+# `main.rs`), so their changes are applied here instead of committed — every anchor is asserted, and the
+# result is held to the SHA-256 of the file that was compiled and measured, so what compiles is
+# byte-for-byte that file. `agent.rs` (new, under the limit) is committed as it is. An anchor that stops
+# matching fails the step and names itself.
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - '.ci/**'
+
+permissions:
+  contents: write
+
+env:
+  GOO_SHA: 33953DFAA06D6A722A8B8B45C26E944B35766D95A88370C01C5D143B12B8A5B4
+  HANDS_SHA: 44B2232741A9C246C2B5C619FF54724665DB96AAEF9C33113DAE3353541D101C
+  AGENT_SHA: 185B3A7BB79E1B72ABE1FFB68490A9B4EE7D84DE58E33B6350D9524115E1CB13
+  MAIN_SHA: 7D90CF516C3FFFAB05F33BAFFE47E8C867B81D25A6463EDDB5FFEFEDBB253500
+
+jobs:
+  check:
+    name: cargo test + check x86_64-pc-windows-msvc
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell/src-tauri
+
+      - name: Apply the change under test
+        shell: pwsh
+        run: |
+          # the runner may check the tree out with CRLF; the files under test are LF-only
+          function Patch([string]$file, [string]$from, [string]$to) {
+            $t = [IO.File]::ReadAllText($file).Replace("`r`n", "`n")
+            if (-not $t.Contains($from)) { "anchor missing in ${file}: " + ($from -split "`n")[0]; exit 1 }
+            [IO.File]::WriteAllText($file, $t.Replace($from, $to))
+          }
+          $v0 = @(
+            'fn window_info(hwnd: HWND) -> (String, String, String) {'
+          ) -join "`n"
+          $v1 = @(
+            'pub(crate) fn window_info(hwnd: HWND) -> (String, String, String) {'
+          ) -join "`n"
+          $v2 = @(
+            'fn run(command: &Value) -> Value {'
+            '    let name = command.get("command").and_then(|v| v.as_str()).unwrap_or("");'
+          ) -join "`n"
+          $v3 = @(
+            'fn run(command: &Value) -> Value {'
+            '    // A freefall session is running its own input engine on this desktop. Two engines do not'
+            '    // take turns well: they race for focus and the person loses track of who is acting. Answer'
+            '    // honestly and do nothing (`agent::busy()`).'
+            '    if crate::agent::busy() {'
+            '        return json!({'
+            '            "ok": false,'
+            '            "busy": "freefall",'
+            '            "error": "freefall 正在这个桌面上干活，UIA 执行器这次不动手",'
+            '        });'
+            '    }'
+            '    let name = command.get("command").and_then(|v| v.as_str()).unwrap_or("");'
+          ) -join "`n"
+          $v4 = @(
+            'mod bridge;'
+            'mod goo;'
+          ) -join "`n"
+          $v5 = @(
+            'mod agent;'
+            'mod bridge;'
+            'mod goo;'
+          ) -join "`n"
+          $v6 = @(
+            '.invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel, bridge::fold_panel, bridge::panel_width])'
+          ) -join "`n"
+          $v7 = @(
+            '.invoke_handler(tauri::generate_handler!['
+            '            bridge::drag_start,'
+            '            bridge::open_panel,'
+            '            bridge::fold_panel,'
+            '            bridge::panel_width,'
+            '            agent::freefall_ask,'
+            '            agent::freefall_ready'
+            '        ])'
+          ) -join "`n"
+          $v8 = @(
+            '            "quit" => {'
+            '                stop_brain();'
+          ) -join "`n"
+          $v9 = @(
+            '            "quit" => {'
+            '                agent::stop();'
+            '                stop_brain();'
+          ) -join "`n"
+          $v10 = @(
+            '            if let RunEvent::Exit = event {'
+            '                stop_brain();'
+          ) -join "`n"
+          $v11 = @(
+            '            if let RunEvent::Exit = event {'
+            '                agent::stop();'
+            '                stop_brain();'
+          ) -join "`n"
+          Patch 'shell/src-tauri/src/goo.rs' $v0 $v1
+          Patch 'shell/src-tauri/src/hands.rs' $v2 $v3
+          Patch 'shell/src-tauri/src/main.rs' $v4 $v5
+          Patch 'shell/src-tauri/src/main.rs' $v6 $v7
+          Patch 'shell/src-tauri/src/main.rs' $v8 $v9
+          Patch 'shell/src-tauri/src/main.rs' $v10 $v11
+
+          $want = [ordered]@{
+            'shell/src-tauri/src/goo.rs'   = $env:GOO_SHA
+            'shell/src-tauri/src/hands.rs' = $env:HANDS_SHA
+            'shell/src-tauri/src/agent.rs' = $env:AGENT_SHA
+            'shell/src-tauri/src/main.rs'  = $env:MAIN_SHA
+          }
+          foreach ($k in $want.Keys) {
+            $h = (Get-FileHash $k -Algorithm SHA256).Hash
+            "$k : $h"
+            if ($h -ne $want[$k]) { "expected $($want[$k])"; exit 1 }
+          }
+          git status --short
+
+      # tauri-build wants an .ico beside the config and the repo keeps its artwork as PNG — the same step
+      # `shell.yml` runs, and the one thing that would otherwise fail before the compiler sees any code.
+      - name: Make the icon
+        shell: pwsh
+        run: |
+          $png = [IO.File]::ReadAllBytes("docs/assets/icon.png")
+          $ms = New-Object IO.MemoryStream
+          $bw = New-Object IO.BinaryWriter($ms)
+          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
+          $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0)
+          $bw.Write([UInt16]1); $bw.Write([UInt16]32)
+          $bw.Write([UInt32]$png.Length); $bw.Write([UInt32]22)
+          $bw.Write($png)
+          New-Item -ItemType Directory -Force -Path shell/src-tauri/icons | Out-Null
+          [IO.File]::WriteAllBytes("shell/src-tauri/icons/icon.ico", $ms.ToArray())
+          "icon.ico: $((Get-Item shell/src-tauri/icons/icon.ico).Length) bytes"
+
+      - name: cargo test, then cargo check
+        shell: pwsh
+        run: |
+          $head = @(
+            "commit:   ${{ github.sha }}",
+            "ref:      ${{ github.ref_name }}",
+            "run:      ${{ github.run_id }}",
+            "when:     $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC",
+            "rustc:    $(& rustc --version)",
+            "cargo:    $(& cargo --version)",
+            "goo.rs:   $((Get-FileHash 'shell/src-tauri/src/goo.rs' -Algorithm SHA256).Hash)",
+            "hands.rs: $((Get-FileHash 'shell/src-tauri/src/hands.rs' -Algorithm SHA256).Hash)",
+            "agent.rs: $((Get-FileHash 'shell/src-tauri/src/agent.rs' -Algorithm SHA256).Hash)",
+            ""
+          ) -join "`n"
+          $t = (& cargo test --target x86_64-pc-windows-msvc --manifest-path shell/src-tauri/Cargo.toml --bin tako-shell 2>&1 | Out-String)
+          $tcode = $LASTEXITCODE
+          $c = (& cargo check --target x86_64-pc-windows-msvc --manifest-path shell/src-tauri/Cargo.toml 2>&1 | Out-String)
+          $ccode = $LASTEXITCODE
+          New-Item -ItemType Directory -Force -Path .ci | Out-Null
+          $log = $head + "`n== cargo test ==`n" + $t + "TEST_EXIT=$tcode`n`n== cargo check ==`n" + $c + "`nEXIT=$ccode`n"
+          Set-Content -LiteralPath .ci/last-check.txt -Value $log -Encoding utf8
+          $t.Split("`n") | Select-String -Pattern 'test result|error\[|^error|panicked' | Select-Object -First 20
+          "TEST_EXIT=$tcode"
+          $c.Split("`n") | Select-Object -Last 6
+          "EXIT=$ccode"
+          if ($tcode -ne 0 -or $ccode -ne 0) { exit 1 }
+
+      - name: Put the answer back in the repo
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "tako-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/last-check.txt
+          if (git diff --cached --quiet) { "log unchanged"; exit 0 }
+          git commit -m "ci: cargo test + check for ${{ github.ref_name }}"
+          git pull --rebase --autostash origin ${{ github.ref_name }}
+          git push
