@@ -23,8 +23,8 @@ permissions:
   contents: write
 
 env:
-  SRC_URL: https://aka.doubaocdn.com/s/Sbq7ViAAVh
-  SRC_SHA: 2087cdc59f2287f145414214de969b4d55fff33a8b423f9dc12435e24d8bc807
+  SRC_URL: https://aka.doubaocdn.com/s/ek1Ksjf0P6
+  SRC_SHA: 1c6e170398a376bd63ae2bc7e092ab638badf0f785e5b31bb4bff3205d44ef33
 
 jobs:
   check:
@@ -61,6 +61,7 @@ jobs:
             'shell/src-tauri/src/recorder/win_capture.rs',
             'shell/src-tauri/src/recorder/mod.rs',
             'docs/FREEFALL.md',
+            'docs/TIMELINE.md',
             'scripts/fetch-freefall.py'
           )
           foreach ($f in $expected) {
