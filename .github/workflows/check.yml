@@ -23,8 +23,8 @@ permissions:
   contents: write
 
 env:
-  SRC_URL: https://aka.doubaocdn.com/s/pAnIWFFdDT
-  SRC_SHA: ac505add7e7c9c360107958d050a3c60e595948d38b0ecd1fd20eb133c901277
+  SRC_URL: https://aka.doubaocdn.com/s/Sbq7ViAAVh
+  SRC_SHA: 2087cdc59f2287f145414214de969b4d55fff33a8b423f9dc12435e24d8bc807
 
 jobs:
   check:
