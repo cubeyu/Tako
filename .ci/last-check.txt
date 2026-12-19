@@ -1,7 +1,7 @@
-commit:   cc9f52330ccc2f4553f482c8095498da11077788
+commit:   b94155c707bdd6f0e30f7c618125dbf163d4ec50
 ref:      main
-run:      50467756005
-when:     2026-12-19 08:55:41 UTC
+run:      50467967221
+when:     2026-12-19 08:58:18 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
@@ -476,43 +476,43 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 28.00s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.34s
      Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/2c5d2eb66f5f28f2\out\tako_shell-2c5d2eb66f5f28f2.exe)
 
 running 36 tests
-test agent::tests::mapped_states_are_page_states ... ok
-test agent::tests::exit_code_decides_the_resting_face ... ok
-test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
 test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::exit_code_decides_the_resting_face ... ok
+test agent::tests::mapped_states_are_page_states ... ok
+test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
-test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
+test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test recorder::api::tests::inference_without_sources_is_dropped ... ok
 test recorder::api::tests::limits_are_clamped ... ok
 test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
-test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
-test recorder::phash::tests::hex_round_trips ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
-test recorder::policy::tests::default_is_closed_and_paused ... ok
+test recorder::phash::tests::hex_round_trips ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
 test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
 test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
 test recorder::runner::tests::args_accept_the_documented_flags ... ok
-test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test agent::tests::no_client_means_no_session ... ok
+test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
-test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
 test recorder::store::tests::ring_evicts_oldest_first ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
@@ -1119,7 +1119,7 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 77 warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.10s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.29s
 
 EXIT=0
 
