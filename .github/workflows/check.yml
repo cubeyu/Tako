@@ -8,10 +8,12 @@ name: Crate check
 # `.ci/last-check.txt`, which is committed. That commit uses GITHUB_TOKEN, which GitHub does not replay
 # as a trigger, and `.ci/**` is excluded below anyway.
 #
-# The files under test are bigger than the writer's ~23 KB limit (`hands.rs`, `goo.rs`, `runner.rs`,
-# `FREEFALL.md`), so this run takes them from one tarball instead of pasting them: the tarball's
-# SHA-256 is pinned here, every extracted file is hashed into the log, and those are the bytes that
-# were compiled.
+# What gets compiled is the checkout, and nothing else. Until 2026-12-19 this job unpacked a pinned
+# tarball over the tree first, because several files were past the writer's ~23 KB limit and the
+# tarball was the only copy of those bytes. That made the check honest about the tarball and silent
+# about the repo: it could be green while the repo was a thousand lines behind. The bytes were pulled
+# back into the repo in bd834d7, and the tarball step is gone. A tarball left in place would have been
+# worse than the gap it papered over — once the repo moved ahead, CI would have rewritten it back.
 
 on:
   workflow_dispatch:
@@ -21,10 +23,6 @@ on:
 
 permissions:
   contents: write
-
-env:
-  SRC_URL: https://aka.doubaocdn.com/s/ek1Ksjf0P6
-  SRC_SHA: 1c6e170398a376bd63ae2bc7e092ab638badf0f785e5b31bb4bff3205d44ef33
 
 jobs:
   check:
@@ -39,36 +37,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: shell/src-tauri
-
-      - name: Apply the change under test
-        shell: pwsh
-        run: |
-          $tgz = Join-Path $env:RUNNER_TEMP "src.tgz"
-          curl.exe -fsSL --retry 3 --retry-delay 5 -o $tgz $env:SRC_URL
-          if ($LASTEXITCODE -ne 0) { "download failed: $env:SRC_URL"; exit 1 }
-          $got = (Get-FileHash $tgz -Algorithm SHA256).Hash.ToLower()
-          "src.tgz sha256: $got"
-          if ($got -ne $env:SRC_SHA) { "expected $env:SRC_SHA"; exit 1 }
-          tar -xzf $tgz -C .
-          if ($LASTEXITCODE -ne 0) { "extract failed"; exit 1 }
-          $expected = @(
-            'shell/src-tauri/src/agent.rs',
-            'shell/src-tauri/src/hands.rs',
-            'shell/src-tauri/src/main.rs',
-            'shell/src-tauri/src/goo.rs',
-            'shell/src-tauri/src/recorder/runner.rs',
-            'shell/src-tauri/src/recorder/capture.rs',
-            'shell/src-tauri/src/recorder/win_capture.rs',
-            'shell/src-tauri/src/recorder/mod.rs',
-            'docs/FREEFALL.md',
-            'docs/TIMELINE.md',
-            'scripts/fetch-freefall.py'
-          )
-          foreach ($f in $expected) {
-            if (-not (Test-Path $f)) { "missing after extract: $f"; exit 1 }
-            "$f : $((Get-FileHash $f -Algorithm SHA256).Hash)"
-          }
-          git status --short
 
       # tauri-build wants an .ico beside the config and the repo keeps its artwork as PNG — the same step
       # `shell.yml` runs, and the one thing that would otherwise fail before the compiler sees any code.
@@ -97,7 +65,7 @@ jobs:
             "when:     $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC",
             "rustc:    $(& rustc --version)",
             "cargo:    $(& cargo --version)",
-            "src.tgz:  $env:SRC_SHA"
+            "source:   the checkout, no tarball"
           )
           foreach ($f in @('agent.rs','hands.rs','main.rs','goo.rs')) {
             $head += "src/$f : $((Get-FileHash "shell/src-tauri/src/$f" -Algorithm SHA256).Hash)"
