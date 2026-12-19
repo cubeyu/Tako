@@ -38,6 +38,13 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
+use crate::capture::{ChainCapture, WindowRef};
+use crate::phash::Hash;
+use crate::policy::{Consent, Privacy};
+use crate::recorder::win_capture::GdiCapture;
+use crate::runner::{shots_json, ShotTaken, StepRecorder};
+use crate::text::{OcrProcess, UiaText};
+
 use windows::core::{BSTR, PCWSTR, PWSTR, VARIANT};
 use windows::Win32::Foundation::{
     BOOL, CloseHandle, COLORREF, HWND, HINSTANCE, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM,
@@ -88,13 +95,18 @@ pub fn serve(_app: AppHandle, base: String, token: String) {
         let next_url = format!("{base}/native/next?t={token}");
         let result_url = format!("{base}/native/result?t={token}");
 
+        // The task tier's frames are taken on this thread: it already owns the
+        // COM apartment the UIA walks use, and a capture on a second thread
+        // would need a second one and race the first.
+        let mut steps = Steps::new();
+
         loop {
             match poll_command(&next_url) {
                 Poll::None => continue,
                 Poll::Failed => std::thread::sleep(Duration::from_secs(1)),
                 Poll::Command(command) => {
                     let id = command.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
-                    let result = run(&command);
+                    let result = run(&command, &mut steps);
                     post_result(&result_url, &id, &result);
                 }
             }
@@ -405,17 +417,129 @@ fn needs_front(win: &Win, why: &str) -> Value {
 }
 
 // ---------------------------------------------------------------------------
+// Step evidence (the task tier of `recorder/`)
+// ---------------------------------------------------------------------------
+
+/// One pair of frames per action, owned by the polling thread.
+///
+/// This is the whole of the task tier: no process, no port, no timer. The
+/// frames are taken where the window handle already is, so the cost is one
+/// `PrintWindow` plus a file write per half-step, and a step that cannot be
+/// captured costs nothing and says `capture_unavailable`.
+///
+/// The ambient tier (`Recorder`'s resident loop) is deliberately not started
+/// here: it is a product with its own switch, and this round only wires the
+/// tier that rides on the hands.
+struct Steps {
+    privacy: Privacy,
+    capture: ChainCapture,
+    ocr: OcrProcess,
+    uia: UiaText,
+    /// Hash of the previous frame in this session, for `changed`.
+    previous: Option<Hash>,
+    root: std::path::PathBuf,
+    /// How many actions this session has reported, so `steps[i]` has an index.
+    taken: u32,
+}
+
+impl Steps {
+    fn new() -> Steps {
+        let root = std::env::var_os("LOCALAPPDATA")
+            .map(|p| std::path::PathBuf::from(p).join("Tako").join("timeline"))
+            .unwrap_or_else(|| std::env::temp_dir().join("tako-timeline"));
+        let mut privacy = Privacy::default();
+        // The task tier is the default one in `docs/TIMELINE.md`: two frames
+        // per action, only while the hands are acting. `Consent::Explicit` is
+        // written out because enabling capture is a decision, not a default
+        // that drifted; the five switches in the panel land later.
+        privacy.set_enabled(true, Some(Consent::Explicit));
+        privacy.set_paused(false);
+        privacy.root = root.clone();
+        Steps {
+            privacy,
+            capture: ChainCapture {
+                desktop: Box::new(GdiCapture::desktop()),
+                window: Box::new(GdiCapture::window()),
+                last_backend: None,
+            },
+            // No OCR binary ships with this build: `text::read` tries UIA, then
+            // OCR (which answers "not wired"), then gives up honestly.
+            ocr: OcrProcess::new(std::path::PathBuf::from("")),
+            uia: UiaText::new(),
+            previous: None,
+            root,
+            taken: 0,
+        }
+    }
+
+    fn target(win: &Win) -> WindowRef {
+        WindowRef {
+            hwnd: win.id() as isize,
+            title: win.title.clone(),
+            process: win.bundle.clone(),
+            minimized: unsafe { IsIconic(win.hwnd) }.0 != 0,
+        }
+    }
+
+    fn before(&mut self, win: &Win) -> ShotTaken {
+        let mut recorder = StepRecorder {
+            privacy: &self.privacy,
+            capture: &mut self.capture,
+            ocr: &mut self.ocr,
+            uia: &mut self.uia,
+            previous: self.previous,
+            root: self.root.clone(),
+        };
+        let taken = recorder.before(&Self::target(win), "before");
+        self.previous = recorder.previous;
+        taken
+    }
+
+    fn after(&mut self, win: &Win) -> ShotTaken {
+        let mut recorder = StepRecorder {
+            privacy: &self.privacy,
+            capture: &mut self.capture,
+            ocr: &mut self.ocr,
+            uia: &mut self.uia,
+            previous: self.previous,
+            root: self.root.clone(),
+        };
+        let taken = recorder.after(&Self::target(win), "after");
+        self.previous = recorder.previous;
+        taken
+    }
+
+    /// Hang the pair on the step that is already going back to the brain:
+    /// `steps[i].shots` on `/agent/job`, `_meta.shots` on ACP's `tool_call`.
+    fn attach(&mut self, result: &mut Value, action: &str, win: &Win, before: ShotTaken, after: ShotTaken) {
+        self.taken += 1;
+        result["step"] = json!(self.taken);
+        result["shots"] = shots_json(self.taken, action, &win.title, &before, &after);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Command dispatch
 // ---------------------------------------------------------------------------
 
-fn run(command: &Value) -> Value {
+fn run(command: &Value, steps: &mut Steps) -> Value {
+    // A freefall session is running its own input engine on this desktop. Two engines do not
+    // take turns well: they race for focus and the person loses track of who is acting. Answer
+    // honestly and do nothing (`agent::busy()`).
+    if crate::agent::busy() {
+        return json!({
+            "ok": false,
+            "busy": "freefall",
+            "error": "freefall 正在这个桌面上干活，UIA 执行器这次不动手",
+        });
+    }
     let name = command.get("command").and_then(|v| v.as_str()).unwrap_or("");
     match name {
         "windows" => cmd_windows(),
         "resolve" => cmd_resolve(command),
         "titles" => json!({ "ok": false, "lines": [], "others": [] }),
         "look" => cmd_look(command),
-        "point" => cmd_point(command),
+        "point" => cmd_point(command, steps),
         "bringForward" => cmd_bring_forward(command),
         "isBack" => cmd_is_back(command),
         // followTo / followDone / script / openDocument / closeDocument /
@@ -832,11 +956,29 @@ fn show_marker(screen: RECT) -> bool {
     }
 }
 
-fn cmd_point(command: &Value) -> Value {
+fn cmd_point(command: &Value, steps: &mut Steps) -> Value {
     let win = match resolve(command) {
         Ok(win) => win,
         Err(error) => return error,
     };
+    // The picture before the ink ring goes up, then the ring, then the picture
+    // of it: the panel's "what it saw" must include what it acted on. A step
+    // that never acted (no text, no element, no marker) still reports its
+    // before frame and says the after half is missing — `not_acted` — instead
+    // of pretending the window looked the same.
+    let before = steps.before(&win);
+    let mut out = point_within(command, &win);
+    let acted = out.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let after = if acted {
+        steps.after(&win)
+    } else {
+        ShotTaken::missing("not_acted")
+    };
+    steps.attach(&mut out, "mark", &win, before, after);
+    out
+}
+
+fn point_within(command: &Value, win: &Win) -> Value {
     let want = normalize(command.get("text").and_then(|v| v.as_str()).unwrap_or(""));
 
     if want.is_empty() {
@@ -953,4 +1095,78 @@ fn cmd_is_back(command: &Value) -> Value {
     // owner still at the machine; GetLastInputInfo covers all of those.
     let idle = input > 1.0;
     json!({ "ok": front && idle, "front": front, "app": win.app, "input": input })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn win() -> Win {
+        Win {
+            hwnd: HWND(std::ptr::null_mut()),
+            pid: 0,
+            bundle: "c:\\windows\\system32\\notepad.exe".to_string(),
+            app: "notepad".to_string(),
+            title: "无标题 - 记事本".to_string(),
+            rect: RECT::default(),
+            stuck: false,
+        }
+    }
+
+    fn shot(path: &str) -> ShotTaken {
+        ShotTaken {
+            id: None,
+            path: Some(path.to_string()),
+            width: 800,
+            height: 600,
+            bytes: 1234,
+            phash: Some(Hash(0xDEAD_BEEF)),
+            changed: Some(false),
+            reason: None,
+        }
+    }
+
+    #[test]
+    fn the_task_tier_starts_on_without_the_ambient_one() {
+        let steps = Steps::new();
+        assert!(steps.privacy.enabled, "the task tier is the default tier");
+        assert!(!steps.privacy.paused);
+        assert_eq!(steps.privacy.mode, crate::policy::Mode::Task);
+        assert!(!steps.root.as_os_str().is_empty(), "frames need somewhere to go");
+        assert_eq!(steps.taken, 0);
+    }
+
+    #[test]
+    fn a_step_carries_its_pair_of_shots_and_its_index() {
+        let mut steps = Steps::new();
+        let w = win();
+        let mut result = json!({ "ok": true, "marked": true });
+        steps.attach(&mut result, "mark", &w, shot("C:\\a\\before.bmp"), shot("C:\\a\\after.bmp"));
+        assert_eq!(result["ok"], true, "the action's own answer is not lost");
+        assert_eq!(result["step"], 1);
+        assert_eq!(result["shots"]["step"], 1);
+        assert_eq!(result["shots"]["action"], "mark");
+        assert_eq!(result["shots"]["window"], "无标题 - 记事本");
+        assert_eq!(result["shots"]["before"]["available"], true);
+        assert_eq!(result["shots"]["after"]["available"], true);
+        assert!(result["shots"].get("capture_unavailable").is_none());
+
+        // The second action is step 2: the panel can order two pictures of the
+        // same window without guessing which came first.
+        let mut second = json!({ "ok": true });
+        steps.attach(&mut second, "mark", &w, shot("C:\\a\\b2.bmp"), shot("C:\\a\\a2.bmp"));
+        assert_eq!(second["step"], 2);
+    }
+
+    #[test]
+    fn a_step_that_never_acted_says_the_after_half_is_missing() {
+        let mut steps = Steps::new();
+        let mut result = json!({ "ok": false, "error": "这段字不在这个窗口里，没有标" });
+        let before = shot("C:\\a\\before.bmp");
+        steps.attach(&mut result, "mark", &win(), before, ShotTaken::missing("not_acted"));
+        assert_eq!(result["shots"]["before"]["available"], true);
+        assert_eq!(result["shots"]["after"]["available"], false);
+        assert_eq!(result["shots"]["after"]["reason"], "not_acted");
+        assert_eq!(result["shots"]["capture_unavailable"], true);
+    }
 }

@@ -20,9 +20,12 @@
 //! `Event` writer — and nothing else.
 
 use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
-use crate::api::{ShotRef, StepShots};
+use serde_json::{json, Value};
+
+use crate::api::ShotRef;
 use crate::capture::{ChainCapture, WindowRef};
 use crate::event::{Event, PauseSource, PurgeReason};
 use crate::phash::{self, Hash};
@@ -47,16 +50,48 @@ pub struct StepRecorder<'a> {
     pub uia: &'a mut UiaText,
     /// Hash of the previous frame of this task, for `changed`.
     pub previous: Option<Hash>,
+    /// Where the frame files go (`%LOCALAPPDATA%\Tako\timeline`).
+    pub root: PathBuf,
 }
 
-/// What one frame produced. `id == None` means nothing was stored and `reason`
-/// says why — the caller passes that up instead of inventing an empty shot.
+/// What one frame produced.
+///
+/// `path == None` means there is no picture and `reason` says why — the caller
+/// passes that up as `capture_unavailable` instead of inventing an empty shot.
+/// `id` stays `None` until the store exists: a frame on disk is evidence, an id
+/// nothing can serve would be a lie with a number on it.
 #[derive(Debug, Clone)]
 pub struct ShotTaken {
     pub id: Option<i64>,
+    /// Absolute path of the BMP this shot wrote.
+    pub path: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub bytes: u64,
     pub phash: Option<Hash>,
     pub changed: Option<bool>,
     pub reason: Option<&'static str>,
+}
+
+impl ShotTaken {
+    /// No picture, and why. Every `None` half of a step is made here so the
+    /// reason can never be forgotten.
+    pub fn missing(reason: &'static str) -> ShotTaken {
+        ShotTaken {
+            id: None,
+            path: None,
+            width: 0,
+            height: 0,
+            bytes: 0,
+            phash: None,
+            changed: None,
+            reason: Some(reason),
+        }
+    }
+
+    pub fn has_picture(&self) -> bool {
+        self.path.is_some()
+    }
 }
 
 impl<'a> StepRecorder<'a> {
@@ -65,83 +100,148 @@ impl<'a> StepRecorder<'a> {
         capture: &'a mut ChainCapture,
         ocr: &'a mut OcrProcess,
         uia: &'a mut UiaText,
+        root: PathBuf,
     ) -> StepRecorder<'a> {
-        StepRecorder { privacy, capture, ocr, uia, previous: None }
+        StepRecorder { privacy, capture, ocr, uia, previous: None, root }
     }
 
     /// Frame before the action. Called on the hands thread; the privacy gate is
     /// the first thing it does, so a blacklisted window costs nothing.
-    pub fn before(&mut self, target: &WindowRef) -> ShotTaken {
-        self.shot(target)
+    pub fn before(&mut self, target: &WindowRef, tag: &str) -> ShotTaken {
+        self.shot(target, tag)
     }
 
     /// Frame after the action. The settle wait happens here, not in the caller:
     /// a caller that forgets it produces the one bug that looks like a product
     /// bug — "after" pictures that are the same as "before".
-    pub fn after(&mut self, target: &WindowRef) -> ShotTaken {
+    pub fn after(&mut self, target: &WindowRef, tag: &str) -> ShotTaken {
         std::thread::sleep(SETTLE);
-        self.shot(target)
+        self.shot(target, tag)
     }
 
-    fn shot(&mut self, target: &WindowRef) -> ShotTaken {
+    fn shot(&mut self, target: &WindowRef, tag: &str) -> ShotTaken {
         match self.privacy.may_capture(&target.process, &target.title, None) {
             Decision::Allow => {}
-            other => {
-                return ShotTaken {
-                    id: None,
-                    phash: None,
-                    changed: None,
-                    reason: Some(other.reason()),
-                }
-            }
+            other => return ShotTaken::missing(other.reason()),
         }
         let frame = match self.capture.window_or_desktop(target) {
             Ok(frame) => frame,
-            Err(err) => {
-                return ShotTaken {
-                    id: None,
-                    phash: None,
-                    changed: None,
-                    reason: Some(err.code()),
-                }
-            }
+            Err(err) => return ShotTaken::missing(err.code()),
         };
         let hash = phash::dhash(&frame);
         let changed = phash::changed(self.previous, hash, phash::DEFAULT_THRESHOLD);
         self.previous = Some(hash);
         // Text is read here but stored by the caller through the store; the
-        // ordering (capture → hash → text → insert) is deliberate: the hash is
+        // ordering (capture → hash → text → write) is deliberate: the hash is
         // cheap and decides `changed`, the text is expensive and may be `none`.
         let _text = text::read(self.uia, self.ocr, target.hwnd, &frame);
-        // No id yet: the id comes from `TimelineStore::insert`, which is the
-        // call the wiring batch adds. `changed` is still real — the two hashes
-        // were compared — so a step can already say "the picture did not move".
-        ShotTaken { id: None, phash: Some(hash), changed: Some(changed), reason: Some("store_not_wired") }
-    }
-
-    /// Assemble the step's contribution for `/agent/job` and for ACP's
-    /// `_meta.shots`. `None` on either side is meaningful: it means "no evidence
-    /// for this half", and the step must say `capture_unavailable` alongside.
-    pub fn step_shots(
-        step: u32,
-        action: &str,
-        window: &str,
-        before: &ShotTaken,
-        after: &ShotTaken,
-    ) -> StepShots {
-        StepShots {
-            step,
-            action: action.to_string(),
-            window: window.to_string(),
-            before: None,
-            after: None,
-            changed: match (before.changed, after.changed) {
-                (Some(true), _) | (_, Some(true)) => true,
-                (None, None) => false,
-                _ => false,
+        match write_frame(&self.root, tag, &frame) {
+            Ok((path, bytes)) => ShotTaken {
+                id: None,
+                path: Some(path),
+                width: frame.width,
+                height: frame.height,
+                bytes,
+                phash: Some(hash),
+                changed: Some(changed),
+                reason: None,
+            },
+            // The frame was real and is now lost: say so, keep the hash, and
+            // give no path.
+            Err(_) => ShotTaken {
+                id: None,
+                path: None,
+                width: frame.width,
+                height: frame.height,
+                bytes: 0,
+                phash: Some(hash),
+                changed: Some(changed),
+                reason: Some("not_written"),
             },
         }
     }
+}
+
+/// Write one frame as a BMP under `<root>\shots`, and report its path and size.
+/// The name carries the tag and the millisecond so a step's two frames never
+/// overwrite each other, and so a person can tell which is which by looking.
+pub fn write_frame(root: &Path, tag: &str, frame: &crate::capture::Frame) -> io::Result<(String, u64)> {
+    let dir = root.join("shots");
+    std::fs::create_dir_all(&dir)?;
+    let millis = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let path = dir.join(format!("{millis}-{tag}.bmp"));
+    let bytes = crate::capture::encode_bmp(frame);
+    std::fs::write(&path, &bytes)?;
+    Ok((path.to_string_lossy().into_owned(), bytes.len() as u64))
+}
+
+/// The step's contribution to `/agent/job` (`steps[i].shots`) and to ACP
+/// (`tool_call._meta.shots`), in the shape `docs/TIMELINE.md` §228 fixes:
+/// paths, sizes and a pHash, never an inline image.
+///
+/// A half with no picture is `{"available": false, "reason": "…"}` and the
+/// object carries `capture_unavailable: true`, so a consumer cannot mistake
+/// "no evidence" for "nothing happened".
+pub fn shots_json(
+    step: u32,
+    action: &str,
+    window: &str,
+    before: &ShotTaken,
+    after: &ShotTaken,
+) -> Value {
+    fn half(shot: &ShotTaken) -> Value {
+        match (&shot.path, shot.phash) {
+            (Some(path), Some(hash)) => json!({
+                "available": true,
+                "path": path,
+                "width": shot.width,
+                "height": shot.height,
+                "bytes": shot.bytes,
+                "phash": hash.to_hex(),
+                "changed": shot.changed,
+            }),
+            (path, hash) => json!({
+                "available": false,
+                "reason": shot.reason.unwrap_or("unknown"),
+                "path": path,
+                "phash": hash.map(|h| h.to_hex()),
+                "width": shot.width,
+                "height": shot.height,
+            }),
+        }
+    }
+    let missing = !before.has_picture() || !after.has_picture();
+    let mut out = json!({
+        "step": step,
+        "action": action,
+        "window": window,
+        "before": half(before),
+        "after": half(after),
+        // True only when both pictures exist and the pHash says the window did
+        // not move. One side missing is "unknown", not "changed".
+        "changed": match (before.path.is_some() && after.path.is_some(), before.changed, after.changed) {
+            (true, Some(b), Some(a)) => b || a,
+            _ => false,
+        },
+    });
+    if missing {
+        out["capture_unavailable"] = json!(true);
+        let mut reasons: Vec<&str> = Vec::new();
+        for shot in [before, after] {
+            if !shot.has_picture() {
+                if let Some(reason) = shot.reason {
+                    if !reasons.contains(&reason) {
+                        reasons.push(reason);
+                    }
+                }
+            }
+        }
+        out["reasons"] = json!(reasons);
+    }
+    out
 }
 
 /// `--json-stream` output. One line per event, flushed immediately: a consumer
@@ -267,15 +367,9 @@ impl<'a> Recorder<'a> {
     }
 }
 
-/// The one call site the wiring batch adds to `hands.rs`, written out so it is
-/// reviewable without reading the whole module:
-///
-/// ```ignore
-/// let taken = recorder.before(&target);
-/// // … the action …
-/// let after = recorder.after(&target);
-/// let shots = StepRecorder::step_shots(step, "operate", &target.title, &taken, &after);
-/// ```
+/// The store-era shape of a shot (`/timeline/shot/<id>`). Not what the task tier
+/// emits today: there is no store, so `shots_json` above carries the file path
+/// instead. Kept because [`crate::api`] is the contract the store must satisfy.
 pub fn shot_ref(id: i64, width: u32, height: u32, bytes: u64, hash: Hash, available: bool)
     -> ShotRef
 {
@@ -316,5 +410,219 @@ mod tests {
         let r = shot_ref(12, 800, 600, 4096, Hash(1), true);
         assert_eq!(r.url, "/timeline/shot/12");
         assert_eq!(crate::api::chunk_of("短", 0).unwrap().1, 1);
+    }
+
+    // ---- the task tier, driven by a fake capture -------------------------
+
+    use crate::capture::{Capture, CaptureError, Frame, WindowRef};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Instant;
+
+    /// Records every call, so a test can hold the order of operations, and
+    /// hands back a 2×2 picture or the error it was told to produce.
+    struct FakeCapture {
+        calls: Rc<RefCell<Vec<&'static str>>>,
+        error: Option<CaptureError>,
+    }
+
+    impl FakeCapture {
+        fn frame(&self) -> Frame {
+            Frame {
+                width: 2,
+                height: 2,
+                bgra: vec![9u8; 16],
+                dpi_scale: 1.0,
+                taken_at: Instant::now(),
+                backend: crate::capture::Backend::BitBlt,
+                title: "设置".to_string(),
+                process: "SystemSettings.exe".to_string(),
+            }
+        }
+    }
+
+    impl Capture for FakeCapture {
+        fn window(&mut self, _target: &WindowRef) -> Result<Frame, CaptureError> {
+            self.calls.borrow_mut().push("window");
+            match &self.error {
+                Some(err) => Err(err.clone()),
+                None => Ok(self.frame()),
+            }
+        }
+        fn desktop(&mut self) -> Result<Frame, CaptureError> {
+            self.calls.borrow_mut().push("desktop");
+            match &self.error {
+                Some(err) => Err(err.clone()),
+                None => Ok(self.frame()),
+            }
+        }
+    }
+
+    fn target() -> WindowRef {
+        WindowRef {
+            hwnd: 1234,
+            title: "设置".to_string(),
+            process: "SystemSettings.exe".to_string(),
+            minimized: false,
+        }
+    }
+
+    fn root(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("tako-shots-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn task_privacy() -> Privacy {
+        let mut privacy = Privacy::default();
+        privacy.enabled = true;
+        privacy.paused = false;
+        privacy
+    }
+
+    fn recorder<'a>(
+        privacy: &'a Privacy,
+        capture: &'a mut ChainCapture,
+        ocr: &'a mut OcrProcess,
+        uia: &'a mut UiaText,
+        dir: &std::path::Path,
+    ) -> StepRecorder<'a> {
+        StepRecorder::new(privacy, capture, ocr, uia, dir.to_path_buf())
+    }
+
+    #[test]
+    fn one_action_takes_exactly_two_frames_in_order_and_writes_both() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let mut capture = ChainCapture {
+            desktop: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            window: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            last_backend: None,
+        };
+        let privacy = task_privacy();
+        let mut ocr = OcrProcess::new(std::path::PathBuf::from("no-ocr-in-this-test"));
+        let mut uia = UiaText::new();
+        let dir = root("order");
+        let mut rec = recorder(&privacy, &mut capture, &mut ocr, &mut uia, &dir);
+
+        let before = rec.before(&target(), "before");
+        // What the action would do lives between these two calls; the fake does
+        // not care, which is the point: the recorder must not need to know.
+        let after = rec.after(&target(), "after");
+
+        assert_eq!(*calls.borrow(), vec!["window", "window"], "a shot is not two shots");
+        assert!(before.has_picture() && after.has_picture());
+        assert_eq!((before.width, before.height), (2, 2));
+        assert!(std::path::Path::new(before.path.as_deref().unwrap()).is_file());
+        assert!(std::path::Path::new(after.path.as_deref().unwrap()).is_file());
+        assert_ne!(before.path, after.path, "before and after never share a file");
+
+        let shots = shots_json(1, "mark", "设置", &before, &after);
+        assert_eq!(shots["step"], 1);
+        assert_eq!(shots["action"], "mark");
+        assert_eq!(shots["window"], "设置");
+        assert_eq!(shots["before"]["available"], true);
+        assert_eq!(shots["after"]["available"], true);
+        assert!(shots["before"]["bytes"].as_u64().unwrap() > 0);
+        assert!(shots["before"]["phash"].as_str().unwrap().len() > 4);
+        assert!(shots.get("capture_unavailable").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_refused_capture_becomes_capture_unavailable_with_the_reason() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let mut capture = ChainCapture {
+            desktop: Box::new(FakeCapture { calls: calls.clone(), error: Some(CaptureError::Minimized) }),
+            window: Box::new(FakeCapture { calls: calls.clone(), error: Some(CaptureError::Minimized) }),
+            last_backend: None,
+        };
+        let privacy = task_privacy();
+        let mut ocr = OcrProcess::new(std::path::PathBuf::from("no-ocr-in-this-test"));
+        let mut uia = UiaText::new();
+        let dir = root("minimized");
+        let mut rec = recorder(&privacy, &mut capture, &mut ocr, &mut uia, &dir);
+
+        let before = rec.before(&target(), "before");
+        let after = rec.after(&target(), "after");
+        assert!(!before.has_picture(), "no picture, and no file claiming one");
+        assert_eq!(before.reason, Some("minimized"));
+
+        let shots = shots_json(2, "mark", "设置", &before, &after);
+        assert_eq!(shots["before"]["available"], false);
+        assert_eq!(shots["before"]["reason"], "minimized");
+        assert_eq!(shots["after"]["available"], false);
+        assert_eq!(shots["capture_unavailable"], true);
+        assert_eq!(shots["reasons"][0], "minimized");
+        assert_eq!(shots["changed"], false, "unknown is not changed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn privacy_off_costs_nothing_and_says_so() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let mut capture = ChainCapture {
+            desktop: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            window: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            last_backend: None,
+        };
+        let privacy = Privacy::default(); // enabled: false
+        let mut ocr = OcrProcess::new(std::path::PathBuf::from("no-ocr-in-this-test"));
+        let mut uia = UiaText::new();
+        let dir = root("off");
+        let mut rec = recorder(&privacy, &mut capture, &mut ocr, &mut uia, &dir);
+
+        let before = rec.before(&target(), "before");
+        assert_eq!(before.reason, Some("off"));
+        assert!(calls.borrow().is_empty(), "the gate runs before the capture, so nothing is grabbed");
+        let shots = shots_json(3, "mark", "设置", &before, &before);
+        assert_eq!(shots["capture_unavailable"], true);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_blacklisted_window_is_not_looked_at() {
+        let mut privacy = task_privacy();
+        privacy.blacklist.push(crate::policy::BlacklistEntry::title("密码"));
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let mut capture = ChainCapture {
+            desktop: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            window: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            last_backend: None,
+        };
+        let mut ocr = OcrProcess::new(std::path::PathBuf::from("no-ocr-in-this-test"));
+        let mut uia = UiaText::new();
+        let dir = root("blacklist");
+        let mut rec = recorder(&privacy, &mut capture, &mut ocr, &mut uia, &dir);
+        let mut t = target();
+        t.title = "密码 - 设置".to_string();
+        let taken = rec.before(&t, "before");
+        assert_eq!(taken.reason, Some("blacklist"));
+        assert!(calls.borrow().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_frame_that_cannot_be_written_is_not_reported_as_evidence() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let mut capture = ChainCapture {
+            desktop: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            window: Box::new(FakeCapture { calls: calls.clone(), error: None }),
+            last_backend: None,
+        };
+        let privacy = task_privacy();
+        let mut ocr = OcrProcess::new(std::path::PathBuf::from("no-ocr-in-this-test"));
+        let mut uia = UiaText::new();
+        // A file where the directory should be: create_dir_all fails.
+        let dir = root("nowrite");
+        std::fs::write(&dir, b"not a directory").unwrap();
+        let mut rec = recorder(&privacy, &mut capture, &mut ocr, &mut uia, &dir);
+        let taken = rec.before(&target(), "before");
+        assert!(!taken.has_picture());
+        assert_eq!(taken.reason, Some("not_written"));
+        assert!(taken.phash.is_some(), "the frame was real; only the file is missing");
+        let shots = shots_json(4, "mark", "设置", &taken, &taken);
+        assert_eq!(shots["capture_unavailable"], true);
+        assert_eq!(shots["reasons"][0], "not_written");
+        let _ = std::fs::remove_file(&dir);
     }
 }

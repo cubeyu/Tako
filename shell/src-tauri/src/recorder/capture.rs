@@ -93,6 +93,41 @@ impl Frame {
     }
 }
 
+/// One frame as a 32-bit BMP file image, bottom-up, no row padding (32 bpp is
+/// already 4-byte aligned). BMP rather than PNG on purpose: encoding PNG needs a
+/// compressor, and the task tier's job is to leave a file a person can open, not
+/// to be small. A 1280x800 frame is ~4 MB, which is why the retention sweep owns
+/// these files and not the ring buffer.
+pub fn encode_bmp(frame: &Frame) -> Vec<u8> {
+    let row = frame.width as usize * 4;
+    let image = row * frame.height as usize;
+    let mut out = Vec::with_capacity(54 + image);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&((54 + image) as u32).to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes()); // two reserved words
+    out.extend_from_slice(&54u32.to_le_bytes()); // pixel data starts right after the headers
+    // BITMAPINFOHEADER
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&(frame.width as i32).to_le_bytes());
+    // Positive height: bottom-up, which is what every BMP reader expects.
+    out.extend_from_slice(&(frame.height as i32).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // planes
+    out.extend_from_slice(&32u16.to_le_bytes()); // bits per pixel
+    out.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
+    out.extend_from_slice(&(image as u32).to_le_bytes());
+    out.extend_from_slice(&2835i32.to_le_bytes()); // 72 dpi, both axes
+    out.extend_from_slice(&2835i32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes()); // palette
+    out.extend_from_slice(&0u32.to_le_bytes()); // important colours
+    if row > 0 {
+        for y in (0..frame.height).rev() {
+            let start = y as usize * row;
+            out.extend_from_slice(&frame.bgra[start..start + row]);
+        }
+    }
+    out
+}
+
 /// A window to look at. `hwnd` is the only thing the OS needs; the labels ride
 /// along so a frame is still identifiable after the window dies.
 #[derive(Debug, Clone)]
@@ -203,4 +238,74 @@ pub fn crop(frame: &Frame, x: u32, y: u32, w: u32, h: u32) -> Result<Frame, Capt
         title: frame.title.clone(),
         process: frame.process.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn frame(width: u32, height: u32) -> Frame {
+        let mut bgra = Vec::with_capacity((width * height * 4) as usize);
+        // Row 0 is red, row 1 is green: enough to tell bottom-up from top-down.
+        for y in 0..height {
+            for _ in 0..width {
+                if y == 0 {
+                    bgra.extend_from_slice(&[0, 0, 255, 255]);
+                } else {
+                    bgra.extend_from_slice(&[0, 255, 0, 255]);
+                }
+            }
+        }
+        Frame {
+            width,
+            height,
+            bgra,
+            dpi_scale: 1.5,
+            taken_at: Instant::now(),
+            backend: Backend::BitBlt,
+            title: "设置".to_string(),
+            process: "SystemSettings.exe".to_string(),
+        }
+    }
+
+    #[test]
+    fn the_bmp_header_describes_the_frame() {
+        let f = frame(3, 2);
+        let bmp = encode_bmp(&f);
+        assert_eq!(&bmp[0..2], b"BM");
+        let total = u32::from_le_bytes(bmp[2..6].try_into().unwrap()) as usize;
+        assert_eq!(total, bmp.len(), "the header's size is the file's size");
+        assert_eq!(u32::from_le_bytes(bmp[10..14].try_into().unwrap()), 54);
+        assert_eq!(i32::from_le_bytes(bmp[18..22].try_into().unwrap()), 3);
+        assert_eq!(i32::from_le_bytes(bmp[22..26].try_into().unwrap()), 2);
+        assert_eq!(u16::from_le_bytes(bmp[28..30].try_into().unwrap()), 32);
+        assert_eq!(u32::from_le_bytes(bmp[34..38].try_into().unwrap()), 3 * 2 * 4);
+    }
+
+    #[test]
+    fn the_pixels_are_written_bottom_up() {
+        let f = frame(1, 2);
+        let bmp = encode_bmp(&f);
+        // First stored row is the frame's last row: green, not red.
+        assert_eq!(&bmp[54..58], &[0, 255, 0, 255]);
+        assert_eq!(&bmp[58..62], &[0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn a_zero_sized_frame_still_makes_a_valid_file() {
+        let f = frame(0, 0);
+        let bmp = encode_bmp(&f);
+        assert_eq!(bmp.len(), 54);
+        assert_eq!(u32::from_le_bytes(bmp[2..6].try_into().unwrap()) as usize, 54);
+    }
+
+    #[test]
+    fn crop_keeps_the_asked_window_and_the_labels() {
+        let f = frame(2, 2);
+        let cut = crop(&f, 1, 1, 1, 1).unwrap();
+        assert_eq!((cut.width, cut.height), (1, 1));
+        assert_eq!(cut.title, "设置");
+        assert!(crop(&f, 1, 1, 2, 1).is_err(), "outside the frame is an error, not a pad");
+    }
 }

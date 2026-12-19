@@ -23,6 +23,12 @@ Tako 已经在动手：`hands` 会找窗口、找元素、画圈、点、填。�
 
 这一段的价值不是"能回放"，是**可核对**：模型说"我在设置里点了保存"，主人能一眼看见那一帧到底是不是设置页。
 
+**落地到哪（2026-12-19，任务级已接）**：`hands.rs` 的 `Steps` 在每次动作前后各取一帧，挂在同一个 step 结果上（`result["shots"]` 与 `result["step"]`）。形状沿用下文，但有两处与设计不同，原因都是**还没有库**：
+
+- 帧写成本地 BMP：`%LOCALAPPDATA%\Tako\timeline\shots\<毫秒>-before.bmp` / `-after.bmp`；`shots` 给的是 `path` / `bytes` / `width` / `height` / `phash`，**没有 id**。id 属于 `frames` 表，表还没实现，给一个没人能服务 id 比不给更糟。
+- 取不到帧时那一半是 `{"available": false, "reason": "…"}`（`minimized` / `window_gone` / `black_frame` / `unsupported` / `backend_error` / `off` / `paused` / `blacklist` / `not_written` / `not_acted`），整个对象带 `capture_unavailable: true`，不会出现空图占位。
+- 采集后端只有 GDI（`recorder/win_capture.rs`：`PrintWindow` → `BitBlt`）。DXGI 与 WGC 还没写；真机上的黑帧、DPI、最小化行为**未验**。
+
 ### 1.2 全天候（后做，必须显式开启）
 
 常驻、低频、事件切分、每日总结。参考项目里这一档是独立产品（存储、隐私、性能三件都另算工程量），**不混进第一档**。
@@ -213,7 +219,7 @@ POST /timeline/pause   { "paused": true }
 
 | 位置 | 改什么 | 本批 |
 | --- | --- | --- |
-| `shell/src-tauri/src/hands.rs` | 动作前后各调一次 capture，写进 step 结果 | 否（只留 trait） |
+| `shell/src-tauri/src/hands.rs` | 动作前后各调一次 capture，写进 step 结果 | **已接（`mark`；`point`/`fill` 的动作本体还没移植到 Windows）** |
 | `Sources/brain/agents.py` 的 `/agent/job` | `steps[i]` 增 `shots` 字段 | 否 |
 | `Sources/brain/tako_acp.py` | `tool_call` / `tool_call_update` 的 `_meta` 增 `shots` | 否 |
 | `Sources/brain/side.html` | 面板按 step 展开看缩略图 | 否 |

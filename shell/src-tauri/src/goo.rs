@@ -539,7 +539,7 @@ fn peel(app: &AppHandle) {
 }
 
 /// `app` = executable name without `.exe`; `bundle` = full executable path, lowercased; `title` = window title.
-fn window_info(hwnd: HWND) -> (String, String, String) {
+pub(crate) fn window_info(hwnd: HWND) -> (String, String, String) {
     let mut title_buf = [0u16; 512];
     let title_len = unsafe { GetWindowTextW(hwnd, &mut title_buf) };
     let title = String::from_utf16_lossy(&title_buf[..title_len.max(0) as usize]);

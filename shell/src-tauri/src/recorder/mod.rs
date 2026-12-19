@@ -29,6 +29,7 @@
 //! | `event` | the JSON Lines the recorder emits (`--json-stream`) |
 //! | `api` | the four `/timeline/*` request/response shapes |
 //! | `runner` | the resident process that ties the above together |
+//! | `win_capture` | the GDI half of `capture`: `PrintWindow`, `BitBlt`, the DIB dance |
 //! | `device` | future: Device/Runner split, E2E only. Not implemented. |
 //!
 //! Nothing here reads the clock the wall-clock way or touches a global: every
@@ -43,3 +44,4 @@ pub mod policy;
 pub mod runner;
 pub mod store;
 pub mod text;
+pub mod win_capture;

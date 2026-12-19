@@ -16,6 +16,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Url};
 
+mod agent;
 mod bridge;
 mod goo;
 mod hands;
@@ -208,7 +209,14 @@ fn no_activate(window: &tauri::WebviewWindow) {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![bridge::drag_start, bridge::open_panel, bridge::fold_panel, bridge::panel_width])
+        .invoke_handler(tauri::generate_handler![
+            bridge::drag_start,
+            bridge::open_panel,
+            bridge::fold_panel,
+            bridge::panel_width,
+            agent::freefall_ask,
+            agent::freefall_ready
+        ])
         .on_page_load(|webview, payload| {
             if webview.label() != "panel" {
                 return;
@@ -238,6 +246,7 @@ fn main() {
             }
             "show-panel" => show_panel(app),
             "quit" => {
+                agent::stop();
                 stop_brain();
                 app.exit(0);
             }
@@ -381,6 +390,7 @@ fn main() {
         .expect("tako shell")
         .run(|_app, event| {
             if let RunEvent::Exit = event {
+                agent::stop();
                 stop_brain();
             }
         });
