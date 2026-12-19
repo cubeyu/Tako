@@ -54,7 +54,7 @@ jobs:
           do
             if [ ! -f "/tmp/x/$f" ]; then echo "missing in tarball: $f"; exit 1; fi
             mkdir -p "$(dirname "$f")"
-            cp "/tmp/x/$f" "$"
+            cp "/tmp/x/$f" "$f"
             printf '%-48s %8s  %s\n' "$f" "$(stat -c%s "$f")" "$(sha256sum "$f" | cut -c1-16)"
           done
 
@@ -62,6 +62,9 @@ jobs:
         run: |
           git config user.name tako-bot
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          # An earlier revision of this step expanded the destination as a bare `$`,
+          # which `cp` happily wrote as a file named `$`. Take it out if it is there.
+          rm -f './$'
           git add -A
           if git diff --cached --quiet; then echo "already in sync"; exit 0; fi
           git commit -m "rescue: the working tree CI actually compiled, out of the tarball
