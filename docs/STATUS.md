@@ -2,11 +2,11 @@
 
 > 一眼看「现在到哪了」。流水账在 [`PROGRESS.md`](./PROGRESS.md)，规格在 [`ARCHITECTURE.md`](./ARCHITECTURE.md)、[`TIMELINE.md`](./TIMELINE.md)、[`FREEFALL.md`](./FREEFALL.md)。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、下一步做什么。**每次有实质改动就更新，不攒。**
-> 最后核对：2026-12-19 14:30 CST。
+> 最后核对：2026-12-19 17:00 CST。
 
 ## 一句话
 
-仓库里现在就是 CI 编译的那份代码：36 个单测对 checkout 通过，`cargo check` 对 `x86_64-pc-windows-msvc` 退出 0（run `50454073833`）。“替你干活”这条链仍是半截：能认窗口、能标位置，**还不能点、不能填**；语音一行没写；记录器的 loop 没转起来。真机没验过的单列在「未验」里，不算完成。
+仓库里现在就是 CI 编译的那份代码：36 个单测对 checkout 通过，`cargo check` 对 `x86_64-pc-windows-msvc` 退出 0（run `50467756005`，`source: the checkout, no tarball`）。“替你干活”这条链仍是半截：能认窗口、能标位置，**还不能点、不能填**；语音一行没写；记录器的 loop 没转起来。真机没验过的单列在「未验」里，不算完成。
 
 ## 版本
 
@@ -19,11 +19,7 @@
 
 ## 分支
 
-| 分支 | 状态 |
-|---|---|
-| `main` | 唯一在推进的 |
-| `ci/freefall` | 已 squash 合入（`2712b0f`），可删 |
-| `ci/check-goo` | 废弃（`6aedc90`），可删 |
+只剩 `main`。`ci/freefall`（已 squash 成 `2712b0f`）和 `ci/check-goo`（`f744c75` 直接落 main 后废弃）在 12-19 删掉了——留着会让「New pull request」每次默认提供一条会把 main 往回拉的分支。
 
 ## 12-19 做了什么
 
@@ -44,7 +40,8 @@
    tarball 是那些字节的唯一副本，CDN 链接一断就全没了。
 3. **把字节捞回仓库**（`bd834d7`）：`.github/workflows/rescue.yml` 从 tarball 解出 10 个文件写进仓库并提交，然后失效。`scripts/fetch-freefall.py` 没被覆盖——**仓库版 13,663 B 比 tarball 的 13,388 B 新**。
 4. **拆掉 tarball 步骤**（`1d82089`）：`check.yml` 改为直接编译 checkout。留着比它遮住的漏洞更糟——仓库一旦往前走，CI 会把旧字节写回来。
-5. **首次对仓库真实代码验证**：run `50454073833`，日志头写 `source: the checkout, no tarball`，**36 passed / 0 failed / TEST_EXIT=0 / EXIT=0**。
+5. **首次对仓库真实代码验证**：run `50467756005`，日志头写 `source: the checkout, no tarball`，**36 passed / 0 failed / TEST_EXIT=0 / EXIT=0**。
+6. **关掉重复的 PR #2，删两个废分支**。PR #2 的 head 与 PR #1 是同一个 `9b06ec2`，`mergeable_state: dirty`；它的三个文件（`agent.rs` 16,681 / 旧 `check.yml` / 旧日志）每一个都比 main 旧。合它等于把 tarball 那条链装回去、再吞掉刚捞回的 `hands.rs`。
 
 ## 模块到哪了
 
@@ -107,8 +104,8 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 3. 礼让与暴露判定，照 Sharkode `Window.swift` 的三条：穿透窗口跳层、用目标应用自己的 AX root、只接受 2 秒内新出现的窗口
 4. 语音链（WASAPI）
 5. 出包前 bump `VERSION`，补 `CHANGELOG.md`
-6. 收尾两个一次性文件：`rescue.yml`、`sync-goo.yml`
+6. `sync-goo.yml` 改造：它和刚拆掉的 tarball 是同一类——从 `.github/sync-goo.trigger` 的 URL 取一个 zip、`unzip -o` 覆盖整棵树、`git add -A` 提交。改大文件应走 `git apply` 一个几 KB 的 patch，而不是整文件覆盖
 
 ## 验收口径
 
-**CI 绿**和**`get_file_contents` 能看到文件**必须同时满足。只信 CI 绿，会被 tarball 那类链路骗过去。
+**CI 绿**和**`get_file_contents` 能看到文件**必须同时满足。只信 CI 绿，会被 tarball 那类链路骗过去。任何「从外部 URL 拿文件覆盖仓库」的通道（tarball、sync-goo）都属于这一类，用之前先问：它会不会把仓库拉回去。
