@@ -1,0 +1,1125 @@
+commit:   65a3106ef0e96089e0697644b6e40292686e9bd8
+ref:      ci/freefall
+run:      50374385437
+when:     2026-12-18 19:44:22 UTC
+rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
+src.tgz:  1c6e170398a376bd63ae2bc7e092ab638badf0f785e5b31bb4bff3205d44ef33
+src/agent.rs : BC56DE0123233F974513F2566FD84D59FE59D22A0150A016C24ED6A3D03FF4B8
+src/hands.rs : A677FE5374B34F6F6537ACF90C2410B3EC135F2DCAB0510E189771E44E47F276
+src/main.rs : 7D90CF516C3FFFAB05F33BAFFE47E8C867B81D25A6463EDDB5FFEFEDBB253500
+src/goo.rs : 33953DFAA06D6A722A8B8B45C26E944B35766D95A88370C01C5D143B12B8A5B4
+recorder/runner.rs : D850DA2DA0A4C9407217F017E073755EC532D82E56C32DAE909C1D4D2BBCC08D
+recorder/capture.rs : E35D3B2D9895623E9C0B60D6F5F3373F95C0C0903EBBC0B190FA8FAC4C113D6A
+recorder/win_capture.rs : 5D4823A6674347B30BD6CA0D992ADE2BCCE68C4243C7D2D6823DE4FB3BC5D0EF
+recorder/mod.rs : 1D8083CF1791986461F4512770136F23A124D279C8D169F8CC4257BCB2212831
+
+== cargo test ==
+    Updating crates.io index
+     Locking 394 packages to highest compatible versions
+      Adding target-lexicon v0.13.5 (available: v0.13.6)
+      Adding ureq v2.12.1 (available: v3.6.0)
+      Adding windows v0.58.0 (available: v0.101.0)
+   Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+warning: struct `TodayResponse` is never constructed
+  --> src\recorder\api.rs:38:12
+   |
+38 | pub struct TodayResponse {
+   |            ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `SearchResponse` is never constructed
+  --> src\recorder\api.rs:51:12
+   |
+51 | pub struct SearchResponse {
+   |            ^^^^^^^^^^^^^^
+
+warning: struct `SpanResponse` is never constructed
+  --> src\recorder\api.rs:59:12
+   |
+59 | pub struct SpanResponse {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseRequest` is never constructed
+  --> src\recorder\api.rs:68:12
+   |
+68 | pub struct PauseRequest {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseResponse` is never constructed
+  --> src\recorder\api.rs:73:12
+   |
+73 | pub struct PauseResponse {
+   |            ^^^^^^^^^^^^^
+
+warning: fields `id`, `at`, `app`, `title`, and `shot` are never read
+  --> src\recorder\api.rs:86:9
+   |
+85 | pub struct TimelineItem {
+   |            ------------ fields in this struct
+86 |     pub id: i64,
+   |         ^^
+87 |     pub at: SystemTime,
+   |         ^^
+88 |     pub app: String,
+   |         ^^^
+89 |     pub title: String,
+   |         ^^^^^
+...
+92 |     pub shot: Option<ShotRef>,
+   |         ^^^^
+   |
+   = note: `TimelineItem` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variant `Evidence` is never constructed
+   --> src\recorder\api.rs:100:5
+    |
+ 99 | pub enum Kind {
+    |          ---- variant in this enum
+100 |     Evidence,
+    |     ^^^^^^^^
+    |
+    = note: `Kind` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+   --> src\recorder\api.rs:105:12
+    |
+104 | impl Kind {
+    | --------- method in this implementation
+105 |     pub fn as_str(self) -> &'static str {
+    |            ^^^^^^
+
+warning: fields `id`, `width`, `height`, `bytes`, `phash`, and `available` are never read
+   --> src\recorder\api.rs:130:9
+    |
+129 | pub struct ShotRef {
+    |            ------- fields in this struct
+130 |     pub id: i64,
+    |         ^^
+...
+134 |     pub width: u32,
+    |         ^^^^^
+135 |     pub height: u32,
+    |         ^^^^^^
+136 |     pub bytes: u64,
+    |         ^^^^^
+137 |     pub phash: String,
+    |         ^^^^^
+...
+140 |     pub available: bool,
+    |         ^^^^^^^^^
+    |
+    = note: `ShotRef` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `Hit` is never constructed
+   --> src\recorder\api.rs:146:12
+    |
+146 | pub struct Hit {
+    |            ^^^
+
+warning: struct `SpanSegment` is never constructed
+   --> src\recorder\api.rs:160:12
+    |
+160 | pub struct SpanSegment {
+    |            ^^^^^^^^^^^
+
+warning: struct `StepShots` is never constructed
+   --> src\recorder\api.rs:174:12
+    |
+174 | pub struct StepShots {
+    |            ^^^^^^^^^
+
+warning: method `is_complete` is never used
+   --> src\recorder\api.rs:189:12
+    |
+185 | impl StepShots {
+    | -------------- method in this implementation
+...
+189 |     pub fn is_complete(&self) -> bool {
+    |            ^^^^^^^^^^^
+
+warning: variants `DxgiDuplication` and `WgcWindow` are never constructed
+  --> src\recorder\capture.rs:33:5
+   |
+32 | pub enum Backend {
+   |          ------- variants in this enum
+33 |     DxgiDuplication,
+   |     ^^^^^^^^^^^^^^^
+34 |     WgcWindow,
+   |     ^^^^^^^^^
+   |
+   = note: `Backend` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: trait `TimelineDevice` is never used
+  --> src\recorder\device.rs:27:11
+   |
+27 | pub trait TimelineDevice {
+   |           ^^^^^^^^^^^^^^
+
+warning: enum `DeviceError` is never used
+  --> src\recorder\device.rs:42:10
+   |
+42 | pub enum DeviceError {
+   |          ^^^^^^^^^^^
+
+warning: struct `LocalOnly` is never constructed
+  --> src\recorder\device.rs:54:12
+   |
+54 | pub struct LocalOnly;
+   |            ^^^^^^^^^
+
+warning: struct `E2ePlan` is never constructed
+  --> src\recorder\device.rs:72:12
+   |
+72 | pub struct E2ePlan {
+   |            ^^^^^^^
+
+warning: constant `E2E` is never used
+  --> src\recorder\device.rs:83:11
+   |
+83 | pub const E2E: E2ePlan = E2ePlan {
+   |           ^^^
+
+warning: variants `Frame`, `Step`, `Paused`, `Resumed`, and `Purged` are never constructed
+  --> src\recorder\event.rs:37:5
+   |
+35 | pub enum Event {
+   |          ----- variants in this enum
+36 |     /// A frame reached the store.
+37 |     Frame(FrameEvent),
+   |     ^^^^^
+38 |     /// One step of a task finished, with the ids of its before/after frames.
+39 |     Step(StepEvent),
+   |     ^^^^
+40 |     Paused { at: SystemTime, by: PauseSource, since: SystemTime },
+   |     ^^^^^^
+41 |     Resumed { at: SystemTime, by: PauseSource },
+   |     ^^^^^^^
+42 |     /// Retention or the ring buffer removed something.
+43 |     Purged { at: SystemTime, removed: u32, reason: PurgeReason },
+   |     ^^^^^^
+   |
+   = note: `Event` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variants `Goo`, `Api`, `Restore`, and `System` are never constructed
+  --> src\recorder\event.rs:85:5
+   |
+83 | pub enum PauseSource {
+   |          ----------- variants in this enum
+84 |     /// Clicking the octopus.
+85 |     Goo,
+   |     ^^^
+86 |     /// `POST /timeline/pause`.
+87 |     Api,
+   |     ^^^
+88 |     /// Coming up after a restart with `paused = 1`.
+89 |     Restore,
+   |     ^^^^^^^
+90 |     /// Running out of disk or the feature being turned off.
+91 |     System,
+   |     ^^^^^^
+   |
+   = note: `PauseSource` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: variants `Retention`, `Ring`, and `User` are never constructed
+  --> src\recorder\event.rs:96:5
+   |
+95 | pub enum PurgeReason {
+   |          ----------- variants in this enum
+96 |     Retention,
+   |     ^^^^^^^^^
+97 |     Ring,
+   |     ^^^^
+98 |     User,
+   |     ^^^^
+   |
+   = note: `PurgeReason` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: fields `task_retention`, `ambient_retention`, `ring_max_frames`, and `ring_max_bytes` are never read
+   --> src\recorder\policy.rs:113:9
+    |
+102 | pub struct Privacy {
+    |            ------- fields in this struct
+...
+113 |     pub task_retention: Duration,
+    |         ^^^^^^^^^^^^^^
+...
+116 |     pub ambient_retention: Duration,
+    |         ^^^^^^^^^^^^^^^^^
+...
+120 |     pub ring_max_frames: usize,
+    |         ^^^^^^^^^^^^^^^
+121 |     pub ring_max_bytes: u64,
+    |         ^^^^^^^^^^^^^^
+    |
+    = note: `Privacy` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `retention` is never used
+   --> src\recorder\policy.rs:217:12
+    |
+167 | impl Privacy {
+    | ------------ method in this implementation
+...
+217 |     pub fn retention(&self) -> Duration {
+    |            ^^^^^^^^^
+
+warning: method `allows` is never used
+   --> src\recorder\policy.rs:236:12
+    |
+233 | impl Decision {
+    | ------------- method in this implementation
+...
+236 |     pub fn allows(self) -> bool {
+    |            ^^^^^^
+
+warning: constant `AMBIENT_PROBE` is never used
+  --> src\recorder\runner.rs:38:11
+   |
+38 | pub const AMBIENT_PROBE: Duration = Duration::from_secs(5);
+   |           ^^^^^^^^^^^^^
+
+warning: field `id` is never read
+  --> src\recorder\runner.rs:65:9
+   |
+64 | pub struct ShotTaken {
+   |            --------- field in this struct
+65 |     pub id: Option<i64>,
+   |         ^^
+   |
+   = note: `ShotTaken` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: struct `EventSink` is never constructed
+   --> src\recorder\runner.rs:250:12
+    |
+250 | pub struct EventSink<W: Write> {
+    |            ^^^^^^^^^
+
+warning: associated items `new` and `emit` are never used
+   --> src\recorder\runner.rs:256:12
+    |
+255 | impl<W: Write> EventSink<W> {
+    | --------------------------- associated items in this implementation
+256 |     pub fn new(out: W) -> EventSink<W> {
+    |            ^^^
+...
+260 |     pub fn emit(&mut self, event: &Event) -> io::Result<()> {
+    |            ^^^^
+
+warning: struct `Recorder` is never constructed
+   --> src\recorder\runner.rs:302:12
+    |
+302 | pub struct Recorder<'a> {
+    |            ^^^^^^^^
+
+warning: methods `tick`, `run_forever`, `pause`, and `sweep` are never used
+   --> src\recorder\runner.rs:314:12
+    |
+311 | impl<'a> Recorder<'a> {
+    | --------------------- methods in this implementation
+...
+314 |     pub fn tick(&mut self) -> Result<bool, String> {
+    |            ^^^^
+...
+325 |     pub fn run_forever(&mut self) -> ! {
+    |            ^^^^^^^^^^^
+...
+343 |     pub fn pause(&mut self, paused: bool, by: PauseSource) {
+    |            ^^^^^
+...
+356 |     pub fn sweep(&mut self) -> u32 {
+    |            ^^^^^
+
+warning: struct `Record` is never constructed
+  --> src\recorder\store.rs:37:12
+   |
+37 | pub struct Record {
+   |            ^^^^^^
+
+warning: enum `Phase` is never used
+  --> src\recorder\store.rs:57:10
+   |
+57 | pub enum Phase {
+   |          ^^^^^
+
+warning: method `as_str` is never used
+  --> src\recorder\store.rs:63:12
+   |
+62 | impl Phase {
+   | ---------- method in this implementation
+63 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: struct `Segment` is never constructed
+  --> src\recorder\store.rs:74:12
+   |
+74 | pub struct Segment {
+   |            ^^^^^^^
+
+warning: enum `StoreError` is never used
+  --> src\recorder\store.rs:86:10
+   |
+86 | pub enum StoreError {
+   |          ^^^^^^^^^^
+
+warning: trait `TimelineStore` is never used
+  --> src\recorder\store.rs:96:11
+   |
+96 | pub trait TimelineStore {
+   |           ^^^^^^^^^^^^^
+
+warning: constant `SCHEMA` is never used
+   --> src\recorder\store.rs:124:11
+    |
+124 | pub const SCHEMA: &str = r#"
+    |           ^^^^^^
+
+warning: associated function `from_policy` is never used
+   --> src\recorder\store.rs:193:12
+    |
+188 | impl Ring {
+    | --------- associated function in this implementation
+...
+193 |     pub fn from_policy(privacy: &Privacy) -> Ring {
+    |            ^^^^^^^^^^^
+
+warning: function `frame_path` is never used
+   --> src\recorder\store.rs:222:8
+    |
+222 | pub fn frame_path(root: &Path, at: SystemTime, id: i64) -> PathBuf {
+    |        ^^^^^^^^^^
+
+warning: function `local_parts` is never used
+   --> src\recorder\store.rs:231:4
+    |
+231 | fn local_parts(_at: SystemTime) -> (i32, u32, u32, u32) {
+    |    ^^^^^^^^^^^
+
+warning: trait `Crypto` is never used
+   --> src\recorder\store.rs:238:11
+    |
+238 | pub trait Crypto {
+    |           ^^^^^^
+
+warning: struct `Dpapi` is never constructed
+   --> src\recorder\store.rs:245:12
+    |
+245 | pub struct Dpapi;
+    |            ^^^^^
+
+warning: struct `SqliteStore` is never constructed
+   --> src\recorder\store.rs:264:12
+    |
+264 | pub struct SqliteStore {
+    |            ^^^^^^^^^^^
+
+warning: variants `Uia` and `Ocr` are never constructed
+  --> src\recorder\text.rs:43:5
+   |
+42 | pub enum TextKind {
+   |          -------- variants in this enum
+43 |     Uia,
+   |     ^^^
+44 |     Ocr,
+   |     ^^^
+   |
+   = note: `TextKind` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `clipped` is never used
+  --> src\recorder\text.rs:63:12
+   |
+58 | impl WindowText {
+   | --------------- associated function in this implementation
+...
+63 |     pub fn clipped(text: String, kind: TextKind) -> WindowText {
+   |            ^^^^^^^
+
+warning: variants `Empty` and `WindowGone` are never constructed
+  --> src\recorder\text.rs:75:5
+   |
+72 | pub enum TextError {
+   |          --------- variants in this enum
+...
+75 |     Empty,
+   |     ^^^^^
+76 |     /// The window went away mid-walk.
+77 |     WindowGone,
+   |     ^^^^^^^^^^
+   |
+   = note: `TextError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `max_chars` is never read
+  --> src\recorder\text.rs:93:9
+   |
+92 | pub struct UiaText {
+   |            ------- field in this struct
+93 |     pub max_chars: usize,
+   |         ^^^^^^^^^
+
+warning: fields `exe` and `timeout` are never read
+   --> src\recorder\text.rs:119:9
+    |
+118 | pub struct OcrProcess {
+    |            ---------- fields in this struct
+119 |     pub exe: PathBuf,
+    |         ^^^
+120 |     pub timeout: Duration,
+    |         ^^^^^^^
+
+warning: method `path` is never used
+   --> src\recorder\text.rs:141:12
+    |
+123 | impl OcrProcess {
+    | --------------- method in this implementation
+...
+141 |     pub fn path(&self) -> &Path {
+    |            ^^^^
+
+warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.69s
+     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/2c5d2eb66f5f28f2\out\tako_shell-2c5d2eb66f5f28f2.exe)
+
+running 36 tests
+test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::exit_code_decides_the_resting_face ... ok
+test agent::tests::mapped_states_are_page_states ... ok
+test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
+test agent::tests::the_flag_is_what_hands_reads ... ok
+test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
+test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
+test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
+test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
+test recorder::api::tests::inference_without_sources_is_dropped ... ok
+test recorder::api::tests::limits_are_clamped ... ok
+test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
+test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
+test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
+test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
+test recorder::event::tests::error_lines_never_look_like_frames ... ok
+test recorder::event::tests::quote_escapes_what_json_requires ... ok
+test recorder::phash::tests::first_frame_always_counts ... ok
+test recorder::phash::tests::flat_frames_hash_the_same ... ok
+test recorder::phash::tests::hex_round_trips ... ok
+test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::policy::tests::default_is_closed_and_paused ... ok
+test recorder::policy::tests::enabling_does_not_start_looking ... ok
+test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
+test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
+test recorder::runner::tests::args_accept_the_documented_flags ... ok
+test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
+test agent::tests::no_client_means_no_session ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
+test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
+test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
+test recorder::store::tests::ring_evicts_oldest_first ... ok
+test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
+test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
+test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+TEST_EXIT=0
+
+== cargo check ==
+   Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+warning: function `last_note` is never used
+  --> src\agent.rs:77:8
+   |
+77 | pub fn last_note() -> Option<&'static str> {
+   |        ^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `CHUNK_CHARS` is never used
+  --> src\recorder\api.rs:30:11
+   |
+30 | pub const CHUNK_CHARS: usize = 4000;
+   |           ^^^^^^^^^^^
+
+warning: constant `DEFAULT_LIMIT` is never used
+  --> src\recorder\api.rs:33:11
+   |
+33 | pub const DEFAULT_LIMIT: u32 = 20;
+   |           ^^^^^^^^^^^^^
+
+warning: constant `MAX_LIMIT` is never used
+  --> src\recorder\api.rs:34:11
+   |
+34 | pub const MAX_LIMIT: u32 = 100;
+   |           ^^^^^^^^^
+
+warning: struct `TodayResponse` is never constructed
+  --> src\recorder\api.rs:38:12
+   |
+38 | pub struct TodayResponse {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `SearchResponse` is never constructed
+  --> src\recorder\api.rs:51:12
+   |
+51 | pub struct SearchResponse {
+   |            ^^^^^^^^^^^^^^
+
+warning: struct `SpanResponse` is never constructed
+  --> src\recorder\api.rs:59:12
+   |
+59 | pub struct SpanResponse {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseRequest` is never constructed
+  --> src\recorder\api.rs:68:12
+   |
+68 | pub struct PauseRequest {
+   |            ^^^^^^^^^^^^
+
+warning: struct `PauseResponse` is never constructed
+  --> src\recorder\api.rs:73:12
+   |
+73 | pub struct PauseResponse {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `TimelineItem` is never constructed
+  --> src\recorder\api.rs:85:12
+   |
+85 | pub struct TimelineItem {
+   |            ^^^^^^^^^^^^
+
+warning: enum `Kind` is never used
+  --> src\recorder\api.rs:99:10
+   |
+99 | pub enum Kind {
+   |          ^^^^
+
+warning: method `as_str` is never used
+   --> src\recorder\api.rs:105:12
+    |
+104 | impl Kind {
+    | --------- method in this implementation
+105 |     pub fn as_str(self) -> &'static str {
+    |            ^^^^^^
+
+warning: method `is_admissible` is never used
+   --> src\recorder\api.rs:117:12
+    |
+113 | impl TimelineItem {
+    | ----------------- method in this implementation
+...
+117 |     pub fn is_admissible(&self) -> bool {
+    |            ^^^^^^^^^^^^^
+
+warning: struct `ShotRef` is never constructed
+   --> src\recorder\api.rs:129:12
+    |
+129 | pub struct ShotRef {
+    |            ^^^^^^^
+
+warning: struct `Hit` is never constructed
+   --> src\recorder\api.rs:146:12
+    |
+146 | pub struct Hit {
+    |            ^^^
+
+warning: struct `SpanSegment` is never constructed
+   --> src\recorder\api.rs:160:12
+    |
+160 | pub struct SpanSegment {
+    |            ^^^^^^^^^^^
+
+warning: struct `StepShots` is never constructed
+   --> src\recorder\api.rs:174:12
+    |
+174 | pub struct StepShots {
+    |            ^^^^^^^^^
+
+warning: method `is_complete` is never used
+   --> src\recorder\api.rs:189:12
+    |
+185 | impl StepShots {
+    | -------------- method in this implementation
+...
+189 |     pub fn is_complete(&self) -> bool {
+    |            ^^^^^^^^^^^
+
+warning: function `clamp_limit` is never used
+   --> src\recorder\api.rs:195:8
+    |
+195 | pub fn clamp_limit(requested: Option<u32>) -> u32 {
+    |        ^^^^^^^^^^^
+
+warning: function `chunk_of` is never used
+   --> src\recorder\api.rs:208:8
+    |
+208 | pub fn chunk_of(text: &str, chunk: u32) -> Option<(String, u32, bool)> {
+    |        ^^^^^^^^
+
+warning: variants `DxgiDuplication` and `WgcWindow` are never constructed
+  --> src\recorder\capture.rs:33:5
+   |
+32 | pub enum Backend {
+   |          ------- variants in this enum
+33 |     DxgiDuplication,
+   |     ^^^^^^^^^^^^^^^
+34 |     WgcWindow,
+   |     ^^^^^^^^^
+   |
+   = note: `Backend` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+  --> src\recorder\capture.rs:40:12
+   |
+38 | impl Backend {
+   | ------------ method in this implementation
+39 |     /// The label that goes into the event stream and the `frames` row.
+40 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: fields `dpi_scale`, `taken_at`, `title`, and `process` are never read
+  --> src\recorder\capture.rs:58:9
+   |
+51 | pub struct Frame {
+   |            ----- fields in this struct
+...
+58 |     pub dpi_scale: f32,
+   |         ^^^^^^^^^
+59 |     pub taken_at: Instant,
+   |         ^^^^^^^^
+...
+63 |     pub title: String,
+   |         ^^^^^
+64 |     pub process: String,
+   |         ^^^^^^^
+   |
+   = note: `Frame` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: function `crop` is never used
+   --> src\recorder\capture.rs:219:8
+    |
+219 | pub fn crop(frame: &Frame, x: u32, y: u32, w: u32, h: u32) -> Result<Frame, CaptureError> {
+    |        ^^^^
+
+warning: trait `TimelineDevice` is never used
+  --> src\recorder\device.rs:27:11
+   |
+27 | pub trait TimelineDevice {
+   |           ^^^^^^^^^^^^^^
+
+warning: enum `DeviceError` is never used
+  --> src\recorder\device.rs:42:10
+   |
+42 | pub enum DeviceError {
+   |          ^^^^^^^^^^^
+
+warning: struct `LocalOnly` is never constructed
+  --> src\recorder\device.rs:54:12
+   |
+54 | pub struct LocalOnly;
+   |            ^^^^^^^^^
+
+warning: struct `E2ePlan` is never constructed
+  --> src\recorder\device.rs:72:12
+   |
+72 | pub struct E2ePlan {
+   |            ^^^^^^^
+
+warning: constant `E2E` is never used
+  --> src\recorder\device.rs:83:11
+   |
+83 | pub const E2E: E2ePlan = E2ePlan {
+   |           ^^^
+
+warning: constant `PROTOCOL_VERSION` is never used
+  --> src\recorder\event.rs:32:11
+   |
+32 | pub const PROTOCOL_VERSION: u32 = 1;
+   |           ^^^^^^^^^^^^^^^^
+
+warning: enum `Event` is never used
+  --> src\recorder\event.rs:35:10
+   |
+35 | pub enum Event {
+   |          ^^^^^
+
+warning: struct `FrameEvent` is never constructed
+  --> src\recorder\event.rs:49:12
+   |
+49 | pub struct FrameEvent {
+   |            ^^^^^^^^^^
+
+warning: struct `StepEvent` is never constructed
+  --> src\recorder\event.rs:71:12
+   |
+71 | pub struct StepEvent {
+   |            ^^^^^^^^^
+
+warning: enum `PauseSource` is never used
+  --> src\recorder\event.rs:83:10
+   |
+83 | pub enum PauseSource {
+   |          ^^^^^^^^^^^
+
+warning: enum `PurgeReason` is never used
+  --> src\recorder\event.rs:95:10
+   |
+95 | pub enum PurgeReason {
+   |          ^^^^^^^^^^^
+
+warning: method `to_json_line` is never used
+   --> src\recorder\event.rs:103:12
+    |
+101 | impl Event {
+    | ---------- method in this implementation
+102 |     /// One line, no trailing newline. The caller owns the writer.
+103 |     pub fn to_json_line(&self) -> String {
+    |            ^^^^^^^^^^^^
+
+warning: function `pause_source` is never used
+   --> src\recorder\event.rs:186:4
+    |
+186 | fn pause_source(source: PauseSource) -> &'static str {
+    |    ^^^^^^^^^^^^
+
+warning: function `purge_reason` is never used
+   --> src\recorder\event.rs:195:4
+    |
+195 | fn purge_reason(reason: PurgeReason) -> &'static str {
+    |    ^^^^^^^^^^^^
+
+warning: function `ms` is never used
+   --> src\recorder\event.rs:205:4
+    |
+205 | fn ms(at: SystemTime) -> u128 {
+    |    ^^
+
+warning: function `quote` is never used
+   --> src\recorder\event.rs:214:4
+    |
+214 | fn quote(text: &str) -> String {
+    |    ^^^^^
+
+warning: associated function `from_hex` is never used
+  --> src\recorder\phash.rs:34:12
+   |
+29 | impl Hash {
+   | --------- associated function in this implementation
+...
+34 |     pub fn from_hex(text: &str) -> Option<Hash> {
+   |            ^^^^^^^^
+
+warning: variant `Ambient` is never constructed
+  --> src\recorder\policy.rs:33:5
+   |
+31 | pub enum Mode {
+   |          ---- variant in this enum
+32 |     Task,
+33 |     Ambient,
+   |     ^^^^^^^
+   |
+   = note: `Mode` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+  --> src\recorder\policy.rs:37:12
+   |
+36 | impl Mode {
+   | --------- method in this implementation
+37 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: fields `mode`, `task_retention`, `ambient_retention`, `ring_max_frames`, and `ring_max_bytes` are never read
+   --> src\recorder\policy.rs:107:9
+    |
+102 | pub struct Privacy {
+    |            ------- fields in this struct
+...
+107 |     pub mode: Mode,
+    |         ^^^^
+...
+113 |     pub task_retention: Duration,
+    |         ^^^^^^^^^^^^^^
+...
+116 |     pub ambient_retention: Duration,
+    |         ^^^^^^^^^^^^^^^^^
+...
+120 |     pub ring_max_frames: usize,
+    |         ^^^^^^^^^^^^^^^
+121 |     pub ring_max_bytes: u64,
+    |         ^^^^^^^^^^^^^^
+    |
+    = note: `Privacy` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: methods `indicator` and `retention` are never used
+   --> src\recorder\policy.rs:207:12
+    |
+167 | impl Privacy {
+    | ------------ methods in this implementation
+...
+207 |     pub fn indicator(&self) -> Indicator {
+    |            ^^^^^^^^^
+...
+217 |     pub fn retention(&self) -> Duration {
+    |            ^^^^^^^^^
+
+warning: method `allows` is never used
+   --> src\recorder\policy.rs:236:12
+    |
+233 | impl Decision {
+    | ------------- method in this implementation
+...
+236 |     pub fn allows(self) -> bool {
+    |            ^^^^^^
+
+warning: constant `AMBIENT_PROBE` is never used
+  --> src\recorder\runner.rs:38:11
+   |
+38 | pub const AMBIENT_PROBE: Duration = Duration::from_secs(5);
+   |           ^^^^^^^^^^^^^
+
+warning: field `id` is never read
+  --> src\recorder\runner.rs:65:9
+   |
+64 | pub struct ShotTaken {
+   |            --------- field in this struct
+65 |     pub id: Option<i64>,
+   |         ^^
+   |
+   = note: `ShotTaken` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: associated function `new` is never used
+  --> src\recorder\runner.rs:98:12
+   |
+97 | impl<'a> StepRecorder<'a> {
+   | ------------------------- associated function in this implementation
+98 |     pub fn new(
+   |            ^^^
+
+warning: struct `EventSink` is never constructed
+   --> src\recorder\runner.rs:250:12
+    |
+250 | pub struct EventSink<W: Write> {
+    |            ^^^^^^^^^
+
+warning: associated items `new` and `emit` are never used
+   --> src\recorder\runner.rs:256:12
+    |
+255 | impl<W: Write> EventSink<W> {
+    | --------------------------- associated items in this implementation
+256 |     pub fn new(out: W) -> EventSink<W> {
+    |            ^^^
+...
+260 |     pub fn emit(&mut self, event: &Event) -> io::Result<()> {
+    |            ^^^^
+
+warning: struct `Args` is never constructed
+   --> src\recorder\runner.rs:272:12
+    |
+272 | pub struct Args {
+    |            ^^^^
+
+warning: associated function `parse` is never used
+   --> src\recorder\runner.rs:283:12
+    |
+279 | impl Args {
+    | --------- associated function in this implementation
+...
+283 |     pub fn parse<I: Iterator<Item = String>>(mut args: I) -> Result<Args, String> {
+    |            ^^^^^
+
+warning: struct `Recorder` is never constructed
+   --> src\recorder\runner.rs:302:12
+    |
+302 | pub struct Recorder<'a> {
+    |            ^^^^^^^^
+
+warning: methods `tick`, `run_forever`, `pause`, and `sweep` are never used
+   --> src\recorder\runner.rs:314:12
+    |
+311 | impl<'a> Recorder<'a> {
+    | --------------------- methods in this implementation
+...
+314 |     pub fn tick(&mut self) -> Result<bool, String> {
+    |            ^^^^
+...
+325 |     pub fn run_forever(&mut self) -> ! {
+    |            ^^^^^^^^^^^
+...
+343 |     pub fn pause(&mut self, paused: bool, by: PauseSource) {
+    |            ^^^^^
+...
+356 |     pub fn sweep(&mut self) -> u32 {
+    |            ^^^^^
+
+warning: function `shot_ref` is never used
+   --> src\recorder\runner.rs:373:8
+    |
+373 | pub fn shot_ref(id: i64, width: u32, height: u32, bytes: u64, hash: Hash, available: bool)
+    |        ^^^^^^^^
+
+warning: struct `Record` is never constructed
+  --> src\recorder\store.rs:37:12
+   |
+37 | pub struct Record {
+   |            ^^^^^^
+
+warning: enum `Phase` is never used
+  --> src\recorder\store.rs:57:10
+   |
+57 | pub enum Phase {
+   |          ^^^^^
+
+warning: method `as_str` is never used
+  --> src\recorder\store.rs:63:12
+   |
+62 | impl Phase {
+   | ---------- method in this implementation
+63 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: struct `Segment` is never constructed
+  --> src\recorder\store.rs:74:12
+   |
+74 | pub struct Segment {
+   |            ^^^^^^^
+
+warning: enum `StoreError` is never used
+  --> src\recorder\store.rs:86:10
+   |
+86 | pub enum StoreError {
+   |          ^^^^^^^^^^
+
+warning: trait `TimelineStore` is never used
+  --> src\recorder\store.rs:96:11
+   |
+96 | pub trait TimelineStore {
+   |           ^^^^^^^^^^^^^
+
+warning: constant `SCHEMA` is never used
+   --> src\recorder\store.rs:124:11
+    |
+124 | pub const SCHEMA: &str = r#"
+    |           ^^^^^^
+
+warning: struct `Ring` is never constructed
+   --> src\recorder\store.rs:179:12
+    |
+179 | pub struct Ring {
+    |            ^^^^
+
+warning: associated items `new`, `from_policy`, and `push` are never used
+   --> src\recorder\store.rs:189:12
+    |
+188 | impl Ring {
+    | --------- associated items in this implementation
+189 |     pub fn new(max_frames: usize, max_bytes: u64) -> Ring {
+    |            ^^^
+...
+193 |     pub fn from_policy(privacy: &Privacy) -> Ring {
+    |            ^^^^^^^^^^^
+...
+199 |     pub fn push(&mut self, id: i64, size: u64) -> Vec<i64> {
+    |            ^^^^
+
+warning: function `frame_path` is never used
+   --> src\recorder\store.rs:222:8
+    |
+222 | pub fn frame_path(root: &Path, at: SystemTime, id: i64) -> PathBuf {
+    |        ^^^^^^^^^^
+
+warning: function `local_parts` is never used
+   --> src\recorder\store.rs:231:4
+    |
+231 | fn local_parts(_at: SystemTime) -> (i32, u32, u32, u32) {
+    |    ^^^^^^^^^^^
+
+warning: trait `Crypto` is never used
+   --> src\recorder\store.rs:238:11
+    |
+238 | pub trait Crypto {
+    |           ^^^^^^
+
+warning: struct `Dpapi` is never constructed
+   --> src\recorder\store.rs:245:12
+    |
+245 | pub struct Dpapi;
+    |            ^^^^^
+
+warning: struct `SqliteStore` is never constructed
+   --> src\recorder\store.rs:264:12
+    |
+264 | pub struct SqliteStore {
+    |            ^^^^^^^^^^^
+
+warning: variants `Uia` and `Ocr` are never constructed
+  --> src\recorder\text.rs:43:5
+   |
+42 | pub enum TextKind {
+   |          -------- variants in this enum
+43 |     Uia,
+   |     ^^^
+44 |     Ocr,
+   |     ^^^
+   |
+   = note: `TextKind` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: method `as_str` is never used
+  --> src\recorder\text.rs:49:12
+   |
+48 | impl TextKind {
+   | ------------- method in this implementation
+49 |     pub fn as_str(self) -> &'static str {
+   |            ^^^^^^
+
+warning: associated function `clipped` is never used
+  --> src\recorder\text.rs:63:12
+   |
+58 | impl WindowText {
+   | --------------- associated function in this implementation
+...
+63 |     pub fn clipped(text: String, kind: TextKind) -> WindowText {
+   |            ^^^^^^^
+
+warning: variants `Empty` and `WindowGone` are never constructed
+  --> src\recorder\text.rs:75:5
+   |
+72 | pub enum TextError {
+   |          --------- variants in this enum
+...
+75 |     Empty,
+   |     ^^^^^
+76 |     /// The window went away mid-walk.
+77 |     WindowGone,
+   |     ^^^^^^^^^^
+   |
+   = note: `TextError` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: field `max_chars` is never read
+  --> src\recorder\text.rs:93:9
+   |
+92 | pub struct UiaText {
+   |            ------- field in this struct
+93 |     pub max_chars: usize,
+   |         ^^^^^^^^^
+
+warning: fields `exe` and `timeout` are never read
+   --> src\recorder\text.rs:119:9
+    |
+118 | pub struct OcrProcess {
+    |            ---------- fields in this struct
+119 |     pub exe: PathBuf,
+    |         ^^^
+120 |     pub timeout: Duration,
+    |         ^^^^^^^
+
+warning: method `path` is never used
+   --> src\recorder\text.rs:141:12
+    |
+123 | impl OcrProcess {
+    | --------------- method in this implementation
+...
+141 |     pub fn path(&self) -> &Path {
+    |            ^^^^
+
+warning: `tako-shell` (bin "tako-shell") generated 77 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.58s
+
+EXIT=0
+

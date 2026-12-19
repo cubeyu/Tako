@@ -1,0 +1,132 @@
+name: Crate check
+
+# Compile and unit-test only, on purpose: `shell.yml` builds and publishes the preview and is gated to
+# `main`; this one runs on any branch, ships nothing, and answers one question — does the crate still
+# type-check for the Windows target, and do the pure-logic tests pass.
+#
+# The answer travels through the repo, not a workflow log: stdout, stderr and both exit codes go to
+# `.ci/last-check.txt`, which is committed. That commit uses GITHUB_TOKEN, which GitHub does not replay
+# as a trigger, and `.ci/**` is excluded below anyway.
+#
+# The files under test are bigger than the writer's ~23 KB limit (`hands.rs`, `goo.rs`, `runner.rs`,
+# `FREEFALL.md`), so this run takes them from one tarball instead of pasting them: the tarball's
+# SHA-256 is pinned here, every extracted file is hashed into the log, and those are the bytes that
+# were compiled.
+
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - '.ci/**'
+
+permissions:
+  contents: write
+
+env:
+  SRC_URL: https://aka.doubaocdn.com/s/ek1Ksjf0P6
+  SRC_SHA: 1c6e170398a376bd63ae2bc7e092ab638badf0f785e5b31bb4bff3205d44ef33
+
+jobs:
+  check:
+    name: cargo test + check x86_64-pc-windows-msvc
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell/src-tauri
+
+      - name: Apply the change under test
+        shell: pwsh
+        run: |
+          $tgz = Join-Path $env:RUNNER_TEMP "src.tgz"
+          curl.exe -fsSL --retry 3 --retry-delay 5 -o $tgz $env:SRC_URL
+          if ($LASTEXITCODE -ne 0) { "download failed: $env:SRC_URL"; exit 1 }
+          $got = (Get-FileHash $tgz -Algorithm SHA256).Hash.ToLower()
+          "src.tgz sha256: $got"
+          if ($got -ne $env:SRC_SHA) { "expected $env:SRC_SHA"; exit 1 }
+          tar -xzf $tgz -C .
+          if ($LASTEXITCODE -ne 0) { "extract failed"; exit 1 }
+          $expected = @(
+            'shell/src-tauri/src/agent.rs',
+            'shell/src-tauri/src/hands.rs',
+            'shell/src-tauri/src/main.rs',
+            'shell/src-tauri/src/goo.rs',
+            'shell/src-tauri/src/recorder/runner.rs',
+            'shell/src-tauri/src/recorder/capture.rs',
+            'shell/src-tauri/src/recorder/win_capture.rs',
+            'shell/src-tauri/src/recorder/mod.rs',
+            'docs/FREEFALL.md',
+            'docs/TIMELINE.md',
+            'scripts/fetch-freefall.py'
+          )
+          foreach ($f in $expected) {
+            if (-not (Test-Path $f)) { "missing after extract: $f"; exit 1 }
+            "$f : $((Get-FileHash $f -Algorithm SHA256).Hash)"
+          }
+          git status --short
+
+      # tauri-build wants an .ico beside the config and the repo keeps its artwork as PNG — the same step
+      # `shell.yml` runs, and the one thing that would otherwise fail before the compiler sees any code.
+      - name: Make the icon
+        shell: pwsh
+        run: |
+          $png = [IO.File]::ReadAllBytes("docs/assets/icon.png")
+          $ms = New-Object IO.MemoryStream
+          $bw = New-Object IO.BinaryWriter($ms)
+          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
+          $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0)
+          $bw.Write([UInt16]1); $bw.Write([UInt16]32)
+          $bw.Write([UInt32]$png.Length); $bw.Write([UInt32]22)
+          $bw.Write($png)
+          New-Item -ItemType Directory -Force -Path shell/src-tauri/icons | Out-Null
+          [IO.File]::WriteAllBytes("shell/src-tauri/icons/icon.ico", $ms.ToArray())
+          "icon.ico: $((Get-Item shell/src-tauri/icons/icon.ico).Length) bytes"
+
+      - name: cargo test, then cargo check
+        shell: pwsh
+        run: |
+          $head = @(
+            "commit:   ${{ github.sha }}",
+            "ref:      ${{ github.ref_name }}",
+            "run:      ${{ github.run_id }}",
+            "when:     $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC",
+            "rustc:    $(& rustc --version)",
+            "cargo:    $(& cargo --version)",
+            "src.tgz:  $env:SRC_SHA"
+          )
+          foreach ($f in @('agent.rs','hands.rs','main.rs','goo.rs')) {
+            $head += "src/$f : $((Get-FileHash "shell/src-tauri/src/$f" -Algorithm SHA256).Hash)"
+          }
+          foreach ($f in @('runner.rs','capture.rs','win_capture.rs','mod.rs')) {
+            $head += "recorder/$f : $((Get-FileHash "shell/src-tauri/src/recorder/$f" -Algorithm SHA256).Hash)"
+          }
+          $head = $head -join "`n"
+          $t = (& cargo test --target x86_64-pc-windows-msvc --manifest-path shell/src-tauri/Cargo.toml --bin tako-shell 2>&1 | Out-String)
+          $tcode = $LASTEXITCODE
+          $c = (& cargo check --target x86_64-pc-windows-msvc --manifest-path shell/src-tauri/Cargo.toml 2>&1 | Out-String)
+          $ccode = $LASTEXITCODE
+          New-Item -ItemType Directory -Force -Path .ci | Out-Null
+          $log = $head + "`n`n== cargo test ==`n" + $t + "TEST_EXIT=$tcode`n`n== cargo check ==`n" + $c + "`nEXIT=$ccode`n"
+          Set-Content -LiteralPath .ci/last-check.txt -Value $log -Encoding utf8
+          $t.Split("`n") | Select-String -Pattern 'running \d+ tests|test result|FAILED|error\[|^error|panicked' | Select-Object -First 40
+          "TEST_EXIT=$tcode"
+          $c.Split("`n") | Select-Object -Last 8
+          "EXIT=$ccode"
+          if ($tcode -ne 0 -or $ccode -ne 0) { exit 1 }
+
+      - name: Put the answer back in the repo
+        if: always()
+        shell: pwsh
+        run: |
+          git config user.name "tako-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/last-check.txt
+          if (git diff --cached --quiet) { "log unchanged"; exit 0 }
+          git commit -m "ci: cargo test + check for ${{ github.ref_name }}"
+          git pull --rebase --autostash origin ${{ github.ref_name }}
+          git push
